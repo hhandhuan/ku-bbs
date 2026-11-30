@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS `threads` (
   `title`              VARCHAR(120)    NOT NULL COMMENT '主题标题',
   `content_md`         MEDIUMTEXT      NOT NULL COMMENT 'Markdown 原文',
   `content_html`       MEDIUMTEXT      NOT NULL COMMENT '后端消毒后的安全 HTML',
-  `tags_json`          JSON            DEFAULT NULL COMMENT '标签数组 JSON，如 ["ThinkPad","DIY"]',
+  `tags_json`          JSON            DEFAULT NULL COMMENT '标签数组 JSON，如 ["经验分享","教程"]',
   `is_pinned`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否置顶：0否 1是',
   `pinned_until`       DATETIME        DEFAULT NULL COMMENT '置顶到期时间（NULL表示管理员永久置顶）',
   `is_digest`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否精华：0否 1是',
@@ -603,6 +603,19 @@ INSERT IGNORE INTO `user_roles` (`user_id`, `role_id`, `created_at`)
 SELECT u.id, r.id, '2026-11-27 00:00:00' FROM `users` u JOIN `roles` r
  WHERE u.username = 'admin' AND r.code = 'super_admin';
 
+-- 初始化默认置顶欢迎主题（幂等写入）
+INSERT IGNORE INTO `threads` (`id`, `board_id`, `user_id`, `title`, `content_md`, `content_html`, `tags_json`, `is_pinned`, `is_digest`, `is_locked`, `views_count`, `replies_count`, `likes_count`, `tips_total`, `last_reply_at`, `bumped_at`, `created_at`, `updated_at`)
+SELECT 1, b.id, u.id,
+       '欢迎来到 KuBBS 社区！新成员使用指南',
+       '## 欢迎加入\n\n很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。\n\n### 快速上手\n- **每日签到**：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。\n- **Markdown 创作**：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 `@用户名` 提醒。\n- **个人空间**：前往「账号设置」自定义头像与主页封面，或在「积分商城」兑换专属勋章。\n\n> 管理员可登录后台 `/admin` 自定义站点名称、版块分类、发帖模板与配色主题。',
+       '<h2>欢迎加入</h2><p>很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。</p><h3>快速上手</h3><ul><li><strong>每日签到</strong>：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。</li><li><strong>Markdown 创作</strong>：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 <code>@用户名</code> 提醒。</li><li><strong>个人空间</strong>：前往「账号设置」自定义头像与主页封面，或在「积分商城」兑换专属勋章。</li></ul><blockquote><p>管理员可登录后台 <code>/admin</code> 自定义站点名称、版块分类、发帖模板与配色主题。</p></blockquote>',
+       '["欢迎","指南"]',
+       1, 1, 0, 1, 0, 0, 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00'
+  FROM `boards` b JOIN `users` u
+ WHERE b.slug = 'official-news' AND u.username = 'admin';
+
+UPDATE `boards` SET `topics_count` = (SELECT COUNT(*) FROM `threads` WHERE `board_id` = `boards`.`id` AND `deleted_at` IS NULL) WHERE `slug` = 'official-news';
+
 INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `description`, `config_json`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
 ('boost',       '主题置顶卡',     'bi-arrow-up-circle-fill',   'node-blue',  30,  '将任意一篇未置顶主题置顶一段时间，到期自动取消置顶。', '{"hours":24,"max_slots":3}', 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的专属头衔，全站帖子与主页即时生效。',     '{"min_len":2,"max_len":8}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
@@ -631,6 +644,7 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('theme_palette',       'warm-teal',                      '2026-11-27 00:00:00'),
 ('default_theme',       'light',                          '2026-11-27 00:00:00'),
 ('page_size',           '20',                             '2026-11-27 00:00:00'),
+('custom_head_html',    '',                               '2026-11-27 00:00:00'),
 ('footer_text',         'KuBBS · 回归纯粹交流的中文社区',  '2026-11-27 00:00:00');
 
 CREATE TABLE IF NOT EXISTS `user_levels` (

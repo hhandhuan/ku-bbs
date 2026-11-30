@@ -113,7 +113,7 @@ func normalizeThemePalette(p string) string {
 // DefaultSiteConfig 构造包含默认站点信息、经济参数与外观选项的站点配置。
 func DefaultSiteConfig(fallbackName string) SiteConfig {
 	if fallbackName == "" {
-		fallbackName = "KuBBS 酷坛"
+		fallbackName = "KuBBS 社区"
 	}
 	return SiteConfig{
 		SiteName:          fallbackName,
@@ -131,7 +131,7 @@ func DefaultSiteConfig(fallbackName string) SiteConfig {
 		ThemePalette:      "warm-teal",
 		DefaultTheme:      "light",
 		PageSize:          20,
-		FooterText:        "KuBBS 酷坛 · 回归纯粹交流的中文社区",
+		FooterText:        "KuBBS · 回归纯粹交流的中文社区",
 	}
 }
 

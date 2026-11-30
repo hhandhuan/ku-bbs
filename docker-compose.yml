@@ -45,6 +45,8 @@ services:
         condition: service_healthy
     ports:
       - "8080:8080"
+    volumes:
+      - uploads_data:/app/web/static/uploads
     environment:
       KUBBS_SERVER_MODE: release
       KUBBS_MYSQL_DSN: "root:root123456@tcp(mysql:3306)/kubbs?charset=utf8mb4&parseTime=true&loc=Local"
@@ -53,3 +55,4 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  uploads_data:

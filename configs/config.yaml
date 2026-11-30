@@ -1,10 +1,10 @@
 server:
   addr: ":8080"
   mode: "debug" # debug | release
-  site_name: "KuBBS 酷坛社区"
+  site_name: "KuBBS 社区"
 
 mysql:
-  dsn: "root:@tcp(127.0.0.1:3306)/kubbsv2?charset=utf8mb4&parseTime=true&loc=Local"
+  dsn: "root:@tcp(127.0.0.1:3306)/kubbs?charset=utf8mb4&parseTime=true&loc=Local"
   max_open_conns: 50
   max_idle_conns: 10
   conn_max_lifetime_minutes: 30

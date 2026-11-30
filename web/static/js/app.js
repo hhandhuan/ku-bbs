@@ -634,7 +634,7 @@
         captcha_id: document.getElementById("regCaptchaId").value,
         captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
       });
-      flashTip(`注册成功，欢迎加入酷坛 ${data.user?.username || ""}！已赠送 80 铜币`, "success");
+      flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}！已赠送 80 铜币`, "success");
       window.location.href = redirect;
     } catch {
       refreshCaptcha("reg");

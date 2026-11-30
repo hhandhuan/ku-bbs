@@ -1,0 +1,8 @@
+.git
+.gitignore
+.DS_Store
+README.md
+schema.sql
+docker-compose.yml
+web/static/uploads/*
+!web/static/uploads/.gitkeep
