@@ -1,0 +1,30 @@
+{{ define "admin_content" }}
+<div class="d-flex flex-column gap-3">
+  {{ range .Roles }}
+  <section class="forum-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <span class="fw-bold">{{ .Name }}</span>
+        <code class="ms-2 small">{{ .Code }}</code>
+        <div class="small text-muted">{{ .Description }}</div>
+      </div>
+      <button type="button" class="btn btn-sm forum-btn-primary js-save-role-perms" data-role-id="{{ .ID }}" data-role-name="{{ .Name }}">保存权限节点</button>
+    </div>
+    <div class="row g-2 pt-2 border-top js-role-perm-group" data-role-id="{{ .ID }}">
+      {{ $rolePerms := .Permissions }}
+      {{ range $.AllPerms }}
+      <div class="col-sm-6 col-md-4">
+        <label class="forum-poll-option d-flex align-items-start gap-2 h-100">
+          <input class="form-check-input mt-1 js-perm-chk" type="checkbox" value="{{ .ID }}" {{ if roleHasPerm $rolePerms .ID }}checked{{ end }}>
+          <div>
+            <div class="small fw-semibold">{{ .Name }}</div>
+            <code style="font-size:11px;">{{ .Code }}</code>
+          </div>
+        </label>
+      </div>
+      {{ end }}
+    </div>
+  </section>
+  {{ end }}
+</div>
+{{ end }}

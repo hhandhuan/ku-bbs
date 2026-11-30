@@ -1,0 +1,125 @@
+{{ define "admin_content" }}
+<section class="forum-card overflow-hidden">
+  <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="fw-semibold"><i class="bi bi-award me-1"></i>社区等级与权益配置（LV1 ~ LV8）</div>
+      <div class="small text-muted">修改后立即全站生效；自定义头像 / 封面折扣为 0% 表示该等级免费上传，100% 表示按原价扣除。</div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th style="width:150px;">等级徽章</th>
+          <th>所需威望</th>
+          <th>头像上传折扣</th>
+          <th>封面上传折扣</th>
+          <th>签到额外加币</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .LevelList }}
+        <tr>
+          <td>
+            <span class="forum-lv-badge {{ .Tone }}">LV{{ .Level }} {{ .Name }}</span>
+          </td>
+          <td class="font-monospace fw-medium">≥ {{ .MinReputation }}</td>
+          <td>
+            {{ if eq .AvatarDiscount 0 }}
+            <span class="badge bg-success-subtle text-success-emphasis">免费</span>
+            {{ else if lt .AvatarDiscount 100 }}
+            <span class="badge bg-primary-subtle text-primary-emphasis">{{ .AvatarDiscount }}%</span>
+            {{ else }}
+            <span class="text-muted">原价 (100%)</span>
+            {{ end }}
+          </td>
+          <td>
+            {{ if eq .CoverDiscount 0 }}
+            <span class="badge bg-success-subtle text-success-emphasis">免费</span>
+            {{ else if lt .CoverDiscount 100 }}
+            <span class="badge bg-primary-subtle text-primary-emphasis">{{ .CoverDiscount }}%</span>
+            {{ else }}
+            <span class="text-muted">原价 (100%)</span>
+            {{ end }}
+          </td>
+          <td class="font-monospace">{{ if gt .CheckinBonusCoins 0 }}+{{ .CheckinBonusCoins }} 币{{ else }}-{{ end }}</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-level"
+                    data-level="{{ .Level }}"
+                    data-name="{{ .Name }}"
+                    data-min-rep="{{ .MinReputation }}"
+                    data-tone="{{ .Tone }}"
+                    data-avatar-discount="{{ .AvatarDiscount }}"
+                    data-cover-discount="{{ .CoverDiscount }}"
+                    data-checkin-bonus="{{ .CheckinBonusCoins }}">
+              <i class="bi bi-pencil-square me-1"></i>编辑
+            </button>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="modal fade" id="adminLevelModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h5 class="modal-title fs-6 fw-semibold" id="adminLevelModalTitle">编辑等级配置</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="adminLevelForm">
+        <div class="modal-body p-3">
+          <input type="hidden" name="level" id="lvFieldLevel">
+          <input type="hidden" name="tone" id="lvFieldTone" value="lv-slate">
+
+          <div class="d-flex align-items-center justify-content-between p-2 px-3 mb-3 rounded border" style="background:var(--f-surface-subtle);">
+            <span class="small text-muted">徽章实时预览</span>
+            <span id="lvBadgePreview" class="forum-lv-badge lv-slate">LV1 初来乍到</span>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-6">
+              <label for="lvFieldName" class="form-label small fw-medium mb-1">等级称号</label>
+              <input type="text" id="lvFieldName" name="name" class="form-control form-control-sm" maxlength="16" required>
+            </div>
+            <div class="col-6">
+              <label for="lvFieldMinRep" class="form-label small fw-medium mb-1">升级所需威望</label>
+              <input type="number" id="lvFieldMinRep" name="min_reputation" class="form-control form-control-sm" min="0" max="1000000" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium mb-2 d-block">徽章色阶</label>
+              <div class="d-flex flex-wrap gap-2" id="levelTonePicker">
+                {{ range .LevelTones }}
+                <button type="button" class="forum-tone-opt js-pick-level-tone" data-tone="{{ .Tone }}">
+                  <span class="forum-tone-dot {{ .Tone }}-bar"></span>
+                  <span class="forum-lv-badge {{ .Tone }}">{{ .Label }}</span>
+                </button>
+                {{ end }}
+              </div>
+            </div>
+            <div class="col-4">
+              <label for="lvFieldCheckin" class="form-label small fw-medium mb-1">签到额外铜币</label>
+              <input type="number" id="lvFieldCheckin" name="checkin_bonus_coins" class="form-control form-control-sm" min="0" max="200" required>
+            </div>
+            <div class="col-4">
+              <label for="lvFieldAvatarDisc" class="form-label small fw-medium mb-1">头像折扣（0~100%）</label>
+              <input type="number" id="lvFieldAvatarDisc" name="avatar_discount" class="form-control form-control-sm" min="0" max="100" required>
+            </div>
+            <div class="col-4">
+              <label for="lvFieldCoverDisc" class="form-label small fw-medium mb-1">封面折扣（0~100%）</label>
+              <input type="number" id="lvFieldCoverDisc" name="cover_discount" class="form-control form-control-sm" min="0" max="100" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2 px-3">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary">保存配置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{{ end }}

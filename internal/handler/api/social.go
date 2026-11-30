@@ -1,0 +1,103 @@
+package api
+
+import (
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"kubbsv2/internal/handler"
+	"kubbsv2/internal/middleware"
+	"kubbsv2/internal/service"
+)
+
+// ToggleFollowUser 处理关注或取消关注指定用户的 JSON API 请求。
+func (h *Handler) ToggleFollowUser(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	followed, followersCount, err := h.authSvc.ToggleFollowUser(c.Request.Context(), user.ID, c.Param("username"))
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"followed": followed, "followers_count": followersCount})
+}
+
+// MarkAllNotificationsRead 处理将当前用户所有通知标记为已读的 JSON API 请求。
+func (h *Handler) MarkAllNotificationsRead(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	if err := h.socialSvc.MarkAllRead(c.Request.Context(), user.ID); err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"ok": true})
+}
+
+// MarkOneNotificationRead 处理将单条通知或站内广播标记为已读的 JSON API 请求。
+func (h *Handler) MarkOneNotificationRead(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	var req struct {
+		ID          uint64 `json:"id" binding:"required"`
+		IsBroadcast bool   `json:"is_broadcast"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	unread := h.socialSvc.MarkOneRead(c.Request.Context(), user.ID, req.ID, req.IsBroadcast)
+	handler.JSONOk(c, gin.H{"unread_count": unread})
+}
+
+// SendMessage 处理向指定用户发送私信的 JSON API 请求。
+func (h *Handler) SendMessage(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	var req struct {
+		Peer    string `json:"peer" binding:"required"`
+		Content string `json:"content" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	msg, err := h.socialSvc.SendMessage(c.Request.Context(), user.ID, req.Peer, req.Content)
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"message": msg})
+}
+
+// CreateReport 处理提交内容举报的 JSON API 请求。
+func (h *Handler) CreateReport(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	var req struct {
+		TargetType string `json:"target_type" binding:"required"`
+		TargetID   uint64 `json:"target_id" binding:"required"`
+		Reason     string `json:"reason" binding:"required"`
+		Detail     string `json:"detail"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	if err := h.siteSvc.CreateReport(c.Request.Context(), user.ID, req.TargetType, req.TargetID, req.Reason, req.Detail); err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"ok": true})
+}
+
+// UploadImage 处理上传帖子或评论图片的 JSON API 请求。
+func (h *Handler) UploadImage(c *gin.Context) {
+	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
+		MaxBytes:      5 << 20, // 5MB
+		SubDirs:       []string{time.Now().Format("200601")},
+		AllowGIF:      true,
+		MissingErrMsg: "请选择要上传的图片（不超过 5MB）",
+		SizeErrMsg:    "单张图片不能超过 5MB",
+		TypeErrMsg:    "仅支持 JPG / PNG / GIF / WebP 格式图片",
+	})
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"url": uploaded.URL})
+}

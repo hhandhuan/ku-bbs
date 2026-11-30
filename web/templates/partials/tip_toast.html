@@ -1,0 +1,17 @@
+{{ define "tip_toast.html" }}
+<div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" style="z-index: 1090;">
+  <div id="forumTipToast"
+       class="toast forum-tip-toast align-items-center border shadow-sm"
+       role="status"
+       aria-live="polite"
+       aria-atomic="true"
+       data-flash-msg="{{ if .FlashTip }}{{ .FlashTip.Message }}{{ end }}"
+       data-flash-type="{{ if .FlashTip }}{{ .FlashTip.Type }}{{ end }}">
+    <div class="d-flex align-items-center px-3 py-2 gap-2">
+      <i id="forumTipIcon" class="bi bi-check-circle-fill fs-6 flex-shrink-0"></i>
+      <div class="toast-body p-0 small fw-medium flex-grow-1" id="forumTipBody">操作成功</div>
+      <button type="button" class="btn-close btn-close-sm ms-2" data-bs-dismiss="toast" aria-label="关闭"></button>
+    </div>
+  </div>
+</div>
+{{ end }}

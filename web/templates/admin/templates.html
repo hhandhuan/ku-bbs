@@ -1,0 +1,132 @@
+{{ define "admin_content" }}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h5 fw-bold mb-1">发帖参考模板</h1>
+    <div class="small text-muted">动态配置发帖页「套用模板」下拉菜单，帮助社区成员按规范发布提问、教程、评测等主题。</div>
+  </div>
+  <button type="button" class="btn btn-sm forum-btn-primary js-new-post-tpl">
+    <i class="bi bi-plus-lg me-1"></i>新增模板
+  </button>
+</div>
+
+<section class="forum-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead style="background:var(--f-surface-subtle);">
+        <tr>
+          <th style="width:180px;">模板名称</th>
+          <th>标题示例</th>
+          <th style="width:80px;" class="text-center">排序</th>
+          <th style="width:90px;" class="text-center">状态</th>
+          <th style="width:130px;" class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .TemplateList }}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="forum-node-icon node-blue" style="width:28px;height:28px;font-size:13px;"><i class="bi {{ .Icon }}"></i></span>
+              <div>
+                <div class="fw-semibold">{{ .Name }}</div>
+                <div class="text-muted font-monospace" style="font-size:11px;">{{ .Code }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-muted text-truncate" style="max-width:340px;">{{ if .TitleHint }}{{ .TitleHint }}{{ else }}<span class="opacity-50">未设置</span>{{ end }}</td>
+          <td class="text-center font-monospace">{{ .SortOrder }}</td>
+          <td class="text-center">
+            {{ if .IsActive }}
+            <span class="badge bg-success-subtle text-success-emphasis">启用中</span>
+            {{ else }}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">已停用</span>
+            {{ end }}
+          </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 me-1 js-edit-post-tpl"
+              data-id="{{ .ID }}"
+              data-code="{{ .Code }}"
+              data-name="{{ .Name }}"
+              data-icon="{{ .Icon }}"
+              data-title-hint="{{ .TitleHint }}"
+              data-content="{{ .ContentMD }}"
+              data-sort="{{ .SortOrder }}"
+              data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
+              编辑
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-post-tpl" data-id="{{ .ID }}" data-name="{{ .Name }}">
+              删除
+            </button>
+          </td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="5" class="text-center py-5 text-muted">暂无发帖模板，点击右上角「新增模板」创建</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 新增 / 编辑发帖模板弹框 -->
+<div class="modal fade" id="adminPostTemplateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h5 class="modal-title fs-6 fw-semibold" id="adminPostTemplateModalTitle"><i class="bi bi-file-earmark-text me-1 text-primary"></i>新增发帖模板</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="adminPostTemplateForm">
+        <input type="hidden" name="id" id="tplModalId" value="0">
+        <div class="modal-body p-3">
+          <div class="row g-2 mb-3">
+            <div class="col-md-4">
+              <label for="tplModalName" class="form-label small fw-medium mb-1">模板名称 <span class="text-danger">*</span></label>
+              <input type="text" id="tplModalName" name="name" class="form-control form-control-sm" placeholder="例如：提问求助" maxlength="64" required>
+            </div>
+            <div class="col-md-4">
+              <label for="tplModalCode" class="form-label small fw-medium mb-1">唯一标识</label>
+              <input type="text" id="tplModalCode" name="code" class="form-control form-control-sm font-monospace" placeholder="例如：qa（留空自动生成）" maxlength="32">
+            </div>
+            <div class="col-md-2">
+              <label for="tplModalSort" class="form-label small fw-medium mb-1">排序</label>
+              <input type="number" id="tplModalSort" name="sort_order" class="form-control form-control-sm" value="50">
+            </div>
+            <div class="col-md-2 d-flex align-items-end pb-1">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tplModalActive" name="is_active" checked>
+                <label class="form-check-label small" for="tplModalActive">启用</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="tplModalTitleHint" class="form-label small fw-medium mb-1">标题占位示例（套用模板时提示在标题栏）</label>
+            <input type="text" id="tplModalTitleHint" name="title_hint" class="form-control form-control-sm" placeholder="例如：[求助] 简明描述你遇到的问题" maxlength="120">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-medium mb-1">选择图标</label>
+            <input type="hidden" id="tplModalIcon" name="icon" value="bi-file-earmark-text">
+            <div class="d-flex flex-wrap gap-1 p-2 rounded border" style="background:var(--f-surface-subtle);max-height:110px;overflow-y:auto;" id="tplIconGrid">
+              {{ range .BoardIcons }}
+              <button type="button" class="btn btn-sm forum-btn-ghost py-1 px-2 js-tpl-icon-pick" data-icon="{{ .Icon }}" title="{{ .Label }}">
+                <i class="bi {{ .Icon }}"></i>
+              </button>
+              {{ end }}
+            </div>
+          </div>
+
+          <div>
+            <label for="tplModalContent" class="form-label small fw-medium mb-1">Markdown 正文模板 <span class="text-danger">*</span></label>
+            <textarea id="tplModalContent" name="content_md" class="form-control form-control-sm font-monospace" rows="9" placeholder="## 小节标题&#10;写下模板引导内容..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer py-2 px-3">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存模板</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{{ end }}

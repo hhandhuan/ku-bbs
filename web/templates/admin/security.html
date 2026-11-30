@@ -1,0 +1,43 @@
+{{ define "admin_content" }}
+<section class="forum-card p-3 p-md-4">
+  <div class="fw-semibold mb-1"><i class="bi bi-shield-check me-1 text-primary"></i>安全与内容风控设置</div>
+  <div class="small text-muted mb-3">管理注册准入门槛与全站敏感词拦截/脱敏策略（应用于发帖、回复与私信）。</div>
+  <form id="adminSecurityForm" class="row g-3">
+    <div class="col-12">
+      <div class="p-3 rounded border d-flex flex-column gap-3" style="background:var(--f-surface-subtle);">
+        <div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
+            <label class="form-check-label small fw-semibold" for="cfgAllowRegister">允许新用户注册</label>
+          </div>
+          <div class="small text-muted mt-1">关闭后，前台将暂停所有新账号注册（老用户仍可正常登录），适合私密社区或维护期使用。</div>
+        </div>
+        <div class="border-top pt-3">
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
+            <label class="form-check-label small fw-semibold" for="cfgRequireInvite">开启邀请码注册模式</label>
+          </div>
+          <div class="small text-muted mt-1">开启后，新用户注册必须填写有效邀请码（邀请码可在积分商城兑换生成），用于防范批量水军注册。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-5">
+      <label for="cfgSensitiveMode" class="form-label small fw-medium mb-1">敏感词命中策略</label>
+      <select id="cfgSensitiveMode" name="sensitive_mode" class="form-select form-select-sm">
+        <option value="block" {{ if ne .SiteConfig.SensitiveMode "mask" }}selected{{ end }}>直接拦截提交并提示</option>
+        <option value="mask" {{ if eq .SiteConfig.SensitiveMode "mask" }}selected{{ end }}>自动替换为星号 (***)</option>
+      </select>
+    </div>
+
+    <div class="col-12">
+      <label for="cfgSensitiveWords" class="form-label small fw-medium mb-1">敏感词库（每行一个或用英文逗号分隔）</label>
+      <textarea id="cfgSensitiveWords" name="sensitive_words" class="form-control form-control-sm font-monospace" rows="8" placeholder="例如：&#10;代开发票&#10;博彩推广">{{ .SiteConfig.SensitiveWords }}</textarea>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end pt-2">
+      <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存风控设置</button>
+    </div>
+  </form>
+</section>
+{{ end }}

@@ -1,0 +1,23 @@
+server:
+  addr: ":8080"
+  mode: "debug" # debug | release
+  site_name: "KuBBS 酷坛社区"
+
+mysql:
+  dsn: "root:@tcp(127.0.0.1:3306)/kubbsv2?charset=utf8mb4&parseTime=true&loc=Local"
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_lifetime_minutes: 30
+  conn_max_idle_minutes: 5
+
+redis:
+  addr: "127.0.0.1:6379"
+  password: ""
+  db: 0
+  pool_size: 30
+  min_idle_conns: 5
+
+session:
+  cookie_name: "kubbs_sid"
+  ttl_hours: 168 # 7 days
+  secure_cookie: false

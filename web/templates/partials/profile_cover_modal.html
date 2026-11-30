@@ -1,0 +1,61 @@
+{{ define "profile_cover_modal.html" }}
+<div class="modal fade" id="profileCoverModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h5 class="modal-title fs-6 fw-semibold"><i class="bi bi-image me-1 text-primary"></i>更换个人主页封面</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3 p-md-4">
+        <div id="coverModalPreview" class="forum-cover-preview mb-3"
+             data-initial-cover="{{ .ProfileUser.CoverURL }}"
+             data-initial-posy="{{ .ProfileUser.SafeCoverPosY }}"
+             style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;">
+          <div class="forum-profile-cover-scrim"></div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 mb-3 rounded border" style="background:var(--f-surface-subtle);">
+          <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:220px;">
+            <span class="small text-muted text-nowrap"><i class="bi bi-arrows-vertical me-1"></i>上下取景：</span>
+            <input type="range" id="coverPosYSlider" class="form-range flex-grow-1" min="0" max="100" value="{{ .ProfileUser.SafeCoverPosY }}">
+            <span id="coverPosYVal" class="small text-muted font-monospace" style="width:36px;text-align:right;">{{ .ProfileUser.SafeCoverPosY }}%</span>
+          </div>
+          <div>
+            <input type="file" id="customCoverFileInput" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp">
+            <button type="button" id="btnUploadCustomCover" data-cost="{{ .CoverEffectiveCost }}" class="btn btn-sm forum-btn-ghost">
+              <i class="bi bi-upload me-1"></i>上传自定义封面
+              {{ if eq .CoverEffectiveCost 0 }}
+              <span class="badge bg-success-subtle text-success-emphasis ms-1">{{ if gt .SiteConfig.CoverUploadCoins 0 }}LV{{ .ProfileUser.Level }} 免费{{ else }}免费{{ end }}</span>
+              {{ else }}
+              <span class="badge bg-warning-subtle text-warning-emphasis ms-1">{{ .CoverEffectiveCost }} 币</span>
+              {{ end }}
+            </button>
+          </div>
+        </div>
+
+        <div class="small fw-medium mb-2">精选默认封面（9 款免费切换）</div>
+        <input type="hidden" id="selectedCoverInput" value="{{ .ProfileUser.CoverURL }}">
+        <div class="row g-2" id="coverPickerGrid">
+          {{ range .DefaultCovers }}
+          <div class="col-4">
+            <button type="button" class="forum-cover-pick w-100 {{ if eq .Path $.ProfileUser.CoverURL }}active{{ end }}" data-cover="{{ .Path }}">
+              <div class="forum-cover-thumb">
+                <img src="{{ .Path }}" alt="{{ .Label }}" loading="lazy">
+              </div>
+              <span class="d-block small text-truncate mt-1">{{ .Label }}</span>
+            </button>
+          </div>
+          {{ end }}
+        </div>
+        <div class="small text-muted mt-2">
+          自定义上传支持 JPG / PNG / GIF / WebP（≤5MB），建议宽屏 16:9 图片以获得最佳展示效果。
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-3">
+        <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+        <button type="button" id="btnSaveProfileCover" class="btn btn-sm forum-btn-primary">保存封面设置</button>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

@@ -1,0 +1,46 @@
+{{ define "ad_banner" }}
+{{ if and . .ID }}
+<div class="js-ad-container mb-3" data-ad-key="{{ .SlotKey }}">
+  <div class="forum-ad-banner flex-wrap">
+    <div class="min-w-0 flex-grow-1">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        {{ if .Tag }}<span class="forum-ad-tag flex-shrink-0">{{ .Tag }}</span>{{ end }}
+        <a href="{{ .TargetURL }}" class="fw-semibold text-truncate text-decoration-none">{{ .Title }}</a>
+      </div>
+      {{ if .Description }}<div class="small text-muted text-truncate">{{ .Description }}</div>{{ end }}
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      {{ if .CTAText }}<a href="{{ .TargetURL }}" class="btn btn-sm forum-btn-primary">{{ .CTAText }}</a>{{ end }}
+      <button type="button" class="forum-ad-close js-close-ad" title="本次浏览关闭此广告" aria-label="关闭广告">&times;</button>
+    </div>
+  </div>
+</div>
+{{ end }}
+{{ end }}
+
+{{ define "ad_card" }}
+{{ if and . .ID }}
+<div class="js-ad-container" data-ad-key="{{ .SlotKey }}">
+  <div class="forum-ad-card">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="forum-ad-tag">{{ .Tag }}</span>
+      <button type="button" class="forum-ad-close js-close-ad" title="本次浏览关闭此广告" aria-label="关闭广告">&times;</button>
+    </div>
+    <a href="{{ .TargetURL }}" class="d-block text-decoration-none">
+      {{ if or .Badge .Headline }}
+      <div class="forum-ad-visual">
+        <span class="small opacity-75">{{ .Badge }}</span>
+        <div class="fw-bold small lh-sm">{{ .Headline }}</div>
+      </div>
+      {{ end }}
+      <div class="fw-semibold small mb-1 text-body">{{ .Title }}</div>
+      <div class="text-muted" style="font-size:12px;">{{ .Description }}</div>
+    </a>
+    <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+      <a href="/notifications?tab=messages" class="text-muted text-decoration-none" style="font-size:11px;">投放赞助</a>
+      {{ if .CTAText }}<a href="{{ .TargetURL }}" class="small fw-medium text-primary text-decoration-none">{{ .CTAText }} &raquo;</a>{{ end }}
+    </div>
+  </div>
+</div>
+{{ end }}
+{{ end }}

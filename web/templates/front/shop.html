@@ -1,0 +1,144 @@
+{{ define "content" }}
+<div class="container forum-container py-3 py-md-4">
+  <section class="forum-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <div>
+        <h1 class="h5 fw-bold mb-1">铜币积分商城</h1>
+        <div class="text-muted small">使用签到、发帖、回复和收到的打赏铜币，兑换专属勋章与实用道具。</div>
+      </div>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        {{ if .CurrentUser }}
+          {{ if .CurrentUser.EquippedMedal }}
+          <span class="forum-medal-pill {{ .CurrentUser.EquippedMedal.Tone }}"><i class="bi {{ .CurrentUser.EquippedMedal.Icon }}"></i>{{ .CurrentUser.EquippedMedal.Name }}</span>
+          {{ end }}
+          <span class="forum-coin-badge fs-6 px-3 py-1"><i class="bi bi-coin"></i> {{ .CurrentUser.Coins }} 铜币</span>
+          <a href="/coins" class="btn btn-sm forum-btn-ghost">收支明细</a>
+        {{ else }}
+          <a href="/auth?redirect=/shop" class="btn btn-sm forum-btn-primary">登录后兑换</a>
+        {{ end }}
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-4">
+    <h2 class="h6 fw-bold mb-2"><i class="bi bi-award me-1 text-warning"></i>社区勋章</h2>
+    <div class="row g-3">
+      {{ range .Medals }}
+      <div class="col-sm-6 col-lg-4">
+        <div class="forum-card p-3 h-100 d-flex flex-column">
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <span class="forum-medal-pill {{ .Tone }} fs-6 px-2 py-1"><i class="bi {{ .Icon }} me-1"></i>{{ .Name }}</span>
+            <span class="forum-coin-badge"><i class="bi bi-coin"></i> {{ .Price }}</span>
+          </div>
+          <p class="small text-muted mb-3 flex-grow-1">{{ .Description }}</p>
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <span class="small text-muted">{{ if .Equipped }}当前佩戴中{{ else if .Owned }}已拥有{{ else }}未拥有{{ end }}</span>
+            {{ if .Equipped }}
+              <button type="button" class="btn btn-sm forum-btn-ghost js-equip-medal" data-id="">卸下勋章</button>
+            {{ else if .Owned }}
+              <button type="button" class="btn btn-sm forum-btn-checkin js-equip-medal" data-id="{{ .ID }}">佩戴此勋章</button>
+            {{ else }}
+              <button type="button" class="btn btn-sm forum-btn-primary js-buy-medal" data-id="{{ .ID }}">兑换 ({{ .Price }} 铜币)</button>
+            {{ end }}
+          </div>
+        </div>
+      </div>
+      {{ end }}
+    </div>
+  </section>
+
+  <section>
+    <h2 class="h6 fw-bold mb-2"><i class="bi bi-stars me-1 text-primary"></i>社区实用道具</h2>
+    <div class="row g-3">
+      {{ range .ShopItems }}
+      {{ if eq .Code "boost" }}
+      <div class="col-md-4">
+        <div class="forum-card p-3 h-100 d-flex flex-column">
+          <div class="d-flex align-items-start gap-3 mb-2">
+            <span class="forum-shop-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
+            <div>
+              <div class="fw-semibold">{{ .Name }}</div>
+              <span class="forum-coin-badge mt-1"><i class="bi bi-coin"></i> {{ .Price }} 铜币 / {{ $.PinnedHours }}小时</span>
+            </div>
+          </div>
+          <p class="small text-muted mb-2">{{ .Description }}</p>
+          <div class="small mb-3">
+            当前席位：<strong class="forum-num {{ if ge $.PinnedUsed $.PinnedLimit }}text-danger{{ else }}text-primary{{ end }}">{{ $.PinnedUsed }} / {{ $.PinnedLimit }}</strong>
+            {{ if ge $.PinnedUsed $.PinnedLimit }}<span class="text-danger ms-1">(已满)</span>{{ end }}
+          </div>
+          <div class="mt-auto">
+            <select id="boostThreadSelect" class="form-select form-select-sm mb-2">
+              {{ range $.BoostCandidates }}<option value="{{ .ID }}" {{ if .IsPinned }}disabled{{ end }}>{{ if .IsPinned }}[已置顶] {{ end }}{{ .Title }}</option>{{ end }}
+            </select>
+            <button type="button" id="btnBuyBoost" class="btn btn-sm forum-btn-primary w-100" {{ if ge $.PinnedUsed $.PinnedLimit }}disabled{{ end }}>
+              {{ if ge $.PinnedUsed $.PinnedLimit }}置顶席位已满{{ else }}立即置顶该主题 ({{ $.PinnedHours }}小时){{ end }}
+            </button>
+          </div>
+        </div>
+      </div>
+      {{ else if eq .Code "custom_role" }}
+      <div class="col-md-4">
+        <div class="forum-card p-3 h-100 d-flex flex-column">
+          <div class="d-flex align-items-start gap-3 mb-2">
+            <span class="forum-shop-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
+            <div>
+              <div class="fw-semibold">{{ .Name }}</div>
+              <span class="forum-coin-badge mt-1"><i class="bi bi-coin"></i> {{ .Price }} 铜币</span>
+            </div>
+          </div>
+          <p class="small text-muted mb-3">{{ .Description }}</p>
+          <div class="mt-auto">
+            <input type="text" id="customRoleInput" class="form-control form-control-sm mb-2" placeholder="输入新头衔（{{ .ConfigInt "min_len" 2 }}~{{ .ConfigInt "max_len" 8 }}字）" maxlength="{{ .ConfigInt "max_len" 8 }}">
+            <button type="button" id="btnBuyRole" class="btn btn-sm forum-btn-primary w-100">兑换并更换头衔</button>
+          </div>
+        </div>
+      </div>
+      {{ else if eq .Code "invite_code" }}
+      <div class="col-md-4">
+        <div class="forum-card p-3 h-100 d-flex flex-column">
+          <div class="d-flex align-items-start gap-3 mb-2">
+            <span class="forum-shop-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
+            <div>
+              <div class="fw-semibold">{{ .Name }}</div>
+              <span class="forum-coin-badge mt-1"><i class="bi bi-coin"></i> {{ .Price }} 铜币</span>
+            </div>
+          </div>
+          <p class="small text-muted mb-3">{{ .Description }}</p>
+          <div class="mt-auto">
+            <div class="small mb-2">
+              {{ range $.InviteCodes }}<div class="forum-num text-success"><i class="bi bi-key me-1"></i>{{ .Code }}</div>{{ end }}
+            </div>
+            <button type="button" id="btnBuyInvite" class="btn btn-sm forum-btn-primary w-100">生成一枚邀请码</button>
+          </div>
+        </div>
+      </div>
+      {{ else if eq .Code "retro_checkin" }}
+      <div class="col-md-4">
+        <div class="forum-card p-3 h-100 d-flex flex-column">
+          <div class="d-flex align-items-start gap-3 mb-2">
+            <span class="forum-shop-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
+            <div>
+              <div class="fw-semibold">{{ .Name }}</div>
+              <span class="forum-coin-badge mt-1"><i class="bi bi-coin"></i> {{ .Price }} 铜币 / 天</span>
+            </div>
+          </div>
+          <p class="small text-muted mb-3">{{ .Description }}</p>
+          <div class="mt-auto">
+            {{ if $.CurrentUser }}
+            <button type="button" class="btn btn-sm forum-btn-primary w-100 js-open-checkin-cal">
+              <i class="bi bi-calendar3 me-1"></i>打开签到日历并补签
+            </button>
+            {{ else }}
+            <a href="/auth?redirect=/shop" class="btn btn-sm forum-btn-ghost w-100">登录后使用补签卡</a>
+            {{ end }}
+          </div>
+        </div>
+      </div>
+      {{ end }}
+      {{ else }}
+      <div class="col-12"><div class="forum-card p-4 text-center text-muted small">暂无上架的社区实用道具</div></div>
+      {{ end }}
+    </div>
+  </section>
+</div>
+{{ end }}

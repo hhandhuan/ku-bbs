@@ -1,0 +1,105 @@
+{{ define "content" }}
+<div class="container forum-container py-3 py-md-4">
+  <nav class="forum-breadcrumb mb-3">
+    <a href="/">首页</a> <span class="mx-1">/</span>
+    <a href="/boards">全部版块</a> <span class="mx-1">/</span>
+    <span>{{ .Board.Name }}</span>
+  </nav>
+
+  <section class="forum-card p-3 p-md-4 mb-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <div class="d-flex align-items-start gap-3">
+        <span class="forum-node-icon {{ .Board.Tone }}" style="width:46px;height:46px;font-size:21px;"><i class="bi {{ .Board.Icon }}"></i></span>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h1 class="h5 fw-bold mb-0">{{ .Board.Name }}</h1>
+            <span class="forum-node-today">今日 +{{ .Board.TodayCount }}</span>
+          </div>
+          <p class="text-muted small mb-1 mt-1">{{ .Board.Description }}</p>
+          <div class="small text-muted">累计主题 <span class="forum-num">{{ .Board.TopicsCount }}</span></div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
+          {{ if .Board.Followed }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注版块{{ end }}
+        </button>
+        <a href="/new?board={{ .Board.Slug }}" class="btn btn-sm forum-btn-primary"><i class="bi bi-plus-lg me-1"></i>在本版发帖</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-3 g-lg-4 align-items-start">
+    <main class="col-lg-9">
+      <section class="forum-card">
+        <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <ul class="nav forum-tabs">
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/b/{{ .Board.Slug }}">全部</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=digest">精华</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=hot">热议</a></li>
+          </ul>
+          <form action="/b/{{ .Board.Slug }}" method="get" class="pe-2 pb-1">
+            <input type="search" name="q" value="{{ .BoardQuery }}" class="form-control form-control-sm" placeholder="版内搜索..." style="width:160px;">
+          </form>
+        </div>
+        <div>
+          {{ if .Threads }}
+            {{ range .Threads }}{{ template "thread_row.html" . }}{{ end }}
+          {{ else }}
+          <div class="text-center py-5 text-muted small">本版块暂无主题，<a href="/new?board={{ .Board.Slug }}" class="text-primary">来发第一帖</a></div>
+          {{ end }}
+        </div>
+        {{ if gt .TotalPages 1 }}
+        <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="text-muted small">共 <strong>{{ .TotalThreads }}</strong> 条主题 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <nav aria-label="版块分页">
+              <ul class="pagination pagination-sm forum-pagination mb-0">
+                <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/b/{{ .Board.Slug }}?filter={{ .Filter }}&q={{ .BoardQuery }}&page={{ sub .Page 1 }}">上一页</a></li>
+                {{ range pageNumbers .Page .TotalPages }}
+                  {{ if eq . 0 }}
+                  <li class="page-item disabled"><span class="page-link">…</span></li>
+                  {{ else }}
+                  <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/b/{{ $.Board.Slug }}?filter={{ $.Filter }}&q={{ $.BoardQuery }}&page={{ . }}">{{ . }}</a></li>
+                  {{ end }}
+                {{ end }}
+                <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/b/{{ .Board.Slug }}?filter={{ .Filter }}&q={{ .BoardQuery }}&page={{ add .Page 1 }}">下一页</a></li>
+              </ul>
+            </nav>
+            {{ if gt .TotalPages 7 }}
+            <form action="/b/{{ .Board.Slug }}" method="get" class="d-inline-flex align-items-center gap-1">
+              <input type="hidden" name="filter" value="{{ .Filter }}">
+              {{ if .BoardQuery }}<input type="hidden" name="q" value="{{ .BoardQuery }}">{{ end }}
+              <span class="small text-muted">跳至</span>
+              <input type="number" name="page" min="1" max="{{ .TotalPages }}" value="{{ .Page }}" class="form-control form-control-sm text-center font-monospace" style="width:62px;" aria-label="跳转页码">
+              <button type="submit" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:28px;">GO</button>
+            </form>
+            {{ end }}
+          </div>
+        </div>
+        {{ end }}
+      </section>
+    </main>
+
+    <aside class="col-lg-3 d-flex flex-column gap-3">
+      <div class="forum-card p-3">
+        <div class="forum-side-title mb-2"><i class="bi bi-info-circle me-1 text-primary"></i>版块公告</div>
+        <p class="small text-muted mb-0">{{ .Board.Notice }}</p>
+      </div>
+      <div class="forum-card p-3">
+        <div class="forum-side-title mb-2">切换其他版块</div>
+        <div class="d-flex flex-column gap-2">
+          {{ range .OtherBoards }}
+            {{ if ne .Slug $.Board.Slug }}
+            <a href="/b/{{ .Slug }}" class="d-flex justify-content-between align-items-center small">
+              <span><i class="bi {{ .Icon }} me-2 text-muted"></i>{{ .Name }}</span>
+              <span class="forum-node-today">+{{ .TodayCount }}</span>
+            </a>
+            {{ end }}
+          {{ end }}
+        </div>
+      </div>
+      {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
+    </aside>
+  </div>
+</div>
+{{ end }}

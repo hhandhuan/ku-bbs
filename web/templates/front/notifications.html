@@ -1,0 +1,99 @@
+{{ define "content" }}
+<div class="container forum-container py-3 py-md-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h5 fw-bold mb-0">消息与私信中心</h1>
+    {{ if ne .ActiveTab "messages" }}
+    <button type="button" id="btnMarkAllRead" class="btn btn-sm forum-btn-ghost"><i class="bi bi-check2-all me-1"></i>全部标记已读</button>
+    {{ end }}
+  </div>
+
+  <section class="forum-card">
+    <div class="forum-tabs-bar">
+      <ul class="nav forum-tabs">
+        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "all" }}active{{ end }}" href="/notifications?tab=all">全部通知</a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "reply" }}active{{ end }}" href="/notifications?tab=reply">回复与提及</a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "system" }}active{{ end }}" href="/notifications?tab=system">打赏与系统</a></li>
+        <li class="nav-item">
+          <a class="nav-link {{ if eq .ActiveTab "messages" }}active{{ end }}" href="/notifications?tab=messages">
+            站内私信{{ if gt .UnreadDMCount 0 }} <span class="badge rounded-pill text-bg-danger ms-1">{{ .UnreadDMCount }}</span>{{ end }}
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    {{ if eq .ActiveTab "messages" }}
+    <div class="row g-0" style="min-height:420px;">
+      <div class="col-md-4 border-end">
+        <div class="p-2 border-bottom small fw-semibold text-muted">会话列表</div>
+        {{ range .Conversations }}
+        <a href="/notifications?tab=messages&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
+          <img src="{{ .Peer.AvatarURL }}" alt="{{ .Peer.Username }}" class="forum-mini-avatar forum-avatar-img">
+          <div class="min-w-0 flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center gap-1">
+              <span class="small fw-semibold text-truncate">{{ .Peer.Username }}</span>
+              {{ if gt .UnreadCount 0 }}<span class="badge rounded-pill text-bg-danger">{{ .UnreadCount }}</span>{{ end }}
+            </div>
+            <div class="small text-muted text-truncate">{{ .LastContent }}</div>
+          </div>
+        </a>
+        {{ else }}
+        <div class="p-3 small text-muted">暂无历史会话</div>
+        {{ end }}
+      </div>
+      <div class="col-md-8 d-flex flex-column">
+        {{ if .ActivePeer }}
+        <div class="p-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+          <span class="fw-semibold small">与 {{ .ActivePeer.Username }} 的私信</span>
+          <a href="/u/{{ .ActivePeer.Username }}" class="small text-muted">查看主页</a>
+        </div>
+        <div class="p-3 flex-grow-1 d-flex flex-column gap-2" style="max-height:340px;overflow-y:auto;">
+          {{ range .Messages }}
+          <div class="d-flex flex-column {{ if eq .SenderID $.CurrentUser.ID }}align-items-end{{ else }}align-items-start{{ end }}">
+            <div class="forum-chat-bubble {{ if eq .SenderID $.CurrentUser.ID }}mine{{ else }}other{{ end }}">{{ .Content }}</div>
+            <span class="text-muted mt-1" style="font-size:11px;">{{ .Sender.Username }} · {{ formatTime .CreatedAt }}</span>
+          </div>
+          {{ else }}
+          <div class="text-center text-muted small my-auto">发一条私信打个招呼吧</div>
+          {{ end }}
+        </div>
+        <form id="dmForm" data-peer="{{ .ActivePeer.Username }}" class="p-2 px-3 border-top d-flex gap-2">
+          <input type="text" id="dmInput" class="form-control form-control-sm" placeholder="输入私信内容..." required>
+          <button type="submit" class="btn btn-sm forum-btn-primary flex-shrink-0">发送</button>
+        </form>
+        {{ else }}
+        <div class="text-center text-muted small my-auto p-4">选择左侧会话，或在任意坛友主页点击「发私信」开始对话。</div>
+        {{ end }}
+      </div>
+    </div>
+    {{ else }}
+      {{ range .Notifications }}
+      <div class="forum-notify-item {{ if not .IsRead }}unread{{ end }} d-flex justify-content-between align-items-start gap-3">
+        <div class="min-w-0 flex-grow-1">
+          <div class="d-flex flex-wrap align-items-center gap-1">
+            {{ if not .IsRead }}<span class="f-badge f-badge-new js-unread-badge">未读</span>{{ end }}
+            {{ if .IsBroadcast }}<span class="f-badge f-badge-top">全站广播</span>
+            {{ else if eq .Type "system" }}<span class="f-badge f-badge-digest">系统消息</span>{{ end }}
+            {{ if .HasLink }}
+            <a href="{{ .Link }}" class="fw-medium text-break">{{ .Title }}</a>
+            {{ else }}
+            <span class="fw-medium text-break">{{ .Title }}</span>
+            {{ end }}
+          </div>
+          {{ if .Content }}<div class="forum-notify-content mt-2">{{ .Content }}</div>{{ end }}
+          <div class="small text-muted mt-1">{{ formatTime .CreatedAt }}</div>
+        </div>
+        <div class="flex-shrink-0 d-flex align-items-center gap-1">
+          {{ if .HasLink }}
+          <a href="{{ .Link }}" class="btn btn-sm forum-btn-ghost">查看</a>
+          {{ else if not .IsRead }}
+          <button type="button" class="btn btn-sm forum-btn-ghost js-mark-one-read" data-id="{{ .ID }}" data-broadcast="{{ if .IsBroadcast }}1{{ else }}0{{ end }}">标为已读</button>
+          {{ end }}
+        </div>
+      </div>
+      {{ else }}
+      <div class="text-center py-5 text-muted small">暂无通知</div>
+      {{ end }}
+    {{ end }}
+  </section>
+</div>
+{{ end }}

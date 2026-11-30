@@ -1,0 +1,21 @@
+# Binaries & build outputs
+kubbs-server
+bin/
+dist/
+*.exe
+*.out
+*.test
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Environment & local overrides
+.env
+.env.local
+
+# User uploaded runtime files
+web/static/uploads/*
+!web/static/uploads/.gitkeep

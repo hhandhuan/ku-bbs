@@ -1,0 +1,51 @@
+{{ define "poll_card.html" }}
+{{ with .Poll }}
+<section class="forum-poll-box mt-4" id="pollCard" data-poll-id="{{ .ID }}" data-multiple="{{ .IsMultiple }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-bar-chart-fill text-primary"></i>
+      <h2 class="h6 fw-bold mb-0">{{ .Title }}</h2>
+      <span class="forum-role-tag">{{ if .IsMultiple }}多选{{ else }}单选{{ end }}</span>
+      {{ if .IsExpired }}<span class="f-badge f-badge-top">已截止</span>{{ end }}
+    </div>
+    <div class="small text-muted forum-num">
+      共 {{ .TotalVoters }} 人参与{{ if .ExpiresAt }} · 截止 {{ formatDate .ExpiresAt }}{{ end }}
+    </div>
+  </div>
+
+  {{ if or .UserVoted .IsExpired }}
+  <div class="d-flex flex-column gap-2">
+    {{ range .Options }}
+    <div class="forum-poll-result {{ if .Selected }}selected{{ end }}">
+      <div class="d-flex justify-content-between align-items-center small mb-1">
+        <span class="fw-medium">
+          {{ .Label }}
+          {{ if .Selected }}<i class="bi bi-check-circle-fill text-primary ms-1" title="你的选择"></i>{{ end }}
+        </span>
+        <span class="forum-num text-muted">{{ .VotesCount }} 票 ({{ .Percent }}%)</span>
+      </div>
+      <div class="forum-poll-track">
+        <div class="forum-poll-fill" style="width: {{ .Percent }}%;"></div>
+      </div>
+    </div>
+    {{ end }}
+  </div>
+  {{ else }}
+  <form id="pollVoteForm" data-poll-id="{{ .ID }}">
+    <div class="d-flex flex-column gap-2 mb-3">
+      {{ range .Options }}
+      <label class="forum-poll-option d-flex align-items-center gap-2">
+        <input class="form-check-input mt-0" type="{{ if $.Poll.IsMultiple }}checkbox{{ else }}radio{{ end }}" name="poll_option" value="{{ .ID }}">
+        <span class="small">{{ .Label }}</span>
+      </label>
+      {{ end }}
+    </div>
+    <div class="d-flex justify-content-between align-items-center">
+      <span class="small text-muted">投票后即可查看实时统计结果</span>
+      <button type="submit" class="btn btn-sm forum-btn-primary px-3">提交投票</button>
+    </div>
+  </form>
+  {{ end }}
+</section>
+{{ end }}
+{{ end }}

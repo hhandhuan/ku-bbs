@@ -1,0 +1,30 @@
+{{ define "footer.html" }}
+<footer class="forum-footer mt-5 py-3">
+  <div class="container forum-container">
+    {{ if .FriendLinks }}
+    <div class="d-flex flex-wrap align-items-center gap-2 pb-2 mb-2 border-bottom" style="border-color:var(--f-border-soft) !important;">
+      <span class="small text-muted fw-medium me-1"><i class="bi bi-link-45deg me-1"></i>友情链接：</span>
+      {{ range .FriendLinks }}
+      <a href="{{ .URL }}" target="_blank" rel="noopener noreferrer" class="small text-muted" title="{{ .Description }}">{{ .Name }}</a>
+      {{ end }}
+    </div>
+    {{ end }}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+      <div class="d-flex flex-wrap justify-content-center gap-3">
+        <a href="/">社区首页</a>
+        <a href="/boards">版块目录</a>
+        <a href="/shop">积分商城</a>
+        <a href="/notifications">消息中心</a>
+        <a href="/profile">个人中心</a>
+      </div>
+      <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+        <span>{{ if .SiteConfig.FooterText }}{{ .SiteConfig.FooterText }}{{ else }}{{ .SiteName }} · Go (Gin) + MySQL + Redis{{ end }}</span>
+        {{ if .SiteConfig.ICPNumber }}
+        <span class="forum-dot">·</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="text-muted">{{ .SiteConfig.ICPNumber }}</a>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+</footer>
+{{ end }}

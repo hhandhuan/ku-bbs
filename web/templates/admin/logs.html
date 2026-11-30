@@ -1,0 +1,29 @@
+{{ define "admin_content" }}
+<section class="forum-card">
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="fw-semibold">后台操作审计日志（最近 100 条）</span>
+    <form action="/admin/logs" method="get" class="d-flex gap-1">
+      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索操作人/动作/详情..." style="width:200px;">
+      <button type="submit" class="btn btn-sm forum-btn-ghost">检索</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead><tr><th class="ps-3">时间</th><th>操作人</th><th>权限节点 / 动作</th><th>详情</th><th class="pe-3 text-end">IP</th></tr></thead>
+      <tbody>
+        {{ range .Logs }}
+        <tr>
+          <td class="ps-3 text-muted forum-num text-nowrap">{{ formatTime .CreatedAt }}</td>
+          <td class="fw-medium text-nowrap">{{ .OperatorName }}</td>
+          <td><code style="font-size:11px;">{{ .PermissionCode }}</code><div class="text-muted" style="font-size:11px;">{{ .Action }}</div></td>
+          <td>{{ .Detail }}</td>
+          <td class="pe-3 text-end text-muted forum-num">{{ .IP }}</td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="5" class="text-center py-4 text-muted">暂无审计日志</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{ end }}

@@ -1,0 +1,301 @@
+{{ define "admin_content" }}
+<section class="forum-card">
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs">
+      <li class="nav-item">
+        <a class="nav-link {{ if ne .BoardTab "categories" }}active{{ end }}" href="/admin/boards">
+          版块列表 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ len .Boards }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .BoardTab "categories" }}active{{ end }}" href="/admin/boards?tab=categories">
+          分类管理 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ len .Categories }}</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 pe-2 pb-1">
+      {{ if eq .BoardTab "categories" }}
+      <button type="button" id="btnNewCategory" class="btn btn-sm forum-btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>新增分类
+      </button>
+      {{ else }}
+      <input type="search" id="adminBoardSearch" class="form-control form-control-sm" placeholder="筛选版块名 / Slug / 分类..." style="width:190px;">
+      <button type="button" id="btnNewBoard" class="btn btn-sm forum-btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>新增版块
+      </button>
+      {{ end }}
+    </div>
+  </div>
+
+  {{ if eq .BoardTab "categories" }}
+  <div class="px-3 py-2 border-bottom small text-muted" style="background:var(--f-surface-subtle);">
+    版块分类同时用于「首页顶部筛选 Tab」与「全部版块目录分组」，可根据你的论坛定位自由增删与排序。
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th class="ps-3">分类名称</th>
+          <th>标识编码</th>
+          <th>关联版块</th>
+          <th>首页 Tab 展示</th>
+          <th>排序</th>
+          <th>状态</th>
+          <th class="pe-3 text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Categories }}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ .Name }}</td>
+          <td><code>{{ .Code }}</code></td>
+          <td class="forum-num">{{ .BoardsCount }} 个版块</td>
+          <td>
+            {{ if .ShowOnHome }}<span class="f-badge f-badge-new">显示</span>{{ else }}<span class="text-muted">不显示</span>{{ end }}
+          </td>
+          <td class="forum-num">{{ .SortOrder }}</td>
+          <td>
+            {{ if .IsActive }}<span class="f-badge f-badge-new">启用</span>{{ else }}<span class="f-badge f-badge-hot">停用</span>{{ end }}
+          </td>
+          <td class="pe-3 text-end text-nowrap">
+            <div class="d-inline-flex gap-1">
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-category"
+                data-id="{{ .ID }}"
+                data-code="{{ .Code }}"
+                data-name="{{ .Name }}"
+                data-show-home="{{ if .ShowOnHome }}1{{ else }}0{{ end }}"
+                data-sort="{{ .SortOrder }}"
+                data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
+                <i class="bi bi-pencil me-1"></i>编辑
+              </button>
+              {{ if gt .BoardsCount 0 }}
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled title="该分类下仍有 {{ .BoardsCount }} 个版块，请先调整版块归属">删除</button>
+              {{ else }}
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-category" data-id="{{ .ID }}" data-name="{{ .Name }}">删除</button>
+              {{ end }}
+            </div>
+          </td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="7" class="text-center py-5 text-muted">暂无版块分类，请点击右上角「新增分类」创建</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  {{ else }}
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th class="ps-3">版块</th>
+          <th>所属分类</th>
+          <th>简介与公告</th>
+          <th class="text-nowrap">主题 / 排序</th>
+          <th>状态</th>
+          <th class="pe-3 text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="adminBoardsTbody">
+        {{ range .Boards }}
+        {{ $catLabel := index $.CategoryNameMap .Category }}
+        <tr class="js-board-item" data-search="{{ .Name }} {{ .Slug }} {{ $catLabel }} {{ .GroupName }} {{ .Category }}">
+          <td class="ps-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="forum-node-icon {{ .Tone }} flex-shrink-0"><i class="bi {{ .Icon }}"></i></span>
+              <div class="min-w-0">
+                <a href="/b/{{ .Slug }}" target="_blank" class="fw-semibold d-block text-truncate">{{ .Name }}</a>
+                <code style="font-size:11px;">{{ .Slug }}</code>
+              </div>
+            </div>
+          </td>
+          <td class="text-nowrap">
+            <div>{{ if $catLabel }}{{ $catLabel }}{{ else }}{{ .GroupName }}{{ end }}</div>
+            <code class="text-muted" style="font-size:11px;">{{ .Category }}</code>
+          </td>
+          <td style="max-width:260px;">
+            <div class="text-truncate" title="{{ .Description }}">{{ if .Description }}{{ .Description }}{{ else }}<span class="text-muted">暂无简介</span>{{ end }}</div>
+            {{ if .Notice }}
+            <div class="text-muted text-truncate" style="font-size:11px;" title="{{ .Notice }}"><i class="bi bi-megaphone me-1"></i>{{ .Notice }}</div>
+            {{ end }}
+          </td>
+          <td class="text-nowrap forum-num">
+            <div>{{ .TopicsCount }} 帖</div>
+            <div class="text-muted" style="font-size:11px;">排序 {{ .SortOrder }}</div>
+          </td>
+          <td class="text-nowrap">
+            {{ if .IsHidden }}<span class="f-badge f-badge-hot">已隐藏</span>{{ else }}<span class="f-badge f-badge-new">展示中</span>{{ end }}
+          </td>
+          <td class="pe-3 text-end text-nowrap">
+            <div class="d-inline-flex gap-1">
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-board"
+                data-id="{{ .ID }}"
+                data-slug="{{ .Slug }}"
+                data-name="{{ .Name }}"
+                data-category="{{ .Category }}"
+                data-description="{{ .Description }}"
+                data-notice="{{ .Notice }}"
+                data-icon="{{ .Icon }}"
+                data-tone="{{ .Tone }}"
+                data-sort="{{ .SortOrder }}"
+                data-hidden="{{ if .IsHidden }}1{{ else }}0{{ end }}">
+                <i class="bi bi-pencil me-1"></i>编辑
+              </button>
+              {{ if gt .TopicsCount 0 }}
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled title="该版块下仍有 {{ .TopicsCount }} 篇主题，清空后才可删除">删除</button>
+              {{ else }}
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-board" data-id="{{ .ID }}" data-name="{{ .Name }}">删除</button>
+              {{ end }}
+            </div>
+          </td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="6" class="text-center py-5 text-muted">暂无版块，点击右上角「新增版块」创建第一个版块</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ end }}
+</section>
+
+<!-- 统一版块新增 / 编辑 Modal -->
+<div class="modal fade" id="adminBoardModal" tabindex="-1" aria-labelledby="adminBoardModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="adminBoardModalTitle">新增版块</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminBoardForm">
+        <input type="hidden" id="boardFieldId" value="0">
+        <input type="hidden" id="boardFieldIcon" value="bi-chat-square-text">
+        <input type="hidden" id="boardFieldTone" value="node-blue">
+        <div class="modal-body">
+          <div class="p-2 px-3 mb-3 rounded border d-flex align-items-center gap-3" style="background:var(--f-surface-subtle);">
+            <span class="forum-node-icon node-blue flex-shrink-0" id="boardModalIconPreview"><i class="bi bi-chat-square-text"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <div class="fw-semibold small text-truncate" id="boardModalNamePreview">新版块名称</div>
+              <div class="small text-muted text-truncate" id="boardModalDescPreview">版块简介将实时预览在这里</div>
+            </div>
+            <span class="small text-muted flex-shrink-0">实时效果预览</span>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="boardFieldName" class="form-label small fw-medium mb-1">版块名称 <span class="text-danger">*</span></label>
+              <input type="text" id="boardFieldName" class="form-control form-control-sm" placeholder="如：综合讨论 / 问答互助" maxlength="64" required>
+            </div>
+            <div class="col-md-6">
+              <label for="boardFieldSlug" class="form-label small fw-medium mb-1">URL 标识（Slug） <span class="text-danger">*</span></label>
+              <input type="text" id="boardFieldSlug" class="form-control form-control-sm font-monospace" placeholder="如：general-chat（创建后不可改）" maxlength="64" required>
+            </div>
+            <div class="col-md-6">
+              <label for="boardFieldCategory" class="form-label small fw-medium mb-1">所属分类 <span class="text-danger">*</span></label>
+              <select id="boardFieldCategory" class="form-select form-select-sm" required>
+                {{ range .Categories }}
+                <option value="{{ .Code }}">{{ .Name }} ({{ .Code }})</option>
+                {{ end }}
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <label for="boardFieldSort" class="form-label small fw-medium mb-1">排序值</label>
+              <input type="number" id="boardFieldSort" class="form-control form-control-sm" value="100">
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-end">
+              <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" id="boardFieldVisible" checked>
+                <label class="form-check-label small fw-medium" for="boardFieldVisible">前台展示</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <label for="boardFieldDesc" class="form-label small fw-medium mb-1">版块简介</label>
+              <input type="text" id="boardFieldDesc" class="form-control form-control-sm" placeholder="一句话介绍版块讨论主题..." maxlength="255">
+            </div>
+            <div class="col-12">
+              <label for="boardFieldNotice" class="form-label small fw-medium mb-1">版块公告（展示在版块页顶部）</label>
+              <textarea id="boardFieldNotice" class="form-control form-control-sm" rows="2" placeholder="选填：版规提醒、发帖说明等..." maxlength="500"></textarea>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-medium mb-2 d-block">选择配色</label>
+              <div class="d-flex flex-wrap gap-1 mb-3" id="boardTonePicker">
+                {{ range .BoardTones }}
+                <button type="button" class="btn btn-sm forum-btn-ghost d-inline-flex align-items-center gap-1 py-0 px-2 js-pick-tone" data-tone="{{ .Tone }}">
+                  <span class="forum-node-icon {{ .Tone }}" style="width:18px;height:18px;font-size:10px;"><i class="bi bi-circle-fill"></i></span>
+                  <span>{{ .Label }}</span>
+                </button>
+                {{ end }}
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-medium mb-0">选择图标（共 {{ len .BoardIcons }} 款）</label>
+                <input type="search" id="boardIconSearch" class="form-control form-control-sm" placeholder="筛选图标，如 摄影 / 硬件..." style="width:180px;">
+              </div>
+              <div class="row g-2 p-2 rounded border" id="boardIconPicker" style="max-height:200px;overflow-y:auto;background:var(--f-surface-subtle);">
+                {{ range .BoardIcons }}
+                <div class="col-3 col-sm-2 js-icon-cell" data-label="{{ .Label }} {{ .Icon }}">
+                  <button type="button" class="forum-avatar-pick w-100 py-1 js-pick-icon" data-icon="{{ .Icon }}" title="{{ .Label }}">
+                    <i class="bi {{ .Icon }} fs-5 d-block"></i>
+                    <span class="d-block text-muted text-truncate" style="font-size:10px;">{{ .Label }}</span>
+                  </button>
+                </div>
+                {{ end }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存版块</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 分类新增 / 编辑 Modal -->
+<div class="modal fade" id="adminCategoryModal" tabindex="-1" aria-labelledby="adminCategoryModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="adminCategoryModalTitle">新增版块分类</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminCategoryForm">
+        <input type="hidden" id="catFieldId" value="0">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="catFieldName" class="form-label small fw-medium mb-1">分类名称 <span class="text-danger">*</span></label>
+            <input type="text" id="catFieldName" class="form-control form-control-sm" placeholder="如：综合讨论 / 技术交流 / 闲置交易" maxlength="64" required>
+          </div>
+          <div class="mb-3">
+            <label for="catFieldCode" class="form-label small fw-medium mb-1">唯一编码 <span class="text-danger">*</span></label>
+            <input type="text" id="catFieldCode" class="form-control form-control-sm font-monospace" placeholder="如：tech / life / trade（创建后不可改）" maxlength="32" required>
+          </div>
+          <div class="row g-2 align-items-center mb-3">
+            <div class="col-6">
+              <label for="catFieldSort" class="form-label small fw-medium mb-1">排序值（越小越靠前）</label>
+              <input type="number" id="catFieldSort" class="form-control form-control-sm" value="50">
+            </div>
+            <div class="col-6 pt-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="catFieldActive" checked>
+                <label class="form-check-label small fw-medium" for="catFieldActive">启用该分类</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="catFieldShowHome" checked>
+            <label class="form-check-label small fw-medium" for="catFieldShowHome">在首页顶部显示为分类 Tab</label>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存分类</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{{ end }}

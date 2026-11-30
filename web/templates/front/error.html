@@ -1,0 +1,10 @@
+{{ define "content" }}
+<div class="container forum-container py-5 text-center">
+  <div class="forum-card p-5 mx-auto" style="max-width:480px;">
+    <div class="display-4 fw-bold text-primary forum-num mb-2">{{ .StatusCode }}</div>
+    <h1 class="h5 fw-bold mb-2">{{ .ErrorHeading }}</h1>
+    <p class="text-muted small mb-4">{{ .ErrorMessage }}</p>
+    <a href="/" class="btn btn-sm forum-btn-primary">返回社区首页</a>
+  </div>
+</div>
+{{ end }}

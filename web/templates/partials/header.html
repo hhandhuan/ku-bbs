@@ -1,0 +1,73 @@
+{{ define "header.html" }}
+<header class="forum-header sticky-top">
+  <nav class="navbar navbar-expand-lg py-0" aria-label="主导航">
+    <div class="container forum-container">
+      <a class="navbar-brand forum-brand d-flex align-items-center gap-2 me-4" href="/">
+        <img src="{{ .SiteConfig.EffectiveLogo }}" alt="{{ .SiteName }}" class="forum-logo-img">
+        <span class="forum-logo-name">{{ .SiteName }}</span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 d-lg-none">
+        <button type="button" class="forum-icon-btn js-theme-toggle" aria-label="切换主题">
+          {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
+        </button>
+        <button class="navbar-toggler border-0 shadow-none p-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="展开菜单">
+          <i class="bi bi-list fs-4"></i>
+        </button>
+      </div>
+
+      <div class="collapse navbar-collapse" id="mainNavbar">
+        <ul class="navbar-nav me-auto gap-lg-1">
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "home" }}active{{ end }}" href="/">社区首页</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" href="/boards">全部版块</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" href="/?filter=digest">精华区</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "leaderboard" }}active{{ end }}" href="/leaderboard">排行榜</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "shop" }}active{{ end }}" href="/shop">积分商城</a></li>
+        </ul>
+
+        <form action="/" method="get" class="forum-search me-lg-3 my-2 my-lg-0" role="search">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-transparent border-end-0 text-muted"><i class="bi bi-search"></i></span>
+            <input type="search" name="q" value="{{ .Query }}" class="form-control border-start-0 ps-0" placeholder="搜索主题、正文或作者...">
+          </div>
+        </form>
+
+        <div class="d-flex align-items-center gap-2 pb-2 pb-lg-0">
+          <button type="button" class="forum-icon-btn d-none d-lg-inline-flex js-theme-toggle" aria-label="切换主题">
+            {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
+          </button>
+          <a href="/notifications" class="forum-icon-btn" title="消息通知" aria-label="消息通知">
+            <i class="bi bi-bell"></i>
+            {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot">{{ .UnreadCount }}</span>{{ end }}
+          </a>
+          <a href="/new" class="btn btn-sm forum-btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>发新帖
+          </a>
+          {{ if .CurrentUser }}
+          <div class="dropdown">
+            <button class="btn btn-sm forum-btn-ghost d-flex align-items-center gap-2 py-1 px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-mini-avatar forum-avatar-img">
+              <span class="small fw-medium d-none d-sm-inline">{{ .CurrentUser.Username }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li><a class="dropdown-item" href="/u/{{ .CurrentUser.Username }}"><i class="bi bi-person me-2"></i>个人主页</a></li>
+              <li><a class="dropdown-item" href="/coins"><i class="bi bi-coin me-2 text-warning"></i>铜币明细 (<span class="forum-num">{{ .CurrentUser.Coins }}</span>)</a></li>
+              <li><a class="dropdown-item" href="/bookmarks"><i class="bi bi-bookmark me-2"></i>我的收藏</a></li>
+              <li><a class="dropdown-item" href="/shop"><i class="bi bi-shop me-2"></i>积分商城</a></li>
+              <li><a class="dropdown-item" href="/settings"><i class="bi bi-gear me-2"></i>账号设置</a></li>
+              {{ if .HasAdminAccess }}
+              <li><a class="dropdown-item text-primary fw-medium" href="/admin"><i class="bi bi-shield-lock me-2"></i>后台管理</a></li>
+              {{ end }}
+              <li><hr class="dropdown-divider my-1"></li>
+              <li><button class="dropdown-item text-danger" type="button" id="shellLogoutBtn"><i class="bi bi-box-arrow-right me-2"></i>退出登录</button></li>
+            </ul>
+          </div>
+          {{ else }}
+          <a href="/auth" class="btn btn-sm forum-btn-ghost">登录 / 注册</a>
+          {{ end }}
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+{{ end }}

@@ -1,0 +1,247 @@
+{{ define "content" }}
+<div class="container forum-container py-3 py-md-4">
+  <div class="row g-3 g-lg-4 align-items-start">
+    <main class="col-lg-9">
+      {{ if .SiteConfig.SiteAnnouncement }}
+      <section class="forum-card mb-3 px-3 py-2 d-flex align-items-start gap-2" style="border-left:3px solid var(--f-brand);">
+        <span class="d-inline-flex align-items-center text-primary flex-shrink-0" style="height:22px;"><i class="bi bi-megaphone-fill"></i></span>
+        <div class="small forum-preline-text flex-grow-1">{{ .SiteConfig.SiteAnnouncement }}</div>
+      </section>
+      {{ end }}
+
+      <!-- 版块速览 -->
+      <section class="forum-card mb-3">
+        <div class="forum-card-header d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">版块速览</span>
+            <a href="/boards" class="small text-muted">查看全部版块 &raquo;</a>
+          </div>
+          <button class="btn btn-link btn-sm text-decoration-none text-muted p-0" type="button" data-bs-toggle="collapse" data-bs-target="#boardsOverview" aria-expanded="true">
+            收起 / 展开
+          </button>
+        </div>
+        <div class="collapse show" id="boardsOverview">
+          <div class="row g-0 forum-board-grid-wrap">
+            {{ range .Boards }}
+            <a href="/b/{{ .Slug }}" class="col-sm-6 col-md-4 forum-board-cell" title="{{ .Description }}">
+              <div class="d-flex align-items-start gap-2 min-w-0">
+                <span class="forum-node-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
+                <div class="forum-board-body">
+                  <div class="d-flex align-items-center gap-1 min-w-0">
+                    <span class="forum-node-title text-truncate">{{ .Name }}</span>
+                    <span class="forum-node-today flex-shrink-0">+{{ .TodayCount }}</span>
+                  </div>
+                  <div class="forum-node-desc">{{ .Description }}</div>
+                </div>
+              </div>
+            </a>
+            {{ end }}
+          </div>
+        </div>
+      </section>
+
+      <!-- 首页主列赞助横幅 -->
+      {{ with index .Ads "home-banner" }}{{ template "ad_banner" . }}{{ end }}
+
+      <!-- 主题列表 -->
+      <section class="forum-card" id="threadsSection">
+        <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <ul class="nav forum-tabs">
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all">全部主题</a></li>
+            {{ range .HomeCategories }}
+            <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ .Code }}">{{ .Name }}</a></li>
+            {{ end }}
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest">精华</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot">热议</a></li>
+            {{ if .CurrentUser }}
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following">我的关注</a></li>
+            {{ end }}
+          </ul>
+          <div class="pe-2 pb-1">
+            <form action="/" method="get" class="d-inline">
+              <input type="hidden" name="filter" value="{{ .Filter }}">
+              <input type="hidden" name="q" value="{{ .Query }}">
+              <input type="hidden" name="tag" value="{{ .ActiveTag }}">
+              <select name="sort" class="form-select form-select-sm forum-sort-select" onchange="this.form.submit()">
+                <option value="default" {{ if eq .SortBy "default" }}selected{{ end }}>默认排序</option>
+                <option value="replies" {{ if eq .SortBy "replies" }}selected{{ end }}>按回复最多</option>
+                <option value="views" {{ if eq .SortBy "views" }}selected{{ end }}>按浏览最多</option>
+              </select>
+            </form>
+          </div>
+        </div>
+
+        {{ if or .Query .ActiveTag }}
+        <div class="forum-search-banner d-flex justify-content-between align-items-center">
+          <span>
+            {{ if .ActiveTag }}标签 <strong>#{{ .ActiveTag }}</strong> · {{ end }}
+            {{ if .Query }}关键词「{{ .Query }}」（支持标题/正文/作者）· {{ end }}
+            共找到 {{ .TotalThreads }} 条主题
+          </span>
+          <a href="/" class="small">清除筛选</a>
+        </div>
+        {{ end }}
+
+        <div>
+          {{ if .Threads }}
+            {{ range .Threads }}{{ template "thread_row.html" . }}{{ end }}
+          {{ else }}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+            {{ if eq .Filter "following" }}
+            <div>你还没有关注任何版块或坛友，去 <a href="/boards" class="text-primary">全部版块</a> 逛逛吧</div>
+            {{ else }}
+            <div>暂无主题，<a href="/new" class="text-primary">发布第一篇主题</a></div>
+            {{ end }}
+          </div>
+          {{ end }}
+        </div>
+
+        <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="text-muted small">共 <strong>{{ .TotalThreads }}</strong> 条主题 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <nav aria-label="分页导航">
+              <ul class="pagination pagination-sm forum-pagination mb-0">
+                <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/?filter={{ .Filter }}&sort={{ .SortBy }}&q={{ .Query }}&tag={{ .ActiveTag }}&page={{ sub .Page 1 }}">上一页</a></li>
+                {{ range pageNumbers .Page .TotalPages }}
+                  {{ if eq . 0 }}
+                  <li class="page-item disabled"><span class="page-link">…</span></li>
+                  {{ else }}
+                  <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/?filter={{ $.Filter }}&sort={{ $.SortBy }}&q={{ $.Query }}&tag={{ $.ActiveTag }}&page={{ . }}">{{ . }}</a></li>
+                  {{ end }}
+                {{ end }}
+                <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/?filter={{ .Filter }}&sort={{ .SortBy }}&q={{ .Query }}&tag={{ .ActiveTag }}&page={{ add .Page 1 }}">下一页</a></li>
+              </ul>
+            </nav>
+            {{ if gt .TotalPages 7 }}
+            <form action="/" method="get" class="d-inline-flex align-items-center gap-1">
+              <input type="hidden" name="filter" value="{{ .Filter }}">
+              <input type="hidden" name="sort" value="{{ .SortBy }}">
+              {{ if .Query }}<input type="hidden" name="q" value="{{ .Query }}">{{ end }}
+              {{ if .ActiveTag }}<input type="hidden" name="tag" value="{{ .ActiveTag }}">{{ end }}
+              <span class="small text-muted">跳至</span>
+              <input type="number" name="page" min="1" max="{{ .TotalPages }}" value="{{ .Page }}" class="form-control form-control-sm text-center font-monospace" style="width:62px;" aria-label="跳转页码">
+              <button type="submit" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:28px;">GO</button>
+            </form>
+            {{ end }}
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 右侧栏 -->
+    <aside class="col-lg-3 d-flex flex-column gap-3">
+      <div class="forum-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold">{{ .SiteName }}</span>
+          {{ if .SiteConfig.SiteSince }}<span class="forum-est-tag">{{ .SiteConfig.SiteSince }}</span>{{ end }}
+        </div>
+        <p class="text-muted small mb-3">{{ if .SiteConfig.SiteDescription }}{{ .SiteConfig.SiteDescription }}{{ else }}没有算法信息流，回归按版块与时间线阅读的纯粹中文社区。{{ end }}</p>
+        <button type="button" id="btnCheckin" data-reward="{{ .SiteConfig.CheckinCoins }}" class="btn btn-sm forum-btn-checkin w-100 mb-2" {{ if .CheckedIn }}disabled{{ end }}>
+          {{ if .CheckedIn }}
+            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 铜币)
+          {{ else }}
+            <i class="bi bi-calendar2-check me-1"></i> 今日签到 · 领 +{{ .SiteConfig.CheckinCoins }} 铜币
+          {{ end }}
+        </button>
+        <div class="text-muted text-center small" id="checkinHint">
+          今日已有 <strong>{{ .CheckinCount }}</strong> 人打卡{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
+          {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外赠 +{{ .SiteConfig.Streak7Bonus }} 铜币</div>{{ end }}
+        </div>
+        {{ if .CurrentUser }}
+        <div class="text-center mt-2 pt-2 border-top">
+          <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small js-open-checkin-cal">
+            <i class="bi bi-calendar3 me-1"></i>查看签到日历 / 漏签补签
+          </button>
+        </div>
+        {{ end }}
+      </div>
+
+      {{ if and .CurrentUser .DailyTasks }}
+      <div class="forum-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="forum-side-title mb-0"><i class="bi bi-list-check text-primary me-1"></i>每日社区任务</span>
+          <span class="text-muted" style="font-size:11px;">每日 0 点重置</span>
+        </div>
+        <div class="d-flex flex-column gap-2">
+          {{ range .DailyTasks }}
+          <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded border" style="background:var(--f-surface-subtle);">
+            <div class="min-w-0">
+              <div class="small fw-medium text-truncate">{{ .Title }}</div>
+              <div class="text-muted" style="font-size:11px;">
+                进度 <span class="font-monospace">{{ .Current }}/{{ .Target }}</span> · 奖 <span class="text-warning">+{{ .RewardCoins }}币</span> / +{{ .RewardRep }}威望
+              </div>
+            </div>
+            {{ if .Claimed }}
+            <span class="badge bg-success-subtle text-success-emphasis flex-shrink-0">已领</span>
+            {{ else if .Completed }}
+            <button type="button" class="btn btn-sm forum-btn-primary py-0 px-2 flex-shrink-0 js-claim-task" data-code="{{ .Code }}">领取</button>
+            {{ else }}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis flex-shrink-0">进行中</span>
+            {{ end }}
+          </div>
+          {{ end }}
+        </div>
+      </div>
+      {{ end }}
+
+      {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
+
+      <div class="forum-card p-3">
+        <div class="forum-side-title mb-2">社区概况</div>
+        <div class="row g-2 text-center">
+          <div class="col-6"><div class="forum-stat-box"><div class="forum-stat-val text-primary">{{ .Stats.TodayPosts }}</div><div class="forum-stat-lbl">今日发帖</div></div></div>
+          <div class="col-6"><div class="forum-stat-box"><div class="forum-stat-val">{{ .Stats.OnlineUsers }}</div><div class="forum-stat-lbl">当前在线</div></div></div>
+          <div class="col-6"><div class="forum-stat-box"><div class="forum-stat-val">{{ .Stats.TotalPosts }}</div><div class="forum-stat-lbl">累计主题</div></div></div>
+          <div class="col-6"><div class="forum-stat-box"><div class="forum-stat-val">{{ .Stats.TotalUsers }}</div><div class="forum-stat-lbl">注册会员</div></div></div>
+        </div>
+      </div>
+
+      <div class="forum-card">
+        <div class="forum-card-header fw-semibold">本周热议</div>
+        <ul class="forum-hot-list list-unstyled mb-0">
+          {{ range $i, $t := .HotThreads }}
+          <li>
+            <span class="forum-hot-idx {{ if lt $i 3 }}top{{ end }}">{{ add $i 1 }}</span>
+            <a href="/t/{{ $t.ID }}">{{ $t.Title }}</a>
+          </li>
+          {{ else }}
+          <li class="text-muted small">暂无热议主题</li>
+          {{ end }}
+        </ul>
+      </div>
+
+      <div class="forum-card p-3">
+        <div class="forum-side-title mb-2">热门标签</div>
+        <div class="d-flex flex-wrap gap-1">
+          {{ range .Tags }}
+          <a href="/?tag={{ .Name }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}border-primary text-primary{{ end }}" title="共 {{ .Count }} 篇主题"># {{ .Name }}</a>
+          {{ else }}
+          <span class="small text-muted">暂无热门标签</span>
+          {{ end }}
+        </div>
+      </div>
+
+      <div class="forum-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="forum-side-title mb-0">活跃坛友</div>
+          <a href="/leaderboard" class="small text-decoration-none">完整榜单 <i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div class="d-flex flex-column gap-2">
+          {{ range .ActiveUsers }}
+          <a href="/u/{{ .Username }}" class="d-flex align-items-center gap-2">
+            <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
+            <div class="min-w-0 flex-grow-1 small fw-medium text-truncate">
+              {{ .Username }} <span class="forum-role-tag">{{ .RoleTitle }}</span>
+            </div>
+            <span class="text-muted small forum-num">{{ .Reputation }}</span>
+          </a>
+          {{ else }}
+          <div class="small text-muted">暂无成员</div>
+          {{ end }}
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{{ end }}

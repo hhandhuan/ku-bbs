@@ -1,0 +1,63 @@
+{{ define "admin_content" }}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">总注册用户</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalUsers }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计主题</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalThreads }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">今日新增主题</div><div class="h4 fw-bold forum-num text-primary mb-0 mt-1">{{ .Dash.TodayThreads }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计回复</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalReplies }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">投放中广告位</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.ActiveAds }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计审计日志</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.AuditCount }}</div></div></div>
+</div>
+
+<section class="forum-card mb-3 p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <span class="fw-semibold small"><i class="bi bi-bar-chart-line me-1"></i>近 7 天社区活跃趋势</span>
+    <div class="d-flex align-items-center gap-3 small text-muted">
+      <span><span class="forum-trend-dot dot-threads"></span>新增主题</span>
+      <span><span class="forum-trend-dot dot-replies"></span>新增回复</span>
+      <span><span class="forum-trend-dot dot-users"></span>新注册用户</span>
+    </div>
+  </div>
+  <div class="forum-trend-grid">
+    {{ range .Dash.Trends }}
+    <div class="forum-trend-col" title="{{ .DateLabel }}：主题 {{ .Threads }} · 回复 {{ .Replies }} · 新用户 {{ .Users }}">
+      <div class="forum-trend-bars">
+        <div class="forum-trend-bar bar-threads" style="height:{{ if gt .ThreadsPct 4 }}{{ .ThreadsPct }}{{ else if gt .Threads 0 }}8{{ else }}2{{ end }}%;">
+          {{ if gt .Threads 0 }}<span>{{ .Threads }}</span>{{ end }}
+        </div>
+        <div class="forum-trend-bar bar-replies" style="height:{{ if gt .RepliesPct 4 }}{{ .RepliesPct }}{{ else if gt .Replies 0 }}8{{ else }}2{{ end }}%;">
+          {{ if gt .Replies 0 }}<span>{{ .Replies }}</span>{{ end }}
+        </div>
+        <div class="forum-trend-bar bar-users" style="height:{{ if gt .UsersPct 4 }}{{ .UsersPct }}{{ else if gt .Users 0 }}8{{ else }}2{{ end }}%;">
+          {{ if gt .Users 0 }}<span>{{ .Users }}</span>{{ end }}
+        </div>
+      </div>
+      <div class="forum-trend-lbl forum-num">{{ .DateLabel }}</div>
+    </div>
+    {{ end }}
+  </div>
+</section>
+
+<section class="forum-card">
+  <div class="forum-card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">最近后台操作日志</span>
+    <a href="/admin/logs" class="small text-muted">查看全部 &raquo;</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead><tr><th class="ps-3">操作人</th><th>权限节点</th><th>详情</th><th class="pe-3 text-end">时间</th></tr></thead>
+      <tbody>
+        {{ range .Dash.RecentLogs }}
+        <tr>
+          <td class="ps-3 fw-medium">{{ .OperatorName }}</td>
+          <td><code class="small">{{ .PermissionCode }}</code></td>
+          <td>{{ .Detail }}</td>
+          <td class="pe-3 text-end text-muted forum-num">{{ formatTime .CreatedAt }}</td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="4" class="text-center py-4 text-muted">暂无操作记录</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{ end }}

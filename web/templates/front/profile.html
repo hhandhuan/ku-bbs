@@ -1,0 +1,223 @@
+{{ define "content" }}
+<div class="container forum-container py-3 py-md-4">
+  <section class="forum-card overflow-hidden mb-3">
+    <div class="forum-profile-cover" id="profileLiveCover" style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;">
+      <div class="forum-profile-cover-scrim"></div>
+      {{ if .IsSelf }}
+      <button type="button" class="forum-cover-edit-btn" data-bs-toggle="modal" data-bs-target="#profileCoverModal">
+        <i class="bi bi-image me-1"></i>更换封面
+      </button>
+      {{ end }}
+    </div>
+
+    <div class="p-3 p-md-4 pt-0">
+      <div class="forum-profile-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-lg forum-avatar-img forum-avatar-cover {{ .ProfileUser.AvatarFrameClass }}">
+        <div class="d-flex gap-2 pb-1">
+          {{ if .IsSelf }}
+          <a href="/settings" class="btn btn-sm forum-btn-ghost"><i class="bi bi-gear me-1"></i>账号设置</a>
+          <a href="/new" class="btn btn-sm forum-btn-primary"><i class="bi bi-plus-lg me-1"></i>发新帖</a>
+          {{ else }}
+          <button type="button" class="btn btn-sm {{ if .IsFollowing }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-user" data-username="{{ .ProfileUser.Username }}">
+            {{ if .IsFollowing }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注坛友{{ end }}
+          </button>
+          <a href="/notifications?tab=messages&to={{ .ProfileUser.Username }}" class="btn btn-sm forum-btn-primary"><i class="bi bi-chat-dots me-1"></i>发私信</a>
+          {{ end }}
+        </div>
+      </div>
+
+      <div class="mt-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="h5 fw-bold mb-0">{{ .ProfileUser.Username }}</h1>
+          <span class="forum-role-tag">{{ .ProfileUser.RoleTitle }}</span>
+          <span class="forum-lv-badge {{ .ProfileUser.LevelTone }}">{{ .ProfileUser.LevelLabel }}</span>
+          {{ if .ProfileUser.EquippedMedal }}
+          <span class="forum-medal-pill {{ .ProfileUser.EquippedMedal.Tone }}"><i class="bi {{ .ProfileUser.EquippedMedal.Icon }}"></i>{{ .ProfileUser.EquippedMedal.Name }}</span>
+          {{ end }}
+          {{ with .ProfileUser.EquippedAchievementDef }}
+          <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
+          {{ end }}
+          {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
+          <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none"><i class="bi bi-stars"></i>本周活跃 #{{ .WeeklyTopRank }}</a>
+          {{ end }}
+        </div>
+        {{ if .ProfileUser.Bio }}
+        <p class="text-muted small mb-1 mt-1">{{ .ProfileUser.Bio }}</p>
+        {{ end }}
+        <div class="small text-muted mt-1">
+          <span class="font-monospace fw-medium">No.{{ .ProfileUser.ID }}</span> 号成员 · 加入于 {{ formatDate .ProfileUser.CreatedAt }}{{ if .ProfileUser.Signature }} · {{ .ProfileUser.Signature }}{{ end }}
+        </div>
+      </div>
+
+      <div class="row row-cols-3 row-cols-md-5 g-2 mt-3 pt-3 border-top text-center">
+        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .ThreadsCount }}</div><div class="forum-stat-lbl">发表主题</div></div></div>
+        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .RepliesCount }}</div><div class="forum-stat-lbl">参与回复</div></div></div>
+        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val" id="profileFollowersCount">{{ .FollowersCount }}</div><div class="forum-stat-lbl">粉丝</div></div></div>
+        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .FollowingCount }}</div><div class="forum-stat-lbl">关注</div></div></div>
+        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .ProfileUser.Reputation }}</div><div class="forum-stat-lbl">社区威望</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 代表作置顶 -->
+  {{ with .PinnedThread }}
+  <section class="forum-card p-3 mb-3 forum-pinned-showcase">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="min-w-0 flex-grow-1">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-primary-subtle text-primary-emphasis"><i class="bi bi-pin-angle-fill me-1"></i>代表作置顶</span>
+          {{ if .Board.Name }}<a href="/b/{{ .Board.Slug }}" class="small text-muted text-decoration-none">{{ .Board.Name }}</a>{{ end }}
+          <span class="small text-muted">· {{ formatDate .CreatedAt }}</span>
+        </div>
+        <a href="/t/{{ .ID }}" class="fw-semibold text-decoration-none d-block text-truncate">{{ .Title }}</a>
+        <div class="small text-muted mt-1">
+          <i class="bi bi-eye me-1"></i>{{ .ViewsCount }} 浏览 · <i class="bi bi-chat-dots ms-2 me-1"></i>{{ .RepliesCount }} 回复 · <i class="bi bi-hand-thumbs-up ms-2 me-1"></i>{{ .LikesCount }} 赞
+        </div>
+      </div>
+      {{ if $.IsSelf }}
+      <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-pin-profile-thread flex-shrink-0" data-thread-id="0">
+        取消置顶
+      </button>
+      {{ end }}
+    </div>
+  </section>
+  {{ end }}
+
+  <!-- 近半年活跃热力图 & 荣誉成就墙 -->
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">
+      <section class="forum-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="small fw-semibold"><i class="bi bi-activity text-success me-1"></i>近半年社区活跃度</div>
+          <div class="text-muted" style="font-size:11.5px;">
+            共 <strong class="font-monospace">{{ .Heatmap.TotalCount }}</strong> 次活跃 · <strong class="font-monospace">{{ .Heatmap.ActiveDays }}</strong> 天在线
+          </div>
+        </div>
+        <div class="forum-heatmap-scroll">
+          <div class="forum-heatmap-grid">
+            {{ range .Heatmap.Weeks }}
+            <div class="forum-heatmap-col">
+              {{ range . }}
+              {{ if lt .Level 0 }}
+              <span class="forum-heat-cell heat-empty"></span>
+              {{ else }}
+              <span class="forum-heat-cell heat-{{ .Level }}" title="{{ .Date }}：{{ .Count }} 次活跃"></span>
+              {{ end }}
+              {{ end }}
+            </div>
+            {{ end }}
+          </div>
+        </div>
+        <div class="d-flex justify-content-end align-items-center gap-1 mt-2 text-muted" style="font-size:11px;">
+          <span>少</span>
+          <span class="forum-heat-cell heat-0"></span>
+          <span class="forum-heat-cell heat-1"></span>
+          <span class="forum-heat-cell heat-2"></span>
+          <span class="forum-heat-cell heat-3"></span>
+          <span class="forum-heat-cell heat-4"></span>
+          <span>多</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-6">
+      <section class="forum-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="small fw-semibold"><i class="bi bi-award-fill text-warning me-1"></i>荣誉成就墙</div>
+          <span class="text-muted" style="font-size:11.5px;">{{ if .IsSelf }}点击已解锁成就可佩戴展示{{ else }}社区行为自动解锁{{ end }}</span>
+        </div>
+        <div class="row g-2">
+          {{ range .Achievements }}
+          <div class="col-6 col-sm-3">
+            <div class="forum-ach-card {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
+                 data-code="{{ if .Equipped }}{{ else }}{{ .Code }}{{ end }}"
+                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁）{{ else }}（未解锁）{{ end }}">
+              <div class="forum-ach-icon {{ if .Unlocked }}{{ .Tone }}{{ end }}"><i class="bi {{ .Icon }}"></i></div>
+              <div class="small fw-medium text-truncate mt-1">{{ .Name }}</div>
+              <div class="text-muted text-truncate" style="font-size:10px;">
+                {{ if .Equipped }}<span class="text-primary fw-semibold">佩戴中</span>{{ else if .Unlocked }}已解锁{{ else }}未解锁{{ end }}
+              </div>
+            </div>
+          </div>
+          {{ end }}
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 公开产出：主题与回复 -->
+  <section class="forum-card" id="profileTabs">
+    <div class="forum-tabs-bar">
+      <ul class="nav forum-tabs">
+        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "threads" }}active{{ end }}" href="/u/{{ .ProfileUser.Username }}?tab=threads">发表的主题 <span class="text-muted small ms-1">{{ .ThreadsCount }}</span></a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "replies" }}active{{ end }}" href="/u/{{ .ProfileUser.Username }}?tab=replies">参与的回复 <span class="text-muted small ms-1">{{ .RepliesCount }}</span></a></li>
+      </ul>
+    </div>
+
+    <div>
+      {{ if eq .ActiveTab "threads" }}
+        {{ range .UserThreads }}
+        {{ if $.IsSelf }}
+        <div class="forum-profile-thread-row">
+          <div class="flex-grow-1 min-w-0">{{ template "thread_row.html" . }}</div>
+          <div class="forum-profile-thread-ops">
+            {{ if $.ProfileUser.IsPinnedThread .ID }}
+            <button type="button" class="forum-pin-action active js-pin-profile-thread" data-thread-id="0" title="点击取消主页代表作">
+              <i class="bi bi-pin-angle-fill"></i><span>代表作</span>
+            </button>
+            {{ else }}
+            <button type="button" class="forum-pin-action js-pin-profile-thread" data-thread-id="{{ .ID }}" title="设为主页代表作">
+              <i class="bi bi-pin-angle"></i><span>设为代表作</span>
+            </button>
+            {{ end }}
+          </div>
+        </div>
+        {{ else }}
+          {{ template "thread_row.html" . }}
+        {{ end }}
+        {{ else }}<div class="text-center py-5 text-muted small">暂未发表过主题</div>{{ end }}
+      {{ else }}
+        {{ range .UserReplies }}
+        <div class="forum-notify-item">
+          <div class="small text-muted mb-1">回复了 <a href="/t/{{ .ThreadID }}?floor={{ .FloorNum }}#floor-{{ .FloorNum }}" class="text-primary fw-medium">{{ .Thread.Title }}</a> · {{ formatTime .CreatedAt }}</div>
+          <div class="small">{{ .ContentMD }}</div>
+        </div>
+        {{ else }}<div class="text-center py-5 text-muted small">暂无回复记录</div>{{ end }}
+      {{ end }}
+    </div>
+
+    {{ if gt .TotalPages 1 }}
+    <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="text-muted small">共 <strong>{{ .TabTotal }}</strong> 条记录 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <nav aria-label="主页列表分页">
+          <ul class="pagination pagination-sm forum-pagination mb-0">
+            <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/u/{{ .ProfileUser.Username }}?tab={{ .ActiveTab }}&page={{ sub .Page 1 }}#profileTabs">上一页</a></li>
+            {{ range pageNumbers .Page .TotalPages }}
+              {{ if eq . 0 }}
+              <li class="page-item disabled"><span class="page-link">…</span></li>
+              {{ else }}
+              <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/u/{{ $.ProfileUser.Username }}?tab={{ $.ActiveTab }}&page={{ . }}#profileTabs">{{ . }}</a></li>
+              {{ end }}
+            {{ end }}
+            <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/u/{{ .ProfileUser.Username }}?tab={{ .ActiveTab }}&page={{ add .Page 1 }}#profileTabs">下一页</a></li>
+          </ul>
+        </nav>
+        {{ if gt .TotalPages 7 }}
+        <form action="/u/{{ .ProfileUser.Username }}#profileTabs" method="get" class="d-inline-flex align-items-center gap-1">
+          <input type="hidden" name="tab" value="{{ .ActiveTab }}">
+          <span class="small text-muted">跳至</span>
+          <input type="number" name="page" min="1" max="{{ .TotalPages }}" value="{{ .Page }}" class="form-control form-control-sm text-center font-monospace" style="width:62px;" aria-label="跳转页码">
+          <button type="submit" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:28px;">GO</button>
+        </form>
+        {{ end }}
+      </div>
+    </div>
+    {{ end }}
+  </section>
+
+  {{ if .IsSelf }}
+  {{ template "profile_cover_modal.html" . }}
+  {{ end }}
+</div>
+{{ end }}

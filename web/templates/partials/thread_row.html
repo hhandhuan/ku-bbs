@@ -1,0 +1,33 @@
+{{ define "thread_row.html" }}
+<article class="forum-thread-item">
+  <a href="/u/{{ .Author.Username }}" class="flex-shrink-0" title="{{ .Author.Username }}">
+    <img src="{{ .Author.AvatarURL }}" alt="{{ .Author.Username }}" class="forum-avatar forum-avatar-img">
+  </a>
+  <div class="forum-thread-main">
+    <div>
+      {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
+      {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
+      {{ if gt .BountyCoins 0 }}
+        {{ if .BountyPaid }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1"></i>已结悬赏 {{ .BountyCoins }}</span>
+        {{ else }}<span class="f-badge f-badge-bounty"><i class="bi bi-coin me-1"></i>悬赏 {{ .BountyCoins }}</span>{{ end }}
+      {{ end }}
+      {{ if .HasPoll }}<span class="f-badge f-badge-poll"><i class="bi bi-bar-chart-fill me-1"></i>投票</span>{{ end }}
+      <a href="/t/{{ .ID }}" class="forum-thread-title">{{ .Title }}</a>
+    </div>
+    <div class="forum-thread-meta">
+      <a href="/b/{{ .Board.Slug }}" class="forum-node-pill">{{ .Board.Name }}</a>
+      <span class="forum-dot">·</span>
+      <a href="/u/{{ .Author.Username }}" class="fw-medium text-secondary">{{ .Author.Username }}</a>
+      <span class="forum-dot">·</span>
+      <span>{{ formatTime .CreatedAt }}</span>
+      {{ if .LastReplyUser }}
+      <span class="forum-dot d-none d-sm-inline">·</span>
+      <span class="d-none d-sm-inline">最后回复 {{ .LastReplyUser.Username }}{{ if .LastReplyAt }} ({{ formatTime .LastReplyAt }}){{ end }}</span>
+      {{ end }}
+    </div>
+  </div>
+  <a href="/t/{{ .ID }}#replies" class="forum-reply-pill" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览">
+    {{ .RepliesCount }}
+  </a>
+</article>
+{{ end }}

@@ -1,0 +1,45 @@
+{{ define "admin_content" }}
+<section class="forum-card">
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="fw-semibold">主题内容审核与管理</span>
+    <form action="/admin/threads" method="get" class="d-flex gap-1">
+      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索主题标题..." style="width:180px;">
+      <button type="submit" class="btn btn-sm forum-btn-ghost">搜索</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead><tr><th class="ps-3">主题</th><th>版块 / 作者</th><th>状态</th><th class="pe-3 text-end">审核操作</th></tr></thead>
+      <tbody>
+        {{ range .Threads }}
+        <tr>
+          <td class="ps-3">
+            <a href="/t/{{ .ID }}" target="_blank" class="fw-medium">{{ .Title }}</a>
+            <div class="text-muted forum-num" style="font-size:11px;">#{{ .ID }} · {{ formatTime .CreatedAt }} · {{ .RepliesCount }}回 / {{ .ViewsCount }}阅</div>
+          </td>
+          <td>
+            <div>{{ .Board.Name }}</div>
+            <div class="text-muted" style="font-size:11px;">{{ .Author.Username }}</div>
+          </td>
+          <td>
+            {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
+            {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
+            {{ if .IsLocked }}<span class="f-badge f-badge-hot">锁定</span>{{ end }}
+          </td>
+          <td class="pe-3 text-end">
+            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_pin">{{ if .IsPinned }}取消置顶{{ else }}置顶{{ end }}</button>
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_digest">{{ if .IsDigest }}取消精华{{ else }}精华{{ end }}</button>
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_lock">{{ if .IsLocked }}解锁{{ else }}锁定{{ end }}</button>
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-title="{{ .Title }}" data-action="delete">删除</button>
+            </div>
+          </td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="4" class="text-center py-4 text-muted">暂无主题</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{ end }}

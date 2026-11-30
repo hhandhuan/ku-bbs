@@ -1,0 +1,39 @@
+{{ define "base.html" }}
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="{{ .Theme }}" data-palette="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ .CSRFToken }}">
+  {{ if .SiteConfig.SiteDescription }}<meta name="description" content="{{ .SiteConfig.SiteDescription }}">{{ end }}
+  {{ if .SiteConfig.SiteKeywords }}<meta name="keywords" content="{{ .SiteConfig.SiteKeywords }}">{{ end }}
+  <title>{{ .Title }}</title>
+  <link rel="icon" href="{{ .SiteConfig.EffectiveFavicon }}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="/static/css/forum.css?v={{ .AssetVersion }}" rel="stylesheet">
+  {{ if .SiteConfig.CustomHeadHTML }}{{ safeHTML .SiteConfig.CustomHeadHTML }}{{ end }}
+</head>
+<body>
+  {{ template "header.html" . }}
+
+  <div class="forum-page-wrap">
+    {{ template "content" . }}
+  </div>
+
+  {{ template "footer.html" . }}
+
+  <button id="forumBackTop" type="button" class="forum-back-top" title="回到顶部" aria-label="回到顶部">
+    <i class="bi bi-arrow-up"></i>
+  </button>
+
+  {{ template "tip_toast.html" . }}
+  {{ template "confirm_modal.html" . }}
+  {{ template "checkin_calendar_modal.html" . }}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js" crossorigin="anonymous"></script>
+  <script src="/static/js/app.js?v={{ .AssetVersion }}"></script>
+</body>
+</html>
+{{ end }}

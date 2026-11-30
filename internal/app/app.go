@@ -1,0 +1,159 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"kubbsv2/internal/config"
+	"kubbsv2/internal/database"
+	adminhandler "kubbsv2/internal/handler/admin"
+	apihandler "kubbsv2/internal/handler/api"
+	pagehandler "kubbsv2/internal/handler/page"
+	"kubbsv2/internal/renderer"
+	"kubbsv2/internal/router"
+	"kubbsv2/internal/service"
+)
+
+// App 持有服务运行期所需的底层连接、HTTP 服务与后台任务依赖。
+type App struct {
+	cfg      *config.Config
+	db       *gorm.DB
+	rdb      *redis.Client
+	forumSvc *service.ForumService
+	server   *http.Server
+}
+
+// New 初始化数据库、缓存、模板引擎、全部 Service/Handler 以及 HTTP 路由。
+func New(cfg *config.Config) (*App, error) {
+	isDebug := cfg.Server.Mode != "release"
+	if !isDebug {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	db, err := database.NewMySQL(cfg.MySQL, isDebug)
+	if err != nil {
+		return nil, fmt.Errorf("connect mysql: %w", err)
+	}
+	rdb, err := database.NewRedis(cfg.Redis)
+	if err != nil {
+		return nil, fmt.Errorf("connect redis: %w", err)
+	}
+
+	tmplRenderer, err := renderer.New("web/templates", isDebug)
+	if err != nil {
+		return nil, fmt.Errorf("init template renderer: %w", err)
+	}
+
+	mdRenderer := service.NewMarkdownRenderer()
+	rbacSvc := service.NewRBACService(db, rdb)
+	siteSvc := service.NewSiteService(db, rdb, rbacSvc, cfg.Server.SiteName)
+	siteSvc.EnsureDefaultLevels(context.Background())
+	captchaSvc := service.NewCaptchaService(rdb)
+	authSvc := service.NewAuthService(db, rdb, cfg.Session.TTLHours, siteSvc)
+	forumSvc := service.NewForumService(db, rdb, mdRenderer, siteSvc)
+	coinSvc := service.NewCoinService(db, rdb, siteSvc)
+	engagementSvc := service.NewEngagementService(db, rdb, coinSvc)
+	socialSvc := service.NewSocialService(db, rdb, siteSvc)
+	adminSvc := service.NewAdminService(db, rdb, rbacSvc)
+
+	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, engagementSvc, cfg.Server.SiteName)
+	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, captchaSvc, engagementSvc, cfg.Session)
+	adminH := adminhandler.New(pageH, adminSvc, rbacSvc, siteSvc)
+
+	engine := router.New(router.Deps{
+		Config:   cfg,
+		DB:       db,
+		RDB:      rdb,
+		Renderer: tmplRenderer,
+		AuthSvc:  authSvc,
+		RBACSvc:  rbacSvc,
+		PageH:    pageH,
+		APIH:     apiH,
+		AdminH:   adminH,
+	})
+
+	return &App{
+		cfg:      cfg,
+		db:       db,
+		rdb:      rdb,
+		forumSvc: forumSvc,
+		server: &http.Server{
+			Addr:              cfg.Server.Addr,
+			Handler:           engine,
+			ReadHeaderTimeout: 10 * time.Second,
+		},
+	}, nil
+}
+
+// Run 启动后台定时任务与 HTTP 服务，阻塞直到收到退出信号后执行优雅停机。
+func (a *App) Run() error {
+	bgCtx, bgCancel := context.WithCancel(context.Background())
+	go a.startBackgroundWorkers(bgCtx)
+
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("kubbs server started", "addr", a.cfg.Server.Addr, "mode", a.cfg.Server.Mode)
+		if err := a.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			errCh <- err
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	select {
+	case err := <-errCh:
+		bgCancel()
+		return err
+	case <-quit:
+	}
+
+	slog.Info("shutting down server...")
+	bgCancel()
+	a.shutdown()
+	slog.Info("server exited cleanly")
+	return nil
+}
+
+// startBackgroundWorkers 定时刷新 Redis 浏览量至数据库并清理离线用户与过期置顶帖。
+func (a *App) startBackgroundWorkers(ctx context.Context) {
+	flushTicker := time.NewTicker(time.Minute)
+	cleanTicker := time.NewTicker(5 * time.Minute)
+	defer flushTicker.Stop()
+	defer cleanTicker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-flushTicker.C:
+			a.forumSvc.FlushViewsToDB(context.Background())
+		case <-cleanTicker.C:
+			a.forumSvc.CleanupOnlineUsers(context.Background())
+			a.forumSvc.ExpirePinnedThreads(context.Background())
+		}
+	}
+}
+
+// shutdown 刷出剩余浏览量并依次关闭 HTTP 服务、Redis 与 MySQL 连接。
+func (a *App) shutdown() {
+	a.forumSvc.FlushViewsToDB(context.Background())
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = a.server.Shutdown(shutdownCtx)
+	_ = a.rdb.Close()
+	if sqlDB, err := a.db.DB(); err == nil {
+		_ = sqlDB.Close()
+	}
+}

@@ -1,0 +1,50 @@
+{{ define "admin_content" }}
+<section class="forum-card">
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="fw-semibold">内容举报审核队列</span>
+    <div class="btn-group btn-group-sm">
+      <a href="/admin/reports?status=pending" class="btn forum-btn-ghost {{ if eq .ReportFilter "pending" }}active{{ end }}">待处理</a>
+      <a href="/admin/reports?status=handled" class="btn forum-btn-ghost {{ if eq .ReportFilter "handled" }}active{{ end }}">已处理</a>
+      <a href="/admin/reports?status=all" class="btn forum-btn-ghost {{ if eq .ReportFilter "all" }}active{{ end }}">全部</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead><tr><th class="ps-3">被举报内容</th><th>举报原因 / 补充</th><th>举报人</th><th>状态</th><th class="pe-3 text-end">操作</th></tr></thead>
+      <tbody>
+        {{ range .ReportList }}
+        <tr>
+          <td class="ps-3">
+            <span class="f-badge {{ if eq .TargetType "thread" }}f-badge-top{{ else }}f-badge-digest{{ end }}">{{ if eq .TargetType "thread" }}主题{{ else }}回复{{ end }}</span>
+            {{ if .TargetLink }}<a href="{{ .TargetLink }}" target="_blank" class="fw-medium">{{ .TargetSummary }}</a>{{ else }}<span>{{ .TargetSummary }}</span>{{ end }}
+            <div class="text-muted forum-num" style="font-size:11px;">#{{ .ID }} · {{ formatTime .CreatedAt }}</div>
+          </td>
+          <td>
+            <div class="fw-medium">{{ .Reason }}</div>
+            {{ if .Detail }}<div class="text-muted forum-preline-text" style="font-size:12px;">{{ .Detail }}</div>{{ end }}
+          </td>
+          <td class="text-nowrap">{{ .Reporter.Username }}</td>
+          <td class="text-nowrap">
+            {{ if eq .Status 0 }}<span class="f-badge f-badge-new">待处理</span>
+            {{ else if eq .Status 1 }}<span class="f-badge f-badge-top">已删帖</span>
+            {{ else }}<span class="f-badge f-badge-hot">已驳回</span>{{ end }}
+          </td>
+          <td class="pe-3 text-end">
+            {{ if eq .Status 0 }}
+            <div class="d-inline-flex gap-1">
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-resolve-report" data-id="{{ .ID }}" data-action="delete_target" data-summary="{{ .TargetSummary }}">删帖结案</button>
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-resolve-report" data-id="{{ .ID }}" data-action="reject" data-summary="{{ .TargetSummary }}">驳回</button>
+            </div>
+            {{ else }}
+            <span class="text-muted">已结案</span>
+            {{ end }}
+          </td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="5" class="text-center py-4 text-muted">暂无符合条件的举报记录</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{ end }}

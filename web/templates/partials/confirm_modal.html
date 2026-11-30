@@ -1,0 +1,22 @@
+{{ define "confirm_modal.html" }}
+<div class="modal fade" id="forumConfirmModal" tabindex="-1" aria-labelledby="forumConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold d-flex align-items-center gap-2" id="forumConfirmTitle">
+          <i class="bi bi-exclamation-triangle-fill text-warning" id="forumConfirmIcon"></i>
+          <span id="forumConfirmTitleText">确认操作</span>
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body small text-secondary" id="forumConfirmBody">
+        确定要执行此操作吗？
+      </div>
+      <div class="modal-footer py-2 border-top-0">
+        <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-sm btn-danger" id="forumConfirmOkBtn">确认执行</button>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}
