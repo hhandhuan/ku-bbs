@@ -2,6 +2,7 @@
 .gitignore
 .DS_Store
 README.md
+docs/
 schema.sql
 docker-compose.yml
 web/static/uploads/*
