@@ -1,4 +1,4 @@
-# KuBBS v2
+# KuBBS
 
 一个基于 Go (Gin + GORM)、MySQL 8、Redis 7 与服务端渲染（`html/template` + Bootstrap 5）实现的中文社区论坛系统。
 
