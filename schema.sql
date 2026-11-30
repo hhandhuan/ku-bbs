@@ -595,6 +595,14 @@ SELECT r.id, p.id, '2026-11-27 00:00:00' FROM `roles` r JOIN `permissions` p
   ON p.code IN ('admin.dashboard', 'admin.boards.manage', 'admin.ads.manage')
  WHERE r.code = 'operator';
 
+-- 初始化默认超级管理员账号：admin / admin123pass（首次登录后请及时修改密码）
+INSERT IGNORE INTO `users` (`username`, `email`, `password_hash`, `avatar`, `cover`, `cover_pos_y`, `role_title`, `is_admin`, `bio`, `signature`, `coins`, `reputation`, `status`, `created_at`, `updated_at`) VALUES
+('admin', 'admin@kubbs.local', '$2a$10$IlZ2G/H5X3x7kanvSK1jyuR1MtZspypkns2v6.Pkua5S7ZZzKYAPK', '/static/avatars/avatar-1.svg', '/static/covers/cover-p1.jpg', 50, '超级管理员', 1, '社区管理员', '欢迎来到社区', 1000, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
+
+INSERT IGNORE INTO `user_roles` (`user_id`, `role_id`, `created_at`)
+SELECT u.id, r.id, '2026-11-27 00:00:00' FROM `users` u JOIN `roles` r
+ WHERE u.username = 'admin' AND r.code = 'super_admin';
+
 INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `description`, `config_json`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
 ('boost',       '主题置顶卡',     'bi-arrow-up-circle-fill',   'node-blue',  30,  '将任意一篇未置顶主题置顶一段时间，到期自动取消置顶。', '{"hours":24,"max_slots":3}', 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的专属头衔，全站帖子与主页即时生效。',     '{"min_len":2,"max_len":8}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
