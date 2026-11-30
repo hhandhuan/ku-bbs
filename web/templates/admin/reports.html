@@ -32,7 +32,7 @@
           <td class="pe-3 text-end">
             {{ if eq .Status 0 }}
             <div class="d-inline-flex gap-1">
-              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-resolve-report" data-id="{{ .ID }}" data-action="delete_target" data-summary="{{ .TargetSummary }}">删帖结案</button>
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-resolve-report" data-id="{{ .ID }}" data-action="delete_target" data-summary="{{ .TargetSummary }}">删帖</button>
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-resolve-report" data-id="{{ .ID }}" data-action="reject" data-summary="{{ .TargetSummary }}">驳回</button>
             </div>
             {{ else }}

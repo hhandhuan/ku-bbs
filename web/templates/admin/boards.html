@@ -16,14 +16,10 @@
 
     <div class="d-flex flex-wrap align-items-center gap-2 pe-2 pb-1">
       {{ if eq .BoardTab "categories" }}
-      <button type="button" id="btnNewCategory" class="btn btn-sm forum-btn-primary">
-        <i class="bi bi-plus-lg me-1"></i>新增分类
-      </button>
+      <button type="button" id="btnNewCategory" class="btn btn-sm forum-btn-primary">新增分类</button>
       {{ else }}
       <input type="search" id="adminBoardSearch" class="form-control form-control-sm" placeholder="筛选版块名 / Slug / 分类..." style="width:190px;">
-      <button type="button" id="btnNewBoard" class="btn btn-sm forum-btn-primary">
-        <i class="bi bi-plus-lg me-1"></i>新增版块
-      </button>
+      <button type="button" id="btnNewBoard" class="btn btn-sm forum-btn-primary">新增版块</button>
       {{ end }}
     </div>
   </div>
@@ -67,7 +63,7 @@
                 data-show-home="{{ if .ShowOnHome }}1{{ else }}0{{ end }}"
                 data-sort="{{ .SortOrder }}"
                 data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
-                <i class="bi bi-pencil me-1"></i>编辑
+                编辑
               </button>
               {{ if gt .BoardsCount 0 }}
               <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled title="该分类下仍有 {{ .BoardsCount }} 个版块，请先调整版块归属">删除</button>
@@ -140,7 +136,7 @@
                 data-tone="{{ .Tone }}"
                 data-sort="{{ .SortOrder }}"
                 data-hidden="{{ if .IsHidden }}1{{ else }}0{{ end }}">
-                <i class="bi bi-pencil me-1"></i>编辑
+                编辑
               </button>
               {{ if gt .TopicsCount 0 }}
               <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled title="该版块下仍有 {{ .TopicsCount }} 篇主题，清空后才可删除">删除</button>
@@ -247,7 +243,7 @@
         </div>
         <div class="modal-footer py-2">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存版块</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
         </div>
       </form>
     </div>
@@ -292,7 +288,7 @@
         </div>
         <div class="modal-footer py-2">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存分类</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
         </div>
       </form>
     </div>

@@ -208,6 +208,17 @@
   margin-top: 0;
 }
 
+/* 后台所有按钮与表格操作列强制单行不折行 */
+.forum-admin-shell .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.forum-admin-shell table th.text-end,
+.forum-admin-shell table td.text-end {
+  white-space: nowrap;
+}
+
 body {
   font-family: var(--f-font-ui);
   font-size: 14px;

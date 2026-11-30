@@ -75,9 +75,9 @@
             <div class="d-flex flex-wrap gap-2">
               <input type="file" id="uploadSiteLogoInput" class="d-none" accept="image/png,image/jpeg,image/webp,image/svg+xml">
               <input type="file" id="uploadSiteFaviconInput" class="d-none" accept="image/png,image/svg+xml,image/x-icon,.ico">
-              <button type="button" id="btnUploadSiteLogo" class="btn btn-sm forum-btn-ghost"><i class="bi bi-upload me-1"></i>上传 Logo</button>
-              <button type="button" id="btnUploadSiteFavicon" class="btn btn-sm forum-btn-ghost"><i class="bi bi-star me-1"></i>单独上传 Favicon</button>
-              <button type="button" id="btnResetSiteFavicon" class="btn btn-sm forum-btn-ghost {{ if not .SiteConfig.SiteFavicon }}d-none{{ end }}">清空独立 Favicon</button>
+              <button type="button" id="btnUploadSiteLogo" class="btn btn-sm forum-btn-ghost">上传 Logo</button>
+              <button type="button" id="btnUploadSiteFavicon" class="btn btn-sm forum-btn-ghost">上传 Favicon</button>
+              <button type="button" id="btnResetSiteFavicon" class="btn btn-sm forum-btn-ghost {{ if not .SiteConfig.SiteFavicon }}d-none{{ end }}">清空 Favicon</button>
             </div>
           </div>
         </div>
@@ -228,7 +228,7 @@
   <!-- 底部统一保存栏 -->
   <div class="forum-card p-3 d-flex justify-content-between align-items-center">
     <span class="small text-muted">修改完成后点击右侧按钮一次性保存并刷新全站缓存。</span>
-    <button type="submit" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>保存站点设置</button>
+    <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存设置</button>
   </div>
 </form>
 {{ end }}

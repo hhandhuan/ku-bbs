@@ -3,9 +3,7 @@
 <section class="forum-card mb-3 overflow-hidden">
   <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
     <span class="fw-semibold"><i class="bi bi-award me-1 text-primary"></i>社区勋章管理</span>
-    <button type="button" class="btn btn-sm forum-btn-primary js-new-medal">
-      <i class="bi bi-plus-lg me-1"></i>新增社区勋章
-    </button>
+    <button type="button" class="btn btn-sm forum-btn-primary js-new-medal">新增勋章</button>
   </div>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
@@ -48,7 +46,7 @@
                     data-tone="{{ .Tone }}"
                     data-icon="{{ .Icon }}"
                     data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
-              <i class="bi bi-pencil-square me-1"></i>编辑
+              编辑
             </button>
           </td>
         </tr>
@@ -110,7 +108,7 @@
                     data-tone="{{ .Tone }}"
                     data-config="{{ .ConfigString }}"
                     data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
-              <i class="bi bi-pencil-square me-1"></i>编辑
+              编辑
             </button>
           </td>
         </tr>
@@ -199,7 +197,7 @@
         </div>
         <div class="modal-footer py-2 px-3">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存勋章</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
         </div>
       </form>
     </div>
@@ -254,7 +252,7 @@
         </div>
         <div class="modal-footer py-2 px-3">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存道具</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
         </div>
       </form>
     </div>
