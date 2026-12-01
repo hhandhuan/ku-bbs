@@ -1693,9 +1693,17 @@
       const lv = levelInput?.value || "1";
       const name = (nameInput?.value || "").trim() || "等级称号";
       const tone = toneInput?.value || "lv-slate";
+      const styleForm = document.getElementById("adminLevelStyleForm");
+      const variant = styleForm?.dataset.variant || "soft";
+      const shape = styleForm?.dataset.shape || "rounded";
+      const icon = styleForm?.dataset.icon || "none";
       if (previewEl) {
-        previewEl.className = `forum-lv-badge ${tone}`;
-        previewEl.textContent = `LV${lv} ${name}`;
+        const cls = ["forum-lv-badge", tone];
+        if (variant !== "soft") cls.push("lv-var-" + variant);
+        if (shape !== "rounded") cls.push("lv-shape-" + shape);
+        previewEl.className = cls.join(" ");
+        const iconHtml = icon && icon !== "none" ? `<i class="bi ${escHTML(icon)} me-1"></i>` : "";
+        previewEl.innerHTML = `${iconHtml}${escHTML(`LV${lv} ${name}`)}`;
       }
       document.querySelectorAll("#levelTonePicker .js-pick-level-tone").forEach((b) => {
         b.classList.toggle("active", b.dataset.tone === tone);
@@ -1811,9 +1819,18 @@
       const name = (nameInput?.value || "").trim() || "新荣誉成就";
       const tone = toneInput?.value || "medal-gold";
       const icon = (iconInput?.value || "").trim() || "/static/medals/medal-patron.svg";
+      const styleForm = document.getElementById("adminAchStyleForm");
+      const variant = styleForm?.dataset.variant || "soft";
+      const shape = styleForm?.dataset.shape || "pill";
+      const showIcon = styleForm ? styleForm.dataset.showIcon !== "0" : true;
+      const shimmer = styleForm?.dataset.shimmer === "1";
       if (previewEl) {
-        previewEl.className = `forum-medal-pill ${tone}`;
-        previewEl.innerHTML = `<span class="forum-medal-pill-icon">${renderAchIconMarkup(icon, false)}</span><span>${escHTML(name)}</span>`;
+        const cls = ["forum-medal-pill", tone];
+        if (variant !== "soft") cls.push("medal-var-" + variant);
+        if (shape !== "pill") cls.push("medal-shape-" + shape);
+        if (shimmer && tone === "medal-gold") cls.push("medal-shimmer");
+        previewEl.className = cls.join(" ");
+        previewEl.innerHTML = `${showIcon ? `<span class="forum-medal-pill-icon">${renderAchIconMarkup(icon, false)}</span>` : ""}<span>${escHTML(name)}</span>`;
       }
       if (pedestalEl) {
         const pedTone = tone.startsWith("medal-") ? "pedestal-" + tone.slice(6) : "pedestal-gold";

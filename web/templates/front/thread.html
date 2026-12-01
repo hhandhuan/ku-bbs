@@ -253,8 +253,11 @@
         </a>
         <div class="fw-bold">{{ .Thread.Author.Username }}</div>
         <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
-          <span class="forum-role-tag">{{ .Thread.Author.RoleTitle }}</span>
+          {{ template "role_tag.html" .Thread.Author }}
           {{ template "level_badge.html" .Thread.Author }}
+          {{ with .Thread.Author.EquippedAchievementDef }}
+          {{ template "medal_badge.html" . }}
+          {{ end }}
         </div>
         <p class="small text-muted mt-2 mb-3">{{ .Thread.Author.Bio }}</p>
         <div class="d-flex gap-2">
