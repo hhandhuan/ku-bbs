@@ -33,7 +33,7 @@
           </div>
           <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
             <span class="fw-bold fs-6">{{ .ProfileUser.Username }}</span>
-            <span class="forum-lv-badge {{ .ProfileUser.LevelTone }}">{{ .ProfileUser.LevelLabel }}</span>
+            {{ template "level_badge.html" .ProfileUser }}
           </div>
           <p id="settingsPreviewSig" class="small text-muted mb-3 mt-1 text-break">{{ if .ProfileUser.Signature }}{{ .ProfileUser.Signature }}{{ else }}还没有设置个性签名，写一句话介绍自己吧{{ end }}</p>
 

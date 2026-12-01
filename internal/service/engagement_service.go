@@ -32,17 +32,18 @@ func NewEngagementService(db *gorm.DB, rdb *redis.Client, coinSvc *CoinService) 
 // ---------- 1. Automatic Achievements & Honor Wall ----------
 
 type AchievementView struct {
-	model.AchievementDef
+	model.Achievement
 	Unlocked   bool       `json:"unlocked"`
 	UnlockedAt *time.Time `json:"unlocked_at,omitempty"`
 	Equipped   bool       `json:"equipped"`
 }
 
-// SyncAndListAchievements 惰性评估并幂等解锁用户达成的新成就，发送解锁通知并返回完整成就列表。
+// SyncAndListAchievements 按后台配置的动态成就规则惰性评估并幂等解锁新成就，发送通知并返回完整列表。
 func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *model.User) []AchievementView {
 	if user == nil || s.db == nil {
 		return nil
 	}
+	defs := model.ActiveAchievements()
 	var existing []model.UserAchievement
 	_ = s.db.WithContext(ctx).Where("user_id = ?", user.ID).Find(&existing).Error
 	owned := make(map[string]time.Time, len(existing))
@@ -50,19 +51,30 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 		owned[item.Code] = item.UnlockedAt
 	}
 
-	// Evaluate missing achievement conditions lazily & idempotently
-	var toUnlock []model.AchievementDef
+	// Only compute stats needed by unowned active achievements
+	needMetrics := make(map[string]bool)
+	for _, def := range defs {
+		if _, ok := owned[def.Code]; !ok && def.Metric != "manual" {
+			needMetrics[def.Metric] = true
+		}
+	}
+
 	var threadsCount, digestCount, bestAnswerCount, totalLikes, followersCount int64
-	needStats := !hasAllCodes(owned, "first_post", "digest_writer", "helpful_solver", "popular_author", "social_star")
-	if needStats {
+	if needMetrics["threads_count"] {
 		_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 			Where("user_id = ? AND deleted_at IS NULL", user.ID).Count(&threadsCount).Error
+	}
+	if needMetrics["digest_count"] {
 		_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 			Where("user_id = ? AND is_digest = 1 AND deleted_at IS NULL", user.ID).Count(&digestCount).Error
+	}
+	if needMetrics["best_answers"] {
 		_ = s.db.WithContext(ctx).Table("threads t").
 			Joins("JOIN replies r ON t.accepted_reply_id = r.id").
 			Where("r.user_id = ? AND t.deleted_at IS NULL AND r.deleted_at IS NULL", user.ID).
 			Count(&bestAnswerCount).Error
+	}
+	if needMetrics["total_likes"] {
 		var tLikes, rLikes int64
 		_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 			Where("user_id = ? AND deleted_at IS NULL", user.ID).
@@ -71,37 +83,39 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 			Where("user_id = ? AND deleted_at IS NULL", user.ID).
 			Select("COALESCE(SUM(likes_count), 0)").Scan(&rLikes).Error
 		totalLikes = tLikes + rLikes
+	}
+	if needMetrics["followers_count"] {
 		_ = s.db.WithContext(ctx).Model(&model.UserFollow{}).
 			Where("followee_id = ?", user.ID).Count(&followersCount).Error
 	}
-
 	var streak int
-	if _, ok := owned["streak_7"]; !ok && s.coinSvc != nil {
+	if needMetrics["checkin_streak"] && s.coinSvc != nil {
 		_, _, streak = s.coinSvc.CheckinStatus(ctx, user.ID)
 	}
 
-	for _, def := range model.AchievementDefs {
+	var toUnlock []model.Achievement
+	for _, def := range defs {
 		if _, ok := owned[def.Code]; ok {
 			continue
 		}
 		met := false
-		switch def.Code {
-		case "founder":
-			met = user.ID <= 100
-		case "first_post":
-			met = threadsCount >= 1
-		case "digest_writer":
-			met = digestCount >= 1
-		case "helpful_solver":
-			met = bestAnswerCount >= 3
-		case "popular_author":
-			met = totalLikes >= 20
-		case "streak_7":
-			met = streak >= 7
-		case "reputation_250":
-			met = user.Reputation >= 250
-		case "social_star":
-			met = followersCount >= 5
+		switch def.Metric {
+		case "user_id_lte":
+			met = user.ID <= uint64(def.Threshold)
+		case "threads_count":
+			met = threadsCount >= int64(def.Threshold)
+		case "digest_count":
+			met = digestCount >= int64(def.Threshold)
+		case "best_answers":
+			met = bestAnswerCount >= int64(def.Threshold)
+		case "total_likes":
+			met = totalLikes >= int64(def.Threshold)
+		case "checkin_streak":
+			met = streak >= int(def.Threshold)
+		case "reputation":
+			met = user.Reputation >= def.Threshold
+		case "followers_count":
+			met = followersCount >= int64(def.Threshold)
 		}
 		if met {
 			toUnlock = append(toUnlock, def)
@@ -133,11 +147,11 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 		}
 	}
 
-	out := make([]AchievementView, 0, len(model.AchievementDefs))
-	for _, def := range model.AchievementDefs {
+	out := make([]AchievementView, 0, len(defs))
+	for _, def := range defs {
 		v := AchievementView{
-			AchievementDef: def,
-			Equipped:       user.EquippedAchievement == def.Code,
+			Achievement: def,
+			Equipped:    user.EquippedAchievement == def.Code,
 		}
 		if ts, ok := owned[def.Code]; ok {
 			t := ts
@@ -149,21 +163,11 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 	return out
 }
 
-// hasAllCodes 检查已拥有成就集合中是否包含指定的全部成就编码。
-func hasAllCodes(owned map[string]time.Time, codes ...string) bool {
-	for _, c := range codes {
-		if _, ok := owned[c]; !ok {
-			return false
-		}
-	}
-	return true
-}
-
 // EquipAchievement 校验解锁状态后设置或取消用户个人主页展示的荣誉成就。
 func (s *EngagementService) EquipAchievement(ctx context.Context, userID uint64, code string) error {
 	code = strings.TrimSpace(code)
 	if code != "" {
-		if model.FindAchievementDef(code) == nil {
+		if model.FindAchievement(code) == nil {
 			return fmt.Errorf("%w: 未知成就编码", ErrInvalidInput)
 		}
 		var cnt int64
@@ -529,7 +533,7 @@ func (s *EngagementService) GetLeaderboard(ctx context.Context, tab string, limi
 
 	default:
 		var users []model.User
-		_ = s.db.WithContext(ctx).Preload("EquippedMedal").
+		_ = s.db.WithContext(ctx).
 			Where("status = 1").
 			Order("reputation DESC, id ASC").
 			Limit(limit).Find(&users).Error
@@ -556,7 +560,7 @@ func (s *EngagementService) hydrateLeaderboard(ctx context.Context, rows []leade
 		ids = append(ids, r.UserID)
 	}
 	var users []model.User
-	_ = s.db.WithContext(ctx).Preload("EquippedMedal").Where("id IN ? AND status = 1", ids).Find(&users).Error
+	_ = s.db.WithContext(ctx).Where("id IN ? AND status = 1", ids).Find(&users).Error
 	userMap := make(map[uint64]model.User, len(users))
 	for _, u := range users {
 		userMap[u.ID] = u

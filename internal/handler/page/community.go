@@ -28,21 +28,13 @@ func (h *Handler) Leaderboard(c *gin.Context) {
 	c.HTML(http.StatusOK, "front/leaderboard.html", data)
 }
 
-// Shop 渲染铜币积分商城页面，展示勋章、道具及邀请码信息。
+// Shop 渲染铜币积分商城页面，展示实用道具及邀请码信息。
 func (h *Handler) Shop(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := middleware.CurrentUser(c)
-	medals, _ := h.coinSvc.ListMedals(ctx, user)
-	threads, _, _ := h.forumSvc.ListThreads(ctx, service.ThreadListFilter{Page: 1, PageSize: 15})
-	pinHours, pinLimit := h.coinSvc.GetBoostConfig(ctx)
 
 	data := h.BaseData(c, "铜币积分商城", "shop")
-	data["Medals"] = medals
 	data["ShopItems"] = h.coinSvc.ListActiveShopItems(ctx)
-	data["BoostCandidates"] = threads
-	data["PinnedUsed"] = h.coinSvc.ActiveShopPinnedCount(ctx)
-	data["PinnedLimit"] = pinLimit
-	data["PinnedHours"] = pinHours
 	if user != nil {
 		data["InviteCodes"] = h.coinSvc.ListUserInviteCodes(ctx, user.ID)
 	}

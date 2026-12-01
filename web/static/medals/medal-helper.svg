@@ -1,0 +1,9 @@
+<svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g-hlp" x1="6" y1="4" x2="30" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4ADE80"/><stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 4L29 8.5V17.5C29 24.5 24.3 29.8 18 32C11.7 29.8 7 24.5 7 17.5V8.5L18 4Z" fill="url(#g-hlp)"/>
+  <path d="M13 18.2L16.5 21.7L23.5 14.5" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

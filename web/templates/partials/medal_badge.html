@@ -1,0 +1,16 @@
+{{ define "medal_badge.html" }}
+<span class="forum-medal-pill {{ .BadgeClass }}">
+  {{- if .ShowBadgeIcon }}
+  <span class="forum-medal-pill-icon">
+    {{- if .IsImageIcon -}}
+      <img src="{{ .Icon }}" alt="{{ .Name }}">
+    {{- else if .IsBootstrapIcon -}}
+      <i class="bi {{ .Icon }}"></i>
+    {{- else -}}
+      <span>{{ .Icon }}</span>
+    {{- end -}}
+  </span>
+  {{- end }}
+  <span>{{ .Name }}</span>
+</span>
+{{ end }}

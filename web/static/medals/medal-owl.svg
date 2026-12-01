@@ -1,0 +1,11 @@
+<svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g-owl" x1="6" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#64748B"/><stop offset="1" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="14" fill="url(#g-owl)"/>
+  <path d="M21.5 10.2C17.2 11.4 14.5 15.8 15.7 20.1C16.7 23.8 20.2 26.1 23.9 25.8C22.2 27.2 20 28 17.6 28C12.3 28 8 23.7 8 18.4C8 13.4 11.9 9.3 16.9 8.9C18.6 8.8 20.2 9.3 21.5 10.2Z" fill="#FDE68A"/>
+  <path d="M25 11L25.9 13.1L28 14L25.9 14.9L25 17L24.1 14.9L22 14L24.1 13.1L25 11Z" fill="#FEF08A"/>
+  <circle cx="26.5" cy="20.5" r="1.4" fill="#CBD5E1"/>
+</svg>

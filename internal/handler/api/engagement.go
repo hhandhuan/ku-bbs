@@ -108,57 +108,6 @@ func (h *Handler) TipReply(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"tips_total": totalTips, "balance": balance})
 }
 
-// BuyMedal 处理使用金币购买勋章的 JSON API 请求。
-func (h *Handler) BuyMedal(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	balance, err := h.coinSvc.BuyMedal(c.Request.Context(), user.ID, id)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"balance": balance})
-}
-
-// EquipMedal 处理佩戴或卸下勋章的 JSON API 请求。
-func (h *Handler) EquipMedal(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	var req struct {
-		MedalID *uint64 `json:"medal_id"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	if err := h.coinSvc.EquipMedal(c.Request.Context(), user.ID, req.MedalID); err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"ok": true})
-}
-
-// BoostThread 处理使用金币推广主题的 JSON API 请求。
-func (h *Handler) BoostThread(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	var req struct {
-		ThreadID uint64 `json:"thread_id" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	balance, err := h.coinSvc.BoostThread(c.Request.Context(), user.ID, req.ThreadID)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"balance": balance})
-}
-
 // BuyCustomRole 处理使用金币购买自定义头衔的 JSON API 请求。
 func (h *Handler) BuyCustomRole(c *gin.Context) {
 	user := middleware.CurrentUser(c)

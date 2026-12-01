@@ -232,7 +232,7 @@
           <a href="/u/{{ .Username }}" class="d-flex align-items-center gap-2">
             <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
             <div class="min-w-0 flex-grow-1 small fw-medium text-truncate">
-              {{ .Username }} <span class="forum-role-tag">{{ .RoleTitle }}</span>
+              {{ .Username }} {{ template "role_tag.html" . }}
             </div>
             <span class="text-muted small forum-num">{{ .Reputation }}</span>
           </a>

@@ -1,0 +1,15 @@
+<svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g-pio" x1="6" y1="4" x2="30" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#818CF8"/><stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="g-pio2" x1="12" y1="24" x2="22" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 4C23.5 7.5 26 14 25 22L18 26L11 22C10 14 12.5 7.5 18 4Z" fill="url(#g-pio)"/>
+  <circle cx="18" cy="14" r="3.2" fill="#EEF2FF"/>
+  <path d="M11 19L6.5 23.5L11.5 24.5L11 19Z" fill="#6366F1"/>
+  <path d="M25 19L29.5 23.5L24.5 24.5L25 19Z" fill="#6366F1"/>
+  <path d="M14.5 26.5C15.5 30 18 32 18 32C18 32 20.5 30 21.5 26.5H14.5Z" fill="url(#g-pio2)"/>
+</svg>

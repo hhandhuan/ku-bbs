@@ -186,7 +186,7 @@ func (s *AdminService) RecycleAction(ctx context.Context, operator *model.User, 
 
 // ListUsers 按关键词模糊搜索用户名或邮箱，返回最近注册的最多 50 名用户。
 func (s *AdminService) ListUsers(ctx context.Context, keyword string) []model.User {
-	q := s.db.WithContext(ctx).Preload("EquippedMedal")
+	q := s.db.WithContext(ctx)
 	if kw := strings.TrimSpace(keyword); kw != "" {
 		like := "%" + kw + "%"
 		q = q.Where("username LIKE ? OR email LIKE ?", like, like)
@@ -273,10 +273,9 @@ func (s *AdminService) ModerateThread(ctx context.Context, operator *model.User,
 	case "toggle_pin":
 		next := !t.IsPinned
 		updates["is_pinned"] = next
-		updates["pinned_until"] = nil
 		if next {
 			updates["bumped_at"] = now
-			detail = fmt.Sprintf("永久置顶主题《%s》", t.Title)
+			detail = fmt.Sprintf("置顶主题《%s》", t.Title)
 		} else {
 			detail = fmt.Sprintf("取消置顶主题《%s》", t.Title)
 		}
@@ -602,69 +601,14 @@ func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint
 	return nil
 }
 
-// ListAllMedals 按排序权重和 ID 升序查询所有社区勋章配置。
-func (s *AdminService) ListAllMedals(ctx context.Context) []model.Medal {
-	var list []model.Medal
-	_ = s.db.WithContext(ctx).Order("sort_order ASC, id ASC").Find(&list).Error
-	return list
-}
-
-// SaveMedal 新增或更新社区勋章配置并记录审计日志。
-func (s *AdminService) SaveMedal(ctx context.Context, operator *model.User, id uint64, code, name, icon, tone string, price uint, desc string, sortOrder int, isActive bool, ip string) error {
-	name = strings.TrimSpace(name)
-	code = strings.TrimSpace(code)
-	if name == "" {
-		return fmt.Errorf("%w: 勋章名称不能为空", ErrInvalidInput)
+// SyncRoleTagConfig 从数据库读取 custom_role 道具配置并刷新内存中的自定义头衔全局样式。
+func (s *AdminService) SyncRoleTagConfig(ctx context.Context) {
+	var item model.ShopItem
+	if err := s.db.WithContext(ctx).Where("code = ?", "custom_role").First(&item).Error; err != nil {
+		model.SetRoleTagConfig(model.DefaultRoleTagConfig())
+		return
 	}
-	now := time.Now()
-	if id == 0 {
-		if code == "" {
-			return fmt.Errorf("%w: 新增勋章必须填写唯一编码", ErrInvalidInput)
-		}
-		if icon == "" {
-			icon = "bi-award-fill"
-		}
-		if tone == "" {
-			tone = "medal-gold"
-		}
-		m := model.Medal{
-			Code:        code,
-			Name:        name,
-			Icon:        strings.TrimSpace(icon),
-			Tone:        strings.TrimSpace(tone),
-			Price:       price,
-			Description: strings.TrimSpace(desc),
-			SortOrder:   sortOrder,
-			IsActive:    isActive,
-			CreatedAt:   now,
-		}
-		if err := s.db.WithContext(ctx).Create(&m).Error; err != nil {
-			return err
-		}
-		s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "medal.create", "medal", &m.ID,
-			fmt.Sprintf("新增社区勋章「%s」(价格:%d 铜币)", m.Name, m.Price), ip)
-		return nil
-	}
-
-	updates := map[string]any{
-		"name":        name,
-		"price":       price,
-		"description": strings.TrimSpace(desc),
-		"sort_order":  sortOrder,
-		"is_active":   isActive,
-	}
-	if strings.TrimSpace(icon) != "" {
-		updates["icon"] = strings.TrimSpace(icon)
-	}
-	if strings.TrimSpace(tone) != "" {
-		updates["tone"] = strings.TrimSpace(tone)
-	}
-	if err := s.db.WithContext(ctx).Model(&model.Medal{}).Where("id = ?", id).Updates(updates).Error; err != nil {
-		return err
-	}
-	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "medal.update", "medal", &id,
-		fmt.Sprintf("更新社区勋章「%s」(价格:%d 上架:%v)", name, price, isActive), ip)
-	return nil
+	model.ApplyRoleTagConfigJSON(item.ConfigJSON)
 }
 
 // ListAllShopItems 按排序权重和 ID 升序查询所有商城道具配置。
@@ -708,6 +652,7 @@ func (s *AdminService) SaveShopItem(ctx context.Context, operator *model.User, i
 	if err := s.db.WithContext(ctx).Model(&model.ShopItem{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return err
 	}
+	s.SyncRoleTagConfig(ctx)
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "shop_item.update", "shop_item", &id,
 		fmt.Sprintf("更新商城道具「%s」(价格:%d 上架:%v 配置:%s)", name, price, isActive, configStr), ip)
 	return nil

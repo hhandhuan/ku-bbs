@@ -134,7 +134,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 func (s *AuthService) Login(ctx context.Context, account, password string) (*model.User, string, error) {
 	account = strings.TrimSpace(account)
 	var user model.User
-	err := s.db.WithContext(ctx).Preload("EquippedMedal").
+	err := s.db.WithContext(ctx).
 		Where("username = ? OR email = ?", account, strings.ToLower(account)).
 		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -183,7 +183,7 @@ func (s *AuthService) GetUserBySession(ctx context.Context, sid string) (*model.
 		return nil, err
 	}
 	var user model.User
-	if err := s.db.WithContext(ctx).Preload("EquippedMedal").First(&user, payload.UserID).Error; err != nil {
+	if err := s.db.WithContext(ctx).First(&user, payload.UserID).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
@@ -192,7 +192,7 @@ func (s *AuthService) GetUserBySession(ctx context.Context, sid string) (*model.
 // GetUserByUsername 按用户名查询用户基础信息及其佩戴的勋章。
 func (s *AuthService) GetUserByUsername(ctx context.Context, username string) (*model.User, error) {
 	var user model.User
-	err := s.db.WithContext(ctx).Preload("EquippedMedal").Where("username = ?", username).First(&user).Error
+	err := s.db.WithContext(ctx).Where("username = ?", username).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
@@ -340,7 +340,7 @@ func (s *AuthService) GetFollowStatus(ctx context.Context, viewerID, targetID ui
 // GetActiveUsers 按社区威望与铜币降序查询活跃用户列表。
 func (s *AuthService) GetActiveUsers(ctx context.Context, limit int) ([]model.User, error) {
 	var users []model.User
-	err := s.db.WithContext(ctx).Preload("EquippedMedal").
+	err := s.db.WithContext(ctx).
 		Order("reputation DESC, coins DESC").Limit(limit).Find(&users).Error
 	return users, err
 }

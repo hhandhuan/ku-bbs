@@ -58,6 +58,8 @@ func New(cfg *config.Config) (*App, error) {
 	rbacSvc := service.NewRBACService(db, rdb)
 	siteSvc := service.NewSiteService(db, rdb, rbacSvc, cfg.Server.SiteName)
 	siteSvc.EnsureDefaultLevels(context.Background())
+	siteSvc.EnsureDefaultAchievements(context.Background())
+	siteSvc.SyncBadgeStyles(context.Background())
 	captchaSvc := service.NewCaptchaService(rdb)
 	authSvc := service.NewAuthService(db, rdb, cfg.Session.TTLHours, siteSvc)
 	forumSvc := service.NewForumService(db, rdb, mdRenderer, siteSvc)
@@ -65,6 +67,7 @@ func New(cfg *config.Config) (*App, error) {
 	engagementSvc := service.NewEngagementService(db, rdb, coinSvc)
 	socialSvc := service.NewSocialService(db, rdb, siteSvc)
 	adminSvc := service.NewAdminService(db, rdb, rbacSvc)
+	adminSvc.SyncRoleTagConfig(context.Background())
 
 	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, engagementSvc, cfg.Server.SiteName)
 	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, captchaSvc, engagementSvc, cfg.Session)
@@ -140,7 +143,6 @@ func (a *App) startBackgroundWorkers(ctx context.Context) {
 			a.forumSvc.FlushViewsToDB(context.Background())
 		case <-cleanTicker.C:
 			a.forumSvc.CleanupOnlineUsers(context.Background())
-			a.forumSvc.ExpirePinnedThreads(context.Background())
 		}
 	}
 }

@@ -5,6 +5,7 @@
       <div class="fw-semibold"><i class="bi bi-award me-1"></i>社区等级与权益配置（LV1 ~ LV8）</div>
       <div class="small text-muted">修改后立即全站生效；自定义头像 / 封面折扣为 0% 表示该等级免费上传，100% 表示按原价扣除。</div>
     </div>
+    <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-toggle="modal" data-bs-target="#adminLevelStyleModal">样式设置</button>
   </div>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
@@ -22,7 +23,7 @@
         {{ range .LevelList }}
         <tr>
           <td>
-            <span class="forum-lv-badge {{ .Tone }}">LV{{ .Level }} {{ .Name }}</span>
+            <span class="forum-lv-badge {{ .BadgeClass }}">{{ if .BadgeIcon }}<i class="bi {{ .BadgeIcon }} me-1"></i>{{ end }}LV{{ .Level }} {{ .Name }}</span>
           </td>
           <td class="font-monospace fw-medium">≥ {{ .MinReputation }}</td>
           <td>
@@ -117,6 +118,71 @@
         <div class="modal-footer py-2 px-3">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
           <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 弹框：等级徽章全局样式设置 -->
+<div class="modal fade" id="adminLevelStyleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h5 class="modal-title fs-6 fw-semibold"><i class="bi bi-sliders me-1 text-primary"></i>等级徽章全局样式设置</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="adminLevelStyleForm"
+            data-variant="{{ .LevelBadgeStyle.Variant }}"
+            data-shape="{{ .LevelBadgeStyle.Shape }}"
+            data-icon="{{ .LevelBadgeStyle.Icon }}"
+            data-compact-name="{{ if .LevelBadgeStyle.CompactName }}1{{ else }}0{{ end }}">
+        <div class="modal-body p-3 p-md-4">
+          <div class="p-3 mb-3 rounded-3 border d-flex flex-column gap-2" style="background:var(--f-surface-muted);border-color:var(--f-border-light)!important;">
+            <span class="small text-muted">全站实时效果预览</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap" id="lvStylePreviewBar">
+              <span class="forum-lv-badge lv-slate" data-lv="1" data-name="初来乍到">LV1 初来乍到</span>
+              <span class="forum-lv-badge lv-purple" data-lv="5" data-name="社区中坚">LV5 社区中坚</span>
+              <span class="forum-lv-badge lv-gold" data-lv="8" data-name="传奇元老">LV8 传奇元老</span>
+            </div>
+          </div>
+
+          <div class="row g-3 small">
+            <div class="col-12">
+              <div class="form-label fw-medium mb-1">填充风格</div>
+              <div class="d-flex flex-wrap gap-2">
+                {{ range .BadgeVariants }}
+                <button type="button" class="btn btn-sm py-1 px-3 js-lv-style-variant {{ if eq $.LevelBadgeStyle.Variant .Value }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }}" data-val="{{ .Value }}" style="font-size:12px;">{{ .Label }}</button>
+                {{ end }}
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-label fw-medium mb-1">边框形态</div>
+              <div class="d-flex flex-wrap gap-2">
+                {{ range .RoleTagShapes }}
+                <button type="button" class="btn btn-sm py-1 px-3 js-lv-style-shape {{ if eq $.LevelBadgeStyle.Shape .Value }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }}" data-val="{{ .Value }}" style="font-size:12px;">{{ .Label }}</button>
+                {{ end }}
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-label fw-medium mb-1">前缀图标</div>
+              <div class="d-flex flex-wrap gap-2">
+                {{ range .LevelBadgeIcons }}
+                <button type="button" class="btn btn-sm py-1 px-3 js-lv-style-icon {{ if eq $.LevelBadgeStyle.Icon .Icon }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }}" data-val="{{ .Icon }}" style="font-size:12px;">{{ .Label }}</button>
+                {{ end }}
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="lvStyleCompactName" {{ if .LevelBadgeStyle.CompactName }}checked{{ end }}>
+                <label class="form-check-label fw-medium" for="lvStyleCompactName">帖内紧凑场景同时显示等级称号（如 LV5 社区中坚）</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2 px-3">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存样式</button>
         </div>
       </form>
     </div>

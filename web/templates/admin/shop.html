@@ -1,252 +1,181 @@
 {{ define "admin_content" }}
-<!-- 1. 社区勋章列表（只读展示，点击编辑/新增弹框） -->
-<section class="forum-card mb-3 overflow-hidden">
-  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span class="fw-semibold"><i class="bi bi-award me-1 text-primary"></i>社区勋章管理</span>
-    <button type="button" class="btn btn-sm forum-btn-primary js-new-medal">新增勋章</button>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0 small">
-      <thead>
-        <tr>
-          <th class="ps-3" style="width:160px;">勋章预览</th>
-          <th style="width:120px;">编码</th>
-          <th>说明文案</th>
-          <th style="width:90px;">价格</th>
-          <th style="width:68px;">排序</th>
-          <th style="width:76px;">状态</th>
-          <th class="pe-3 text-end" style="width:86px;">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{ range .MedalList }}
-        <tr>
-          <td class="ps-3">
-            <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
-          </td>
-          <td><code style="font-size:11.5px;">{{ .Code }}</code></td>
-          <td class="text-muted">{{ .Description }}</td>
-          <td class="font-monospace fw-medium">{{ .Price }} 币</td>
-          <td class="font-monospace text-muted">{{ .SortOrder }}</td>
-          <td>
-            {{ if .IsActive }}
-            <span class="badge bg-success-subtle text-success-emphasis">上架</span>
-            {{ else }}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis">已下架</span>
-            {{ end }}
-          </td>
-          <td class="pe-3 text-end">
-            <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-medal"
-                    data-id="{{ .ID }}"
-                    data-code="{{ .Code }}"
-                    data-name="{{ .Name }}"
-                    data-desc="{{ .Description }}"
-                    data-price="{{ .Price }}"
-                    data-sort="{{ .SortOrder }}"
-                    data-tone="{{ .Tone }}"
-                    data-icon="{{ .Icon }}"
-                    data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
-              编辑
-            </button>
-          </td>
-        </tr>
-        {{ else }}
-        <tr><td colspan="7" class="text-center py-4 text-muted">暂无社区勋章</td></tr>
-        {{ end }}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<!-- 2. 社区实用道具列表（只读展示，点击编辑弹框） -->
-<section class="forum-card overflow-hidden">
-  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+<!-- 社区实用道具管理（纯读列表 + 弹框编辑） -->
+<section class="forum-card">
+  <div class="forum-card-header d-flex justify-content-between align-items-center">
     <span class="fw-semibold"><i class="bi bi-box-seam me-1 text-primary"></i>社区实用道具管理</span>
-    <span class="small text-muted">支持调整价格、上下架与 JSON 扩展参数</span>
+    <span class="small text-muted">动态调整道具售价、文案、排序与扩展参数</span>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0 small">
+    <table class="table align-middle mb-0 small">
       <thead>
         <tr>
-          <th class="ps-3" style="width:170px;">道具名称</th>
-          <th>说明与扩展配置</th>
-          <th style="width:90px;">价格</th>
-          <th style="width:68px;">排序</th>
-          <th style="width:76px;">状态</th>
-          <th class="pe-3 text-end" style="width:86px;">操作</th>
+          <th class="ps-3">道具名称 / 标识</th>
+          <th>铜币售价</th>
+          <th>排序</th>
+          <th>状态</th>
+          <th>说明文案</th>
+          <th class="pe-3 text-end">操作</th>
         </tr>
       </thead>
       <tbody>
         {{ range .ShopItemList }}
         <tr>
-          <td class="ps-3">
-            <div class="fw-semibold"><i class="bi {{ .Icon }} me-1 text-primary"></i>{{ .Name }}</div>
-            <code class="text-muted" style="font-size:11px;">{{ .Code }}</code>
+          <td class="ps-3 text-nowrap">
+            <div class="fw-semibold">{{ .Name }}</div>
+            <div class="text-muted font-monospace" style="font-size:11px;">{{ .Code }}</div>
           </td>
-          <td>
-            <div class="text-muted">{{ .Description }}</div>
-            <code class="text-muted" style="font-size:11px;">{{ .ConfigString }}</code>
+          <td class="text-nowrap">
+            <span class="forum-coin-badge"><i class="bi bi-coin"></i> {{ .Price }}</span>
           </td>
-          <td class="font-monospace fw-medium">{{ .Price }} 币</td>
           <td class="font-monospace text-muted">{{ .SortOrder }}</td>
-          <td>
+          <td class="text-nowrap">
             {{ if .IsActive }}
-            <span class="badge bg-success-subtle text-success-emphasis">上架</span>
+            <span class="badge bg-success-subtle text-success-emphasis">上架中</span>
             {{ else }}
             <span class="badge bg-secondary-subtle text-secondary-emphasis">已下架</span>
             {{ end }}
           </td>
+          <td class="text-muted" style="max-width:280px;">
+            <div class="text-truncate" title="{{ .Description }}">{{ .Description }}</div>
+          </td>
           <td class="pe-3 text-end">
             <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-shop-item"
-                    data-id="{{ .ID }}"
-                    data-code="{{ .Code }}"
-                    data-name="{{ .Name }}"
-                    data-desc="{{ .Description }}"
-                    data-price="{{ .Price }}"
-                    data-sort="{{ .SortOrder }}"
-                    data-icon="{{ .Icon }}"
-                    data-tone="{{ .Tone }}"
-                    data-config="{{ .ConfigString }}"
-                    data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
+              data-id="{{ .ID }}"
+              data-code="{{ .Code }}"
+              data-name="{{ .Name }}"
+              data-desc="{{ .Description }}"
+              data-price="{{ .Price }}"
+              data-sort="{{ .SortOrder }}"
+              data-icon="{{ .Icon }}"
+              data-tone="{{ .Tone }}"
+              data-config="{{ .ConfigString }}"
+              data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
               编辑
             </button>
           </td>
         </tr>
-        {{ else }}
-        <tr><td colspan="6" class="text-center py-4 text-muted">暂无实用道具记录</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
 </section>
 
-<!-- 弹框 1：新增 / 编辑社区勋章 -->
-<div class="modal fade" id="adminMedalModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header py-2 px-3">
-        <h5 class="modal-title fs-6 fw-semibold" id="adminMedalModalTitle"><i class="bi bi-award me-1 text-primary"></i>新增社区勋章</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <form id="adminCreateMedalForm">
-        <div class="modal-body p-3 p-md-4">
-          <input type="hidden" name="id" id="medalFieldId" value="0">
-          <input type="hidden" name="icon" id="medalFieldIcon" value="bi-award-fill">
-          <input type="hidden" name="tone" id="medalFieldTone" value="medal-gold">
-
-          <!-- 实时效果预览 -->
-          <div class="d-flex align-items-center justify-content-between p-2 px-3 mb-3 rounded border" style="background:var(--f-surface-subtle);">
-            <span class="small text-muted">勋章实时预览</span>
-            <span id="medalModalPreview" class="forum-medal-pill medal-gold"><i class="bi bi-award-fill"></i><span>新社区勋章</span></span>
-          </div>
-
-          <div class="row g-3">
-            <div class="col-md-4">
-              <label for="medalFieldCode" class="form-label small fw-medium mb-1">唯一编码</label>
-              <input type="text" id="medalFieldCode" name="code" class="form-control form-control-sm font-monospace" placeholder="如 m-vip" maxlength="32" required>
-            </div>
-            <div class="col-md-4">
-              <label for="medalFieldName" class="form-label small fw-medium mb-1">勋章名称</label>
-              <input type="text" id="medalFieldName" name="name" class="form-control form-control-sm" placeholder="如 社区先锋" maxlength="32" required>
-            </div>
-            <div class="col-md-4">
-              <label for="medalFieldPrice" class="form-label small fw-medium mb-1">兑换价格（铜币）</label>
-              <input type="number" id="medalFieldPrice" name="price" class="form-control form-control-sm" value="50" min="0" required>
-            </div>
-            <div class="col-md-6">
-              <label for="medalFieldDesc" class="form-label small fw-medium mb-1">勋章说明文案</label>
-              <input type="text" id="medalFieldDesc" name="description" class="form-control form-control-sm" placeholder="一句话介绍该勋章的荣誉含义..." maxlength="255">
-            </div>
-            <div class="col-md-3">
-              <label for="medalFieldSort" class="form-label small fw-medium mb-1">排序（越小越前）</label>
-              <input type="number" id="medalFieldSort" name="sort_order" class="form-control form-control-sm" value="100">
-            </div>
-            <div class="col-md-3 d-flex align-items-end">
-              <div class="form-check form-switch mb-1">
-                <input class="form-check-input" type="checkbox" id="medalFieldActive" name="is_active" checked>
-                <label class="form-check-label small fw-medium" for="medalFieldActive">上架展示</label>
-              </div>
-            </div>
-
-            <div class="col-12">
-              <label class="form-label small fw-medium mb-2 d-block">选择配色</label>
-              <div class="d-flex flex-wrap gap-2 mb-3" id="medalTonePicker">
-                {{ range .MedalTones }}
-                <button type="button" class="forum-tone-opt js-pick-medal-tone {{ if eq .Tone "medal-gold" }}active{{ end }}" data-tone="{{ .Tone }}">
-                  <span class="forum-medal-pill {{ .Tone }}"><i class="bi bi-circle-fill" style="font-size:7px;"></i>{{ .Label }}</span>
-                </button>
-                {{ end }}
-              </div>
-
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <label class="form-label small fw-medium mb-0">选择勋章图标（精选 {{ len .MedalIcons }} 款）</label>
-                <input type="search" id="medalIconSearch" class="form-control form-control-sm" placeholder="筛选图标，如 宝石 / 星星 / 咖啡..." style="width:200px;">
-              </div>
-              <div class="row g-2 p-2 rounded border" id="medalIconPicker" style="max-height:200px;overflow-y:auto;background:var(--f-surface-subtle);">
-                {{ range .MedalIcons }}
-                <div class="col-3 col-sm-2 js-medal-icon-cell" data-label="{{ .Label }} {{ .Icon }}">
-                  <button type="button" class="forum-avatar-pick w-100 py-1 js-pick-medal-icon {{ if eq .Icon "bi-award-fill" }}active{{ end }}" data-icon="{{ .Icon }}" title="{{ .Label }}">
-                    <i class="bi {{ .Icon }} fs-5 d-block"></i>
-                    <span class="d-block text-muted text-truncate" style="font-size:10px;">{{ .Label }}</span>
-                  </button>
-                </div>
-                {{ end }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer py-2 px-3">
-          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
-<!-- 弹框 2：编辑社区实用道具 -->
+<!-- 弹框：编辑社区实用道具 -->
 <div class="modal fade" id="adminShopItemModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header py-2 px-3">
         <h5 class="modal-title fs-6 fw-semibold" id="adminShopItemModalTitle"><i class="bi bi-box-seam me-1 text-primary"></i>编辑社区实用道具</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <form id="adminShopItemForm">
-        <div class="modal-body p-3">
+        <div class="modal-body p-3 p-md-4">
           <input type="hidden" id="siFieldId" name="id">
           <input type="hidden" id="siFieldIcon" name="icon">
           <input type="hidden" id="siFieldTone" name="tone">
           <div class="row g-3">
             <div class="col-md-6">
               <label for="siFieldName" class="form-label small fw-medium mb-1">道具名称</label>
-              <input type="text" id="siFieldName" name="name" class="form-control form-control-sm" required>
+              <input type="text" id="siFieldName" name="name" class="form-control form-control-sm" maxlength="64" required>
             </div>
             <div class="col-md-6">
-              <label for="siFieldCode" class="form-label small fw-medium mb-1">道具编码</label>
+              <label for="siFieldCode" class="form-label small fw-medium mb-1">道具标识</label>
               <input type="text" id="siFieldCode" class="form-control form-control-sm font-monospace" readonly>
             </div>
-            <div class="col-4">
-              <label for="siFieldPrice" class="form-label small fw-medium mb-1">价格（铜币）</label>
+            <div class="col-md-4">
+              <label for="siFieldPrice" class="form-label small fw-medium mb-1">铜币售价</label>
               <input type="number" id="siFieldPrice" name="price" class="form-control form-control-sm" min="0" required>
             </div>
-            <div class="col-4">
-              <label for="siFieldSort" class="form-label small fw-medium mb-1">排序</label>
-              <input type="number" id="siFieldSort" name="sort_order" class="form-control form-control-sm">
+            <div class="col-md-4">
+              <label for="siFieldSort" class="form-label small fw-medium mb-1">排序（越小越前）</label>
+              <input type="number" id="siFieldSort" name="sort_order" class="form-control form-control-sm" value="10">
             </div>
-            <div class="col-4 d-flex align-items-end">
+            <div class="col-md-4 d-flex align-items-end">
               <div class="form-check form-switch mb-1">
-                <input class="form-check-input" type="checkbox" id="siFieldActive" name="is_active">
-                <label class="form-check-label small fw-medium" for="siFieldActive">上架销售</label>
+                <input class="form-check-input" type="checkbox" id="siFieldActive" name="is_active" checked>
+                <label class="form-check-label small fw-medium" for="siFieldActive">上架展示</label>
               </div>
             </div>
             <div class="col-12">
               <label for="siFieldDesc" class="form-label small fw-medium mb-1">道具说明文案</label>
-              <input type="text" id="siFieldDesc" name="description" class="form-control form-control-sm" maxlength="255">
+              <textarea id="siFieldDesc" name="description" class="form-control form-control-sm" rows="2" maxlength="255"></textarea>
             </div>
-            <div class="col-12">
-              <label for="siFieldConfig" class="form-label small fw-medium mb-1">扩展参数 JSON</label>
-              <textarea id="siFieldConfig" name="config_json" class="form-control form-control-sm font-monospace" rows="3" placeholder="{}"></textarea>
+
+            <!-- 自定义头衔专属可视化样式配置面板（仅 custom_role 显示） -->
+            <div class="col-12 d-none" id="siRoleStylePanel">
+              <div class="border rounded-3 p-3" style="background:var(--f-surface-muted);border-color:var(--f-border-light)!important;">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                  <span class="small fw-semibold">自定义头衔全站样式配置</span>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted">实时效果：</span>
+                    <span id="siRoleStylePreview" class="forum-role-tag role-indigo role-tier-high">
+                      <i class="bi bi-stars"></i><span>头衔预览</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="siRoleStyleMode" class="form-label small fw-medium mb-1">配色联动模式</label>
+                    <select id="siRoleStyleMode" class="form-select form-select-sm">
+                      {{ range .RoleTagModes }}
+                      <option value="{{ .Value }}">{{ .Label }}</option>
+                      {{ end }}
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <label for="siRoleMinLen" class="form-label small fw-medium mb-1">最短字数</label>
+                    <input type="number" id="siRoleMinLen" class="form-control form-control-sm" min="1" max="16" value="2">
+                  </div>
+                  <div class="col-md-3">
+                    <label for="siRoleMaxLen" class="form-label small fw-medium mb-1">最长字数</label>
+                    <input type="number" id="siRoleMaxLen" class="form-control form-control-sm" min="2" max="20" value="8">
+                  </div>
+
+                  <div class="col-12">
+                    <div class="form-label small fw-medium mb-1">默认 / 固定配色方案</div>
+                    <div class="d-flex flex-wrap gap-2" id="siRoleTonePicker">
+                      {{ range .RoleTagTones }}
+                      <button type="button" class="forum-tone-opt js-pick-role-tone" data-tone="{{ .Tone }}">
+                        <span class="forum-role-tag {{ .Tone }}">{{ .Label }}</span>
+                      </button>
+                      {{ end }}
+                    </div>
+                  </div>
+
+                  <div class="col-12">
+                    <div class="form-label small fw-medium mb-1">前缀图标</div>
+                    <div class="d-flex flex-wrap gap-1" id="siRoleIconPicker">
+                      {{ range .RoleTagIcons }}
+                      <button type="button" class="btn btn-sm forum-btn-ghost py-1 px-2 js-pick-role-icon" data-icon="{{ .Icon }}" style="font-size:12px;">
+                        {{ if and (ne .Icon "auto") (ne .Icon "none") }}<i class="bi {{ .Icon }} me-1"></i>{{ end }}{{ .Label }}
+                      </button>
+                      {{ end }}
+                    </div>
+                  </div>
+
+                  <div class="col-md-7">
+                    <div class="form-label small fw-medium mb-1">边框形态</div>
+                    <div class="d-flex flex-wrap gap-2" id="siRoleShapePicker">
+                      {{ range .RoleTagShapes }}
+                      <button type="button" class="btn btn-sm forum-btn-ghost py-1 px-3 js-pick-role-shape" data-shape="{{ .Value }}" style="font-size:12px;">{{ .Label }}</button>
+                      {{ end }}
+                    </div>
+                  </div>
+                  <div class="col-md-5 d-flex align-items-end">
+                    <div class="form-check form-switch mb-1">
+                      <input class="form-check-input" type="checkbox" id="siRoleGlow" checked>
+                      <label class="form-check-label small fw-medium" for="siRoleGlow">开启高阶质感高光</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12" id="siRawConfigWrap">
+              <label for="siFieldConfig" class="form-label small fw-medium mb-1">扩展配置（JSON）</label>
+              <input type="text" id="siFieldConfig" name="config_json" class="form-control form-control-sm font-monospace" placeholder='例如：{"min_len":2,"max_len":8}'>
+              <div class="form-text" style="font-size:11px;">控制头衔字数、邀请码前缀或补签卡月上限等业务参数。</div>
             </div>
           </div>
         </div>

@@ -41,9 +41,6 @@ func registerAPIRoutes(api *gin.RouterGroup, rdb *redis.Client, apiH *apihandler
 		authed.GET("/checkin/calendar", apiH.GetCheckinCalendar)
 		authed.POST("/checkin/retro", apiH.RetroCheckIn)
 		authed.POST("/tasks/claim", apiH.ClaimDailyTask)
-		authed.POST("/shop/medals/:id/buy", apiH.BuyMedal)
-		authed.POST("/shop/medals/equip", apiH.EquipMedal)
-		authed.POST("/shop/boost", apiH.BoostThread)
 		authed.POST("/shop/custom-role", apiH.BuyCustomRole)
 		authed.POST("/shop/invite-code", apiH.BuyInviteCode)
 

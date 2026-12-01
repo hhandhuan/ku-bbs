@@ -30,8 +30,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `signature`         VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '帖子底部个性签名',
   `coins`             INT UNSIGNED    NOT NULL DEFAULT 80 COMMENT '铜币余额（无符号防负）',
   `reputation`        INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '社区威望',
-  `equipped_medal_id` BIGINT UNSIGNED DEFAULT NULL COMMENT '当前佩戴勋章ID（关联 medals.id）',
-  `equipped_achievement` VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '当前佩戴成就编码',
+  `equipped_achievement` VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '当前佩戴荣誉成就编码',
   `pinned_thread_id`  BIGINT UNSIGNED DEFAULT NULL COMMENT '个人主页置顶代表作主题ID',
   `status`            TINYINT         NOT NULL DEFAULT 1 COMMENT '账号状态：1正常 2禁言 3封禁',
   `last_login_at`     DATETIME        DEFAULT NULL COMMENT '最后登录时间',
@@ -101,7 +100,6 @@ CREATE TABLE IF NOT EXISTS `threads` (
   `content_html`       MEDIUMTEXT      NOT NULL COMMENT '后端消毒后的安全 HTML',
   `tags_json`          JSON            DEFAULT NULL COMMENT '标签数组 JSON，如 ["经验分享","教程"]',
   `is_pinned`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否置顶：0否 1是',
-  `pinned_until`       DATETIME        DEFAULT NULL COMMENT '置顶到期时间（NULL表示管理员永久置顶）',
   `is_digest`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否精华：0否 1是',
   `is_locked`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否锁定禁止回复：0否 1是',
   `views_count`        INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '浏览量（由 Redis 定时聚合写入）',
@@ -189,7 +187,7 @@ CREATE TABLE IF NOT EXISTS `coin_logs` (
   `user_id`       BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
   `delta`         INT             NOT NULL COMMENT '变动额（正数收入，负数支出）',
   `balance_after` INT UNSIGNED    NOT NULL COMMENT '变动后余额快照',
-  `biz_type`      VARCHAR(32)     NOT NULL COMMENT '业务类型：checkin/post/reply/tip_out/tip_in/medal/boost/role/invite',
+  `biz_type`      VARCHAR(32)     NOT NULL COMMENT '业务类型：checkin/post/reply/tip_out/tip_in/role/invite/retro_checkin',
   `biz_id`        BIGINT UNSIGNED DEFAULT NULL COMMENT '关联业务主键ID（帖子ID/勋章ID等）',
   `reason`        VARCHAR(255)    NOT NULL COMMENT '可读变动说明',
   `created_at`    DATETIME        NOT NULL,
@@ -199,33 +197,25 @@ CREATE TABLE IF NOT EXISTS `coin_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='铜币收支流水账本表';
 
 -- -----------------------------------------------------------------------------
--- 11. 勋章目录表 (medals)
+-- 11. 社区荣誉成就配置表 (achievements)
 -- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `medals` (
-  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '勋章ID',
-  `code`        VARCHAR(32)     NOT NULL COMMENT '勋章唯一编码',
-  `name`        VARCHAR(32)     NOT NULL COMMENT '勋章名称',
-  `icon`        VARCHAR(64)     NOT NULL COMMENT 'Bootstrap Icons 类名',
-  `tone`        VARCHAR(32)     NOT NULL COMMENT '样式配色类名',
-  `price`       INT UNSIGNED    NOT NULL COMMENT '兑换所需铜币',
-  `description` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '勋章描述',
-  `sort_order`  INT             NOT NULL DEFAULT 100,
-  `is_active`   TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '是否上架：1上架 0下架',
-  `created_at`  DATETIME        NOT NULL,
+CREATE TABLE IF NOT EXISTS `achievements` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '成就ID',
+  `code`        VARCHAR(32)     NOT NULL COMMENT '成就唯一编码',
+  `name`        VARCHAR(32)     NOT NULL COMMENT '成就名称',
+  `description` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '成就解锁条件说明',
+  `icon`        VARCHAR(255)    NOT NULL DEFAULT '/static/medals/medal-patron.svg' COMMENT '成就图标：图片路径/URL、BI 类名或 Emoji',
+  `tone`        VARCHAR(32)     NOT NULL DEFAULT 'medal-gold' COMMENT '徽章配色类名',
+  `metric`      VARCHAR(32)     NOT NULL DEFAULT 'manual' COMMENT '自动解锁指标类型',
+  `threshold`   INT UNSIGNED    NOT NULL DEFAULT 1 COMMENT '解锁阈值',
+  `sort_order`  INT             NOT NULL DEFAULT 100 COMMENT '排序值（越小越靠前）',
+  `is_active`   TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '是否启用：1启用 0停用',
+  `created_at`  DATETIME        NOT NULL COMMENT '创建时间',
+  `updated_at`  DATETIME        NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_medals_code` (`code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='社区勋章目录表';
-
--- -----------------------------------------------------------------------------
--- 12. 用户已购勋章表 (user_medals)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `user_medals` (
-  `user_id`    BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
-  `medal_id`   BIGINT UNSIGNED NOT NULL COMMENT '勋章ID',
-  `created_at` DATETIME        NOT NULL COMMENT '获得时间',
-  PRIMARY KEY (`user_id`, `medal_id`),
-  KEY `idx_user_medals_medal` (`medal_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户拥有勋章表';
+  UNIQUE KEY `uk_achievements_code` (`code`),
+  KEY `idx_achievements_active_sort` (`is_active`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='社区荣誉成就配置表';
 
 -- -----------------------------------------------------------------------------
 -- 13. 注册邀请码表 (invite_codes)
@@ -417,7 +407,7 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `shop_items` (
   `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '道具ID',
-  `code`        VARCHAR(32)     NOT NULL COMMENT '道具唯一编码：boost/custom_role/invite_code',
+  `code`        VARCHAR(32)     NOT NULL COMMENT '道具唯一编码：custom_role/invite_code/retro_checkin',
   `name`        VARCHAR(64)     NOT NULL COMMENT '道具展示名称',
   `icon`        VARCHAR(64)     NOT NULL DEFAULT 'bi-stars' COMMENT 'Bootstrap Icons 类名',
   `tone`        VARCHAR(32)     NOT NULL DEFAULT 'node-blue' COMMENT '图标配色类名',
@@ -552,13 +542,15 @@ INSERT IGNORE INTO `boards` (`slug`, `group_name`, `category`, `name`, `descript
 ('life-tea',       '生活与日常闲聊', 'life',     '社区茶馆', '日常随笔、美食旅行、影视音乐与轻松愉快的社区闲聊。',   '茶馆主打轻松友善的日常交流，理性讨论，拒绝人身攻击。',       'bi-cup-hot',         'node-slate',  60, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('life-market',    '生活与日常闲聊', 'life',     '闲置交流', '成员个人闲置好物、书籍与数码配件流转分享。',           '发布请标明 [出]/[收]、成色与价格，仅限个人闲置交易。',       'bi-bag-check',       'node-green',  70, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
-INSERT IGNORE INTO `medals` (`code`, `name`, `icon`, `tone`, `price`, `description`, `sort_order`, `created_at`) VALUES
-('m-pioneer', '探索先锋', 'bi-rocket-takeoff-fill', 'medal-indigo', 30, '颁给勇于尝试新事物、乐于分享前沿见解的社区成员。',     10, '2026-11-27 00:00:00'),
-('m-owl',     '深夜守望', 'bi-moon-stars-fill',     'medal-slate',  20, '深夜依然活跃在社区交流与创作的夜猫子伙伴。',           20, '2026-11-27 00:00:00'),
-('m-writer',  '原创写手', 'bi-feather',             'medal-rose',   40, '坚持高质量原创分享与深度讨论的内容创作者。',           30, '2026-11-27 00:00:00'),
-('m-life',    '光影生活', 'bi-camera-fill',         'medal-teal',   35, '用镜头与文字定格日常美好瞬间的生活记录者。',           40, '2026-11-27 00:00:00'),
-('m-helper',  '热心答主', 'bi-award-fill',          'medal-green',  50, '乐于在讨论区排忧解难、真诚互助的社区中坚。',           50, '2026-11-27 00:00:00'),
-('m-patron',  '社区元老', 'bi-gem',                 'medal-gold',   80, '象征长期陪伴与卓越贡献的鎏金纪念勋章，全站高亮展示。', 60, '2026-11-27 00:00:00');
+INSERT IGNORE INTO `achievements` (`code`, `name`, `description`, `icon`, `tone`, `metric`, `threshold`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
+('founder',        '创始元老', '前 100 号注册成员',                 '/static/medals/medal-patron.svg',  'medal-gold',   'user_id_lte',     100, 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('first_post',     '首帖破冰', '发表第 1 篇社区主题',               '/static/medals/medal-pioneer.svg', 'medal-indigo', 'threads_count',   1,   20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('digest_writer',  '精华写手', '至少 1 篇主题入选精华',             '/static/medals/medal-writer.svg',  'medal-rose',   'digest_count',    1,   30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('helpful_solver', '热心解答', '累计 3 次回复被采纳为最佳答案',     '/static/medals/medal-helper.svg',  'medal-teal',   'best_answers',    3,   40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('popular_author', '高赞作者', '主题与回复累计获赞达到 20 次',      'bi-heart-fill',                    'medal-rose',   'total_likes',     20,  50, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('streak_7',       '持之以恒', '连续签到达到 7 天',                 '/static/medals/medal-owl.svg',     'medal-slate',  'checkin_streak',  7,   60, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('reputation_250', '社区中坚', '社区威望达到 250',                  'bi-trophy-fill',                   'medal-gold',   'reputation',      250, 70, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('social_star',    '人气坛友', '拥有至少 5 位社区粉丝',             '/static/medals/medal-life.svg',    'medal-green',  'followers_count', 5,   80, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `ad_slots` (`slot_key`, `variant`, `tag`, `badge`, `headline`, `title`, `description`, `cta_text`, `target_url`, `is_active`, `created_at`, `updated_at`) VALUES
 ('home-banner',   'banner', '社区公告',   '',         '',                 '欢迎来到 KuBBS 社区 · 理性交流、友善分享',             '可在后台「广告位管理」自定义本条横幅内容或随时关闭展示。',                   '逛逛版块', '/boards',        0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
@@ -607,8 +599,8 @@ SELECT u.id, r.id, '2026-11-27 00:00:00' FROM `users` u JOIN `roles` r
 INSERT IGNORE INTO `threads` (`id`, `board_id`, `user_id`, `title`, `content_md`, `content_html`, `tags_json`, `is_pinned`, `is_digest`, `is_locked`, `views_count`, `replies_count`, `likes_count`, `tips_total`, `last_reply_at`, `bumped_at`, `created_at`, `updated_at`)
 SELECT 1, b.id, u.id,
        '欢迎来到 KuBBS 社区！新成员使用指南',
-       '## 欢迎加入\n\n很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。\n\n### 快速上手\n- **每日签到**：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。\n- **Markdown 创作**：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 `@用户名` 提醒。\n- **个人空间**：前往「账号设置」自定义头像与主页封面，或在「积分商城」兑换专属勋章。\n\n> 管理员可登录后台 `/admin` 自定义站点名称、版块分类、发帖模板与配色主题。',
-       '<h2>欢迎加入</h2><p>很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。</p><h3>快速上手</h3><ul><li><strong>每日签到</strong>：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。</li><li><strong>Markdown 创作</strong>：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 <code>@用户名</code> 提醒。</li><li><strong>个人空间</strong>：前往「账号设置」自定义头像与主页封面，或在「积分商城」兑换专属勋章。</li></ul><blockquote><p>管理员可登录后台 <code>/admin</code> 自定义站点名称、版块分类、发帖模板与配色主题。</p></blockquote>',
+       '## 欢迎加入\n\n很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。\n\n### 快速上手\n- **每日签到**：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。\n- **Markdown 创作**：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 `@用户名` 提醒。\n- **个人空间**：前往「账号设置」自定义头像与主页封面，并在个人主页解锁佩戴荣誉成就。\n\n> 管理员可登录后台 `/admin` 自定义站点名称、版块分类、发帖模板与荣誉成就。',
+       '<h2>欢迎加入</h2><p>很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。</p><h3>快速上手</h3><ul><li><strong>每日签到</strong>：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。</li><li><strong>Markdown 创作</strong>：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 <code>@用户名</code> 提醒。</li><li><strong>个人空间</strong>：前往「账号设置」自定义头像与主页封面，并在个人主页解锁佩戴荣誉成就。</li></ul><blockquote><p>管理员可登录后台 <code>/admin</code> 自定义站点名称、版块分类、发帖模板与荣誉成就。</p></blockquote>',
        '["欢迎","指南"]',
        1, 1, 0, 1, 0, 0, 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00'
   FROM `boards` b JOIN `users` u
@@ -617,8 +609,7 @@ SELECT 1, b.id, u.id,
 UPDATE `boards` SET `topics_count` = (SELECT COUNT(*) FROM `threads` WHERE `board_id` = `boards`.`id` AND `deleted_at` IS NULL) WHERE `slug` = 'official-news';
 
 INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `description`, `config_json`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
-('boost',       '主题置顶卡',     'bi-arrow-up-circle-fill',   'node-blue',  30,  '将任意一篇未置顶主题置顶一段时间，到期自动取消置顶。', '{"hours":24,"max_slots":3}', 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的专属头衔，全站帖子与主页即时生效。',     '{"min_len":2,"max_len":8}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的专属头衔，全站帖子与主页即时生效。',     '{"min_len":2,"max_len":8,"style_mode":"auto","tone":"role-indigo","icon":"auto","shape":"rounded","glow":true}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('invite_code', '社区注册邀请码', 'bi-ticket-perforated-fill', 'node-green', 100, '生成一枚专属注册邀请码，可分享给好友免审核加入社区。', '{"prefix":"KUBBS"}',         30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('retro_checkin','每日签到补签卡', 'bi-calendar-plus-fill',     'node-teal',  20,  '支持补签近 3 天内漏签日期（每月限用 3 次，不可早于注册日），守护连续签到记录。', '{"max_days_ago":3,"monthly_limit":3}', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 

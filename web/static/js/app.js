@@ -3,6 +3,7 @@
 
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
   const FLASH_KEY = "kubbs_client_flash_tip";
+  const escHTML = (s) => String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   const TIP_ICONS = {
     success: "bi-check-circle-fill",
@@ -364,36 +365,15 @@
   });
 
   // Shop actions
-  document.addEventListener("click", async (e) => {
-    const buyMedal = e.target.closest(".js-buy-medal");
-    if (buyMedal) {
-      try {
-        await apiFetch(`/api/v1/shop/medals/${buyMedal.dataset.id}/buy`, "POST");
-        flashTip("兑换成功，已自动佩戴该勋章！", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-    const equipMedal = e.target.closest(".js-equip-medal");
-    if (equipMedal) {
-      const rawId = equipMedal.dataset.id;
-      try {
-        await apiFetch("/api/v1/shop/medals/equip", "POST", { medal_id: rawId ? Number(rawId) : null });
-        flashTip(rawId ? "已佩戴勋章" : "已卸下勋章", "success");
-        window.location.reload();
-      } catch {}
-    }
-  });
-
-  document.getElementById("btnBuyBoost")?.addEventListener("click", async () => {
-    const tid = Number(document.getElementById("boostThreadSelect").value);
-    if (!tid) return;
-    try {
-      await apiFetch("/api/v1/shop/boost", "POST", { thread_id: tid });
-      flashTip("置顶成功！该主题已添加「置顶」标识并提升至最顶部", "success");
-      window.location.reload();
-    } catch {}
-  });
+  const customRoleInputEl = document.getElementById("customRoleInput");
+  const shopRolePreviewTextEl = document.getElementById("shopRolePreviewText");
+  if (customRoleInputEl && shopRolePreviewTextEl) {
+    const defaultRoleTitle = shopRolePreviewTextEl.dataset.default || shopRolePreviewTextEl.textContent || "";
+    customRoleInputEl.addEventListener("input", () => {
+      const v = customRoleInputEl.value.trim();
+      shopRolePreviewTextEl.textContent = v || defaultRoleTitle;
+    });
+  }
 
   document.getElementById("btnBuyRole")?.addEventListener("click", async () => {
     const role = document.getElementById("customRoleInput").value.trim();
@@ -411,6 +391,16 @@
       flashTip(`邀请码已生成：${data.code}`, "success");
       window.location.reload();
     } catch {}
+  });
+
+  document.addEventListener("click", (e) => {
+    const chip = e.target.closest(".js-copy-invite");
+    if (!chip) return;
+    const code = chip.dataset.code || "";
+    if (!code) return;
+    navigator.clipboard?.writeText(code).then(() => {
+      flashTip(`邀请码已复制：${code}`, "success");
+    }).catch(() => {});
   });
 
   // Avatar picker & Profile settings
@@ -880,27 +870,6 @@
       return;
     }
 
-    const saveMedalBtn = e.target.closest(".js-save-medal");
-    if (saveMedalBtn) {
-      const row = saveMedalBtn.closest(".js-medal-row");
-      try {
-        await apiFetch("/api/v1/admin/shop/medals", "POST", {
-          id: Number(row.dataset.id),
-          code: row.dataset.code,
-          name: row.querySelector(".js-m-name").value.trim(),
-          icon: row.dataset.icon,
-          tone: row.querySelector(".js-m-tone").value,
-          price: Number(row.querySelector(".js-m-price").value || 0),
-          description: row.querySelector(".js-m-desc").value.trim(),
-          sort_order: Number(row.querySelector(".js-m-sort").value || 100),
-          is_active: row.querySelector(".js-m-active").checked,
-        });
-        flashTip("社区勋章配置已更新", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
     const saveShopItemBtn = e.target.closest(".js-save-shop-item");
     if (saveShopItemBtn) {
       const row = saveShopItemBtn.closest(".js-shop-item-row");
@@ -1120,23 +1089,24 @@
     } catch {}
   });
 
-  document.getElementById("adminCreateMedalForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("adminAchievementForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const id = Number(fd.get("id") || 0);
     try {
-      await apiFetch("/api/v1/admin/shop/medals", "POST", {
+      await apiFetch("/api/v1/admin/achievements", "POST", {
         id,
         code: String(fd.get("code") || "").trim(),
         name: String(fd.get("name") || "").trim(),
-        price: Number(fd.get("price") || 50),
-        icon: String(fd.get("icon") || "bi-award-fill"),
-        tone: String(fd.get("tone") || "medal-gold"),
         description: String(fd.get("description") || "").trim(),
+        icon: String(fd.get("icon") || "/static/medals/medal-patron.svg").trim(),
+        tone: String(fd.get("tone") || "medal-gold").trim(),
+        metric: String(fd.get("metric") || "manual").trim(),
+        threshold: Number(fd.get("threshold") || 1),
         sort_order: Number(fd.get("sort_order") || 100),
-        is_active: document.getElementById("medalFieldActive")?.checked ?? true,
+        is_active: document.getElementById("achFieldActive")?.checked ?? true,
       });
-      flashTip(id > 0 ? "社区勋章配置已更新" : "新社区勋章已创建并上架", "success");
+      flashTip(id > 0 ? "荣誉成就配置已更新" : "新荣誉成就已创建", "success");
       window.location.reload();
     } catch {}
   });
@@ -1778,7 +1748,7 @@
     });
   })();
 
-  // Visual color dropdown picker (medals & other admin tone dropdowns)
+  // Visual color dropdown picker (admin tone dropdowns)
   document.addEventListener("click", (e) => {
     const item = e.target.closest(".js-tone-dd-item");
     if (!item) return;
@@ -1792,52 +1762,79 @@
     if (curSlot) {
       curSlot.innerHTML = `<span class="forum-medal-pill ${tone}"><i class="bi bi-circle-fill" style="font-size:7px;"></i>${label}</span>`;
     }
-    const medalRow = dd.closest(".js-medal-row");
-    const previewPill = medalRow?.querySelector("td:first-child .forum-medal-pill");
-    if (previewPill) {
-      previewPill.className = `forum-medal-pill ${tone} mb-1`;
-    }
   });
 
-  // Admin create / edit medal modal & edit shop item modal
+  // Admin create / edit achievement modal
   (() => {
-    const modalEl = document.getElementById("adminMedalModal");
+    const modalEl = document.getElementById("adminAchievementModal");
     if (!modalEl) return;
-    const titleEl = document.getElementById("adminMedalModalTitle");
-    const previewEl = document.getElementById("medalModalPreview");
-    const idInput = document.getElementById("medalFieldId");
-    const codeInput = document.getElementById("medalFieldCode");
-    const nameInput = document.getElementById("medalFieldName");
-    const priceInput = document.getElementById("medalFieldPrice");
-    const descInput = document.getElementById("medalFieldDesc");
-    const sortInput = document.getElementById("medalFieldSort");
-    const activeInput = document.getElementById("medalFieldActive");
-    const toneInput = document.getElementById("medalFieldTone");
-    const iconInput = document.getElementById("medalFieldIcon");
-    const searchInput = document.getElementById("medalIconSearch");
+    const titleEl = document.getElementById("adminAchModalTitle");
+    const previewEl = document.getElementById("achModalPreview");
+    const pedestalEl = document.getElementById("achModalPedestal");
+    const idInput = document.getElementById("achFieldId");
+    const codeInput = document.getElementById("achFieldCode");
+    const nameInput = document.getElementById("achFieldName");
+    const descInput = document.getElementById("achFieldDesc");
+    const metricInput = document.getElementById("achFieldMetric");
+    const thresholdInput = document.getElementById("achFieldThreshold");
+    const sortInput = document.getElementById("achFieldSort");
+    const activeInput = document.getElementById("achFieldActive");
+    const toneInput = document.getElementById("achFieldTone");
+    const iconInput = document.getElementById("achFieldIcon");
+    const searchInput = document.getElementById("achIconSearch");
+    const customURLInput = document.getElementById("achCustomIconURL");
+    const customTextInput = document.getElementById("achCustomTextInput");
+    const fileInput = document.getElementById("achCustomIconFile");
+    const uploadBtn = document.getElementById("btnUploadAchIcon");
 
-    function syncMedalPreview() {
-      const name = (nameInput?.value || "").trim() || "新社区勋章";
+    const isImageIcon = (v) => /^(\/|https?:\/\/)/i.test(v || "");
+    const isBiIcon = (v) => /^bi-[a-z0-9-]+$/i.test(v || "");
+
+    function switchAchIconMode(mode) {
+      document.querySelectorAll("#achIconModeTabs .js-ach-mode-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+      document.getElementById("achPaneSvg")?.classList.toggle("d-none", mode !== "svg");
+      document.getElementById("achPaneUpload")?.classList.toggle("d-none", mode !== "upload");
+      document.getElementById("achPaneBi")?.classList.toggle("d-none", mode !== "bi");
+      searchInput?.classList.toggle("d-none", mode !== "bi");
+    }
+
+    function renderAchIconMarkup(icon, large) {
+      const safe = escHTML(icon);
+      if (isImageIcon(icon)) return `<img src="${safe}" alt="">`;
+      if (isBiIcon(icon)) return `<i class="bi ${safe}"></i>`;
+      return `<span class="${large ? "forum-medal-emoji-lg" : ""}">${safe || "🏆"}</span>`;
+    }
+
+    function syncAchPreview() {
+      const name = (nameInput?.value || "").trim() || "新荣誉成就";
       const tone = toneInput?.value || "medal-gold";
-      const icon = iconInput?.value || "bi-award-fill";
+      const icon = (iconInput?.value || "").trim() || "/static/medals/medal-patron.svg";
       if (previewEl) {
         previewEl.className = `forum-medal-pill ${tone}`;
-        previewEl.innerHTML = `<i class="bi ${icon}"></i><span>${name}</span>`;
+        previewEl.innerHTML = `<span class="forum-medal-pill-icon">${renderAchIconMarkup(icon, false)}</span><span>${escHTML(name)}</span>`;
       }
-      document.querySelectorAll("#medalTonePicker .js-pick-medal-tone").forEach((b) => {
+      if (pedestalEl) {
+        const pedTone = tone.startsWith("medal-") ? "pedestal-" + tone.slice(6) : "pedestal-gold";
+        pedestalEl.className = `forum-medal-pedestal ${pedTone}`;
+        pedestalEl.innerHTML = renderAchIconMarkup(icon, true);
+      }
+      document.querySelectorAll("#achTonePicker .js-pick-ach-tone").forEach((b) => {
         b.classList.toggle("active", b.dataset.tone === tone);
       });
-      document.querySelectorAll("#medalIconPicker .js-pick-medal-icon").forEach((b) => {
+      document.querySelectorAll("#achPaneSvg .js-pick-ach-icon, #achIconPicker .js-pick-ach-icon").forEach((b) => {
         b.classList.toggle("active", b.dataset.icon === icon);
       });
     }
 
-    function openMedalModal(data) {
+    function openAchModal(data) {
       const isEdit = Number(data.id || 0) > 0;
+      const iconVal = data.icon || "/static/medals/medal-patron.svg";
       if (titleEl) {
         titleEl.innerHTML = isEdit
-          ? '<i class="bi bi-pencil-square me-1 text-primary"></i>编辑社区勋章'
-          : '<i class="bi bi-award me-1 text-primary"></i>新增社区勋章';
+          ? '<i class="bi bi-pencil-square me-1 text-primary"></i>编辑荣誉成就'
+          : '<i class="bi bi-trophy me-1 text-warning"></i>新增荣誉成就';
       }
       if (idInput) idInput.value = String(data.id || 0);
       if (codeInput) {
@@ -1845,80 +1842,380 @@
         codeInput.readOnly = isEdit;
       }
       if (nameInput) nameInput.value = data.name || "";
-      if (priceInput) priceInput.value = String(data.price ?? 50);
       if (descInput) descInput.value = data.desc || "";
+      if (metricInput) metricInput.value = data.metric || "threads_count";
+      if (thresholdInput) thresholdInput.value = String(data.threshold ?? 1);
       if (sortInput) sortInput.value = String(data.sort ?? 100);
       if (activeInput) activeInput.checked = data.active !== "0";
       if (toneInput) toneInput.value = data.tone || "medal-gold";
-      if (iconInput) iconInput.value = data.icon || "bi-award-fill";
+      if (iconInput) iconInput.value = iconVal;
+      if (customURLInput) customURLInput.value = isImageIcon(iconVal) ? iconVal : "";
+      if (customTextInput) customTextInput.value = !isImageIcon(iconVal) ? iconVal : "";
       if (searchInput) {
         searchInput.value = "";
-        document.querySelectorAll("#medalIconPicker .js-medal-icon-cell").forEach((c) => c.classList.remove("d-none"));
+        document.querySelectorAll("#achIconPicker .js-ach-icon-cell").forEach((c) => c.classList.remove("d-none"));
       }
-      syncMedalPreview();
+      if (iconVal.startsWith("/static/medals/")) {
+        switchAchIconMode("svg");
+      } else if (isImageIcon(iconVal)) {
+        switchAchIconMode("upload");
+      } else {
+        switchAchIconMode("bi");
+      }
+      syncAchPreview();
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    document.querySelector(".js-new-medal")?.addEventListener("click", () => openMedalModal({}));
+    document.querySelector(".js-new-achievement")?.addEventListener("click", () => openAchModal({}));
 
-    document.querySelectorAll(".js-edit-medal").forEach((btn) => {
+    document.querySelectorAll(".js-edit-achievement").forEach((btn) => {
       btn.addEventListener("click", () => {
-        openMedalModal({
+        openAchModal({
           id: btn.dataset.id,
           code: btn.dataset.code,
           name: btn.dataset.name,
           desc: btn.dataset.desc,
-          price: btn.dataset.price,
-          sort: btn.dataset.sort,
-          tone: btn.dataset.tone,
           icon: btn.dataset.icon,
+          tone: btn.dataset.tone,
+          metric: btn.dataset.metric,
+          threshold: btn.dataset.threshold,
+          sort: btn.dataset.sort,
           active: btn.dataset.active,
         });
       });
     });
 
-    nameInput?.addEventListener("input", syncMedalPreview);
-
-    document.querySelectorAll("#medalTonePicker .js-pick-medal-tone").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (toneInput) toneInput.value = btn.dataset.tone || "medal-gold";
-        syncMedalPreview();
+    document.querySelectorAll(".js-delete-achievement").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ok = await showConfirmModal(`确定删除荣誉成就「${btn.dataset.name || ""}」吗？`, {
+          title: "删除荣誉成就",
+          confirmText: "确认删除",
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await apiFetch(`/api/v1/admin/achievements/${btn.dataset.id}`, "DELETE");
+          flashTip("荣誉成就已删除", "success");
+          window.location.reload();
+        } catch {}
       });
     });
 
-    document.querySelectorAll("#medalIconPicker .js-pick-medal-icon").forEach((btn) => {
+    nameInput?.addEventListener("input", syncAchPreview);
+
+    document.querySelectorAll("#achIconModeTabs .js-ach-mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchAchIconMode(btn.dataset.mode || "svg"));
+    });
+
+    document.querySelectorAll("#achTonePicker .js-pick-ach-tone").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (iconInput) iconInput.value = btn.dataset.icon || "bi-award-fill";
-        syncMedalPreview();
+        if (toneInput) toneInput.value = btn.dataset.tone || "medal-gold";
+        syncAchPreview();
       });
+    });
+
+    document.querySelectorAll("#achPaneSvg .js-pick-ach-icon, #achIconPicker .js-pick-ach-icon").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.icon || "/static/medals/medal-patron.svg";
+        if (iconInput) iconInput.value = v;
+        if (isImageIcon(v) && customURLInput) customURLInput.value = v;
+        if (!isImageIcon(v) && customTextInput) customTextInput.value = v;
+        syncAchPreview();
+      });
+    });
+
+    customURLInput?.addEventListener("input", () => {
+      const v = customURLInput.value.trim();
+      if (v && iconInput) {
+        iconInput.value = v;
+        syncAchPreview();
+      }
+    });
+
+    customTextInput?.addEventListener("input", () => {
+      const v = customTextInput.value.trim();
+      if (v && iconInput) {
+        iconInput.value = v;
+        syncAchPreview();
+      }
+    });
+
+    uploadBtn?.addEventListener("click", () => fileInput?.click());
+    fileInput?.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      uploadBtn.disabled = true;
+      const origTxt = uploadBtn.textContent;
+      uploadBtn.textContent = "上传中...";
+      try {
+        const res = await fetch("/api/v1/admin/achievements/upload", {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrfToken },
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || data.code !== 0) {
+          throw new Error(data.message || "上传失败");
+        }
+        const url = data.data?.url || "";
+        if (url) {
+          if (iconInput) iconInput.value = url;
+          if (customURLInput) customURLInput.value = url;
+          syncAchPreview();
+          showToast("自定义成就图标已上传", "success");
+        }
+      } catch (err) {
+        showToast(err.message || "上传失败", "danger");
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = origTxt;
+        fileInput.value = "";
+      }
     });
 
     searchInput?.addEventListener("input", () => {
       const kw = searchInput.value.trim().toLowerCase();
-      document.querySelectorAll("#medalIconPicker .js-medal-icon-cell").forEach((cell) => {
+      document.querySelectorAll("#achIconPicker .js-ach-icon-cell").forEach((cell) => {
         const label = (cell.dataset.label || "").toLowerCase();
         cell.classList.toggle("d-none", kw !== "" && !label.includes(kw));
       });
     });
+  })();
 
+  // Admin edit shop item modal (with visual style configurator for custom_role)
+  (() => {
     const shopItemModalEl = document.getElementById("adminShopItemModal");
-    if (shopItemModalEl) {
-      document.querySelectorAll(".js-edit-shop-item").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.getElementById("siFieldId").value = btn.dataset.id || "";
-          document.getElementById("siFieldCode").value = btn.dataset.code || "";
-          document.getElementById("siFieldName").value = btn.dataset.name || "";
-          document.getElementById("siFieldDesc").value = btn.dataset.desc || "";
-          document.getElementById("siFieldPrice").value = btn.dataset.price || "0";
-          document.getElementById("siFieldSort").value = btn.dataset.sort || "100";
-          document.getElementById("siFieldIcon").value = btn.dataset.icon || "";
-          document.getElementById("siFieldTone").value = btn.dataset.tone || "";
-          document.getElementById("siFieldConfig").value = btn.dataset.config || "{}";
-          document.getElementById("siFieldActive").checked = btn.dataset.active === "1";
-          bootstrap.Modal.getOrCreateInstance(shopItemModalEl).show();
-        });
+    if (!shopItemModalEl) return;
+    const configInput = document.getElementById("siFieldConfig");
+    const rawConfigWrap = document.getElementById("siRawConfigWrap");
+    const rolePanel = document.getElementById("siRoleStylePanel");
+    const modeSelect = document.getElementById("siRoleStyleMode");
+    const minLenInput = document.getElementById("siRoleMinLen");
+    const maxLenInput = document.getElementById("siRoleMaxLen");
+    const glowCheck = document.getElementById("siRoleGlow");
+    const previewEl = document.getElementById("siRoleStylePreview");
+
+    const roleState = {
+      min_len: 2,
+      max_len: 8,
+      style_mode: "auto",
+      tone: "role-indigo",
+      icon: "auto",
+      shape: "rounded",
+      glow: true,
+    };
+
+    const syncRoleUI = () => {
+      if (modeSelect) modeSelect.value = roleState.style_mode;
+      if (minLenInput) minLenInput.value = String(roleState.min_len);
+      if (maxLenInput) maxLenInput.value = String(roleState.max_len);
+      if (glowCheck) glowCheck.checked = !!roleState.glow;
+
+      document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tone === roleState.tone);
       });
-    }
+      document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
+        const active = b.dataset.icon === roleState.icon;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
+        const active = b.dataset.shape === roleState.shape;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+
+      if (previewEl) {
+        const classes = ["forum-role-tag", roleState.tone];
+        if (roleState.shape === "pill") classes.push("role-shape-pill");
+        if (roleState.shape === "square") classes.push("role-shape-square");
+        if (roleState.glow) classes.push("role-tier-high");
+        previewEl.className = classes.join(" ");
+        const iconCls = roleState.icon === "auto" ? "bi-stars" : (roleState.icon === "none" ? "" : roleState.icon);
+        previewEl.innerHTML = `${iconCls ? `<i class="bi ${escHTML(iconCls)}"></i>` : ""}<span>头衔预览</span>`;
+      }
+      if (configInput && document.getElementById("siFieldCode")?.value === "custom_role") {
+        configInput.value = JSON.stringify(roleState);
+      }
+    };
+
+    modeSelect?.addEventListener("change", () => {
+      roleState.style_mode = modeSelect.value || "auto";
+      syncRoleUI();
+    });
+    minLenInput?.addEventListener("input", () => {
+      roleState.min_len = Math.max(1, Number(minLenInput.value) || 2);
+      syncRoleUI();
+    });
+    maxLenInput?.addEventListener("input", () => {
+      roleState.max_len = Math.max(roleState.min_len, Number(maxLenInput.value) || 8);
+      syncRoleUI();
+    });
+    glowCheck?.addEventListener("change", () => {
+      roleState.glow = glowCheck.checked;
+      syncRoleUI();
+    });
+    document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
+      b.addEventListener("click", () => {
+        roleState.tone = b.dataset.tone || "role-indigo";
+        syncRoleUI();
+      });
+    });
+    document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
+      b.addEventListener("click", () => {
+        roleState.icon = b.dataset.icon || "auto";
+        syncRoleUI();
+      });
+    });
+    document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
+      b.addEventListener("click", () => {
+        roleState.shape = b.dataset.shape || "rounded";
+        syncRoleUI();
+      });
+    });
+
+    document.querySelectorAll(".js-edit-shop-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.code || "";
+        document.getElementById("siFieldId").value = btn.dataset.id || "";
+        document.getElementById("siFieldCode").value = code;
+        document.getElementById("siFieldName").value = btn.dataset.name || "";
+        document.getElementById("siFieldDesc").value = btn.dataset.desc || "";
+        document.getElementById("siFieldPrice").value = btn.dataset.price || "0";
+        document.getElementById("siFieldSort").value = btn.dataset.sort || "100";
+        document.getElementById("siFieldIcon").value = btn.dataset.icon || "";
+        document.getElementById("siFieldTone").value = btn.dataset.tone || "";
+        configInput.value = btn.dataset.config || "{}";
+        document.getElementById("siFieldActive").checked = btn.dataset.active === "1";
+
+        const isCustomRole = code === "custom_role";
+        rolePanel?.classList.toggle("d-none", !isCustomRole);
+        rawConfigWrap?.classList.toggle("d-none", isCustomRole);
+        if (isCustomRole) {
+          let parsed = {};
+          try { parsed = JSON.parse(btn.dataset.config || "{}"); } catch {}
+          roleState.min_len = Number(parsed.min_len) || 2;
+          roleState.max_len = Number(parsed.max_len) || 8;
+          roleState.style_mode = parsed.style_mode || "auto";
+          roleState.tone = parsed.tone || "role-indigo";
+          roleState.icon = parsed.icon || "auto";
+          roleState.shape = parsed.shape || "rounded";
+          roleState.glow = typeof parsed.glow === "boolean" ? parsed.glow : true;
+          syncRoleUI();
+        }
+        bootstrap.Modal.getOrCreateInstance(shopItemModalEl).show();
+      });
+    });
+  })();
+
+  // Admin global level badge style configurator
+  (() => {
+    const form = document.getElementById("adminLevelStyleForm");
+    if (!form) return;
+    const state = {
+      variant: form.dataset.variant || "soft",
+      shape: form.dataset.shape || "rounded",
+      icon: form.dataset.icon || "none",
+      compact_name: form.dataset.compactName === "1",
+    };
+    const compactCheck = document.getElementById("lvStyleCompactName");
+
+    const sync = () => {
+      form.querySelectorAll(".js-lv-style-variant").forEach((b) => {
+        const active = b.dataset.val === state.variant;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      form.querySelectorAll(".js-lv-style-shape").forEach((b) => {
+        const active = b.dataset.val === state.shape;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      form.querySelectorAll(".js-lv-style-icon").forEach((b) => {
+        const active = b.dataset.val === state.icon;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      document.querySelectorAll("#lvStylePreviewBar .forum-lv-badge").forEach((el) => {
+        const tone = Array.from(el.classList).find((c) => c.startsWith("lv-") && !c.startsWith("lv-var-") && !c.startsWith("lv-shape-")) || "lv-slate";
+        const cls = ["forum-lv-badge", tone];
+        if (state.variant !== "soft") cls.push("lv-var-" + state.variant);
+        if (state.shape !== "rounded") cls.push("lv-shape-" + state.shape);
+        el.className = cls.join(" ");
+        const iconHtml = state.icon && state.icon !== "none" ? `<i class="bi ${escHTML(state.icon)} me-1"></i>` : "";
+        const txt = state.compact_name ? `LV${el.dataset.lv} ${el.dataset.name}` : `LV${el.dataset.lv}`;
+        el.innerHTML = `${iconHtml}${escHTML(txt)}`;
+      });
+    };
+
+    form.querySelectorAll(".js-lv-style-variant").forEach((b) => b.addEventListener("click", () => { state.variant = b.dataset.val; sync(); }));
+    form.querySelectorAll(".js-lv-style-shape").forEach((b) => b.addEventListener("click", () => { state.shape = b.dataset.val; sync(); }));
+    form.querySelectorAll(".js-lv-style-icon").forEach((b) => b.addEventListener("click", () => { state.icon = b.dataset.val; sync(); }));
+    compactCheck?.addEventListener("change", () => { state.compact_name = compactCheck.checked; sync(); });
+    sync();
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/v1/admin/levels/style", "POST", state);
+        flashTip("等级徽章全局样式已更新", "success");
+        window.location.reload();
+      } catch {}
+    });
+  })();
+
+  // Admin global achievement badge style configurator
+  (() => {
+    const form = document.getElementById("adminAchStyleForm");
+    if (!form) return;
+    const state = {
+      variant: form.dataset.variant || "soft",
+      shape: form.dataset.shape || "pill",
+      show_icon: form.dataset.showIcon !== "0",
+      shimmer: form.dataset.shimmer === "1",
+    };
+    const showIconCheck = document.getElementById("achStyleShowIcon");
+    const shimmerCheck = document.getElementById("achStyleShimmer");
+
+    const sync = () => {
+      form.querySelectorAll(".js-ach-style-variant").forEach((b) => {
+        const active = b.dataset.val === state.variant;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      form.querySelectorAll(".js-ach-style-shape").forEach((b) => {
+        const active = b.dataset.val === state.shape;
+        b.classList.toggle("forum-btn-primary", active);
+        b.classList.toggle("forum-btn-ghost", !active);
+      });
+      document.querySelectorAll("#achStylePreviewBar .forum-medal-pill").forEach((el) => {
+        const tone = el.dataset.tone || "medal-gold";
+        const cls = ["forum-medal-pill", tone];
+        if (state.variant !== "soft") cls.push("medal-var-" + state.variant);
+        if (state.shape !== "pill") cls.push("medal-shape-" + state.shape);
+        if (state.shimmer && tone === "medal-gold") cls.push("medal-shimmer");
+        el.className = cls.join(" ");
+        const iconSlot = el.querySelector(".forum-medal-pill-icon");
+        if (iconSlot) iconSlot.classList.toggle("d-none", !state.show_icon);
+      });
+    };
+
+    form.querySelectorAll(".js-ach-style-variant").forEach((b) => b.addEventListener("click", () => { state.variant = b.dataset.val; sync(); }));
+    form.querySelectorAll(".js-ach-style-shape").forEach((b) => b.addEventListener("click", () => { state.shape = b.dataset.val; sync(); }));
+    showIconCheck?.addEventListener("change", () => { state.show_icon = showIconCheck.checked; sync(); });
+    shimmerCheck?.addEventListener("change", () => { state.shimmer = shimmerCheck.checked; sync(); });
+    sync();
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/v1/admin/achievements/style", "POST", state);
+        flashTip("成就徽章全局样式已更新", "success");
+        window.location.reload();
+      } catch {}
+    });
   })();
 
   // Auto-save drafts in localStorage (New Post & Thread Reply)

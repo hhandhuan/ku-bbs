@@ -41,13 +41,10 @@
         <div class="min-w-0 flex-grow-1">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <a href="/u/{{ .User.Username }}" class="fw-semibold text-decoration-none">{{ .User.Username }}</a>
-            <span class="forum-role-tag">{{ .User.RoleTitle }}</span>
-            <span class="forum-lv-badge {{ .User.LevelTone }}">{{ .User.LevelLabel }}</span>
-            {{ with .User.EquippedMedal }}
-            <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
-            {{ end }}
+            {{ template "role_tag.html" .User }}
+            {{ template "level_badge.html" .User }}
             {{ with .User.EquippedAchievementDef }}
-            <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
+            {{ template "medal_badge.html" . }}
             {{ end }}
             {{ $wRank := index $.WeeklyTopRanks .User.ID }}
             {{ if and $wRank (gt $wRank 0) }}

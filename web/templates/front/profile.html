@@ -29,13 +29,10 @@
       <div class="mt-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <h1 class="h5 fw-bold mb-0">{{ .ProfileUser.Username }}</h1>
-          <span class="forum-role-tag">{{ .ProfileUser.RoleTitle }}</span>
-          <span class="forum-lv-badge {{ .ProfileUser.LevelTone }}">{{ .ProfileUser.LevelLabel }}</span>
-          {{ if .ProfileUser.EquippedMedal }}
-          <span class="forum-medal-pill {{ .ProfileUser.EquippedMedal.Tone }}"><i class="bi {{ .ProfileUser.EquippedMedal.Icon }}"></i>{{ .ProfileUser.EquippedMedal.Name }}</span>
-          {{ end }}
+          {{ template "role_tag.html" .ProfileUser }}
+          {{ template "level_badge.html" .ProfileUser }}
           {{ with .ProfileUser.EquippedAchievementDef }}
-          <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
+          {{ template "medal_badge.html" . }}
           {{ end }}
           {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
           <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none"><i class="bi bi-stars"></i>本周活跃 #{{ .WeeklyTopRank }}</a>
@@ -122,21 +119,35 @@
 
     <div class="col-lg-6">
       <section class="forum-card p-3 h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="small fw-semibold"><i class="bi bi-award-fill text-warning me-1"></i>荣誉成就墙</div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="small fw-semibold d-flex align-items-center gap-2">
+            <i class="bi bi-award-fill text-warning"></i>
+            <span>荣誉成就墙</span>
+          </div>
           <span class="text-muted" style="font-size:11.5px;">{{ if .IsSelf }}点击已解锁成就可佩戴展示{{ else }}社区行为自动解锁{{ end }}</span>
         </div>
         <div class="row g-2">
           {{ range .Achievements }}
           <div class="col-6 col-sm-3">
-            <div class="forum-ach-card {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
+            <div class="forum-ach-tile {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
                  data-code="{{ if .Equipped }}{{ else }}{{ .Code }}{{ end }}"
-                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁）{{ else }}（未解锁）{{ end }}">
-              <div class="forum-ach-icon {{ if .Unlocked }}{{ .Tone }}{{ end }}"><i class="bi {{ .Icon }}"></i></div>
-              <div class="small fw-medium text-truncate mt-1">{{ .Name }}</div>
-              <div class="text-muted text-truncate" style="font-size:10px;">
-                {{ if .Equipped }}<span class="text-primary fw-semibold">佩戴中</span>{{ else if .Unlocked }}已解锁{{ else }}未解锁{{ end }}
+                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁，点击切换佩戴）{{ else }}（未解锁）{{ end }}">
+              {{ if .Equipped }}
+              <span class="forum-ach-equipped-tag">佩戴中</span>
+              {{ else if not .Unlocked }}
+              <span class="forum-ach-lock-tag"><i class="bi bi-lock-fill"></i></span>
+              {{ end }}
+              <div class="forum-ach-emblem {{ if .Unlocked }}{{ .PedestalTone }}{{ else }}pedestal-locked{{ end }}">
+                {{- if .IsImageIcon -}}
+                  <img src="{{ .Icon }}" alt="{{ .Name }}">
+                {{- else if .IsBootstrapIcon -}}
+                  <i class="bi {{ .Icon }}"></i>
+                {{- else -}}
+                  <span class="forum-ach-emoji">{{ .Icon }}</span>
+                {{- end -}}
               </div>
+              <div class="forum-ach-name text-truncate">{{ .Name }}</div>
+              <div class="forum-ach-desc text-truncate">{{ if .Description }}{{ .Description }}{{ else }}{{ .MetricSummary }}{{ end }}</div>
             </div>
           </div>
           {{ end }}

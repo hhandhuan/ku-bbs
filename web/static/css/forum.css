@@ -903,12 +903,127 @@ a:hover {
 }
 
 .forum-role-tag {
-  font-size: 10.5px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--f-brand);
   background: var(--f-brand-soft);
-  padding: 0 5px;
-  border-radius: 4px;
+  border: 1px solid var(--f-brand-border);
+  padding: 2px 7px;
+  border-radius: 5px;
+  vertical-align: middle;
+  letter-spacing: 0.01em;
+}
+
+.forum-role-tag > i {
+  font-size: 9.5px;
+  opacity: 0.88;
+}
+
+/* 自定义头衔动态阶梯色（跟随管理员 / 佩戴荣誉成就 / 当前等级） */
+.forum-role-tag.role-admin {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.14), rgba(245, 158, 11, 0.18));
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.36);
+}
+.forum-role-tag.role-gold {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 191, 36, 0.14));
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.42);
+}
+.forum-role-tag.role-amber {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(234, 88, 12, 0.1));
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.32);
+}
+.forum-role-tag.role-rose {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.12), rgba(244, 63, 94, 0.08));
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.3);
+}
+.forum-role-tag.role-purple {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.13), rgba(168, 85, 247, 0.08));
+  color: #7e22ce;
+  border-color: rgba(147, 51, 234, 0.3);
+}
+.forum-role-tag.role-indigo {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.13), rgba(99, 102, 241, 0.08));
+  color: #4338ca;
+  border-color: rgba(79, 70, 229, 0.3);
+}
+.forum-role-tag.role-blue {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(59, 130, 246, 0.08));
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.28);
+}
+.forum-role-tag.role-teal {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.13), rgba(20, 184, 166, 0.08));
+  color: #0f766e;
+  border-color: rgba(13, 148, 136, 0.3);
+}
+.forum-role-tag.role-green {
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.13), rgba(34, 197, 94, 0.08));
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.3);
+}
+.forum-role-tag.role-slate {
+  background: rgba(100, 116, 139, 0.11);
+  color: #475569;
+  border-color: rgba(100, 116, 139, 0.26);
+}
+
+.forum-role-tag.role-tier-mid {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.forum-role-tag.role-tier-high {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+.forum-role-tag.role-shape-pill {
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.forum-role-tag.role-shape-square {
+  border-radius: 2px;
+}
+
+[data-bs-theme="dark"] .forum-role-tag.role-admin  { color: #fda4af; border-color: rgba(251, 113, 133, 0.45); }
+[data-bs-theme="dark"] .forum-role-tag.role-gold   { color: #fde68a; border-color: rgba(251, 191, 36, 0.48); }
+[data-bs-theme="dark"] .forum-role-tag.role-amber  { color: #fcd34d; border-color: rgba(245, 158, 11, 0.42); }
+[data-bs-theme="dark"] .forum-role-tag.role-rose   { color: #fda4af; border-color: rgba(251, 113, 133, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-purple { color: #d8b4fe; border-color: rgba(192, 132, 252, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-indigo { color: #a5b4fc; border-color: rgba(129, 140, 248, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-blue   { color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-teal   { color: #5eead4; border-color: rgba(45, 212, 191, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-green  { color: #86efac; border-color: rgba(74, 222, 128, 0.4); }
+[data-bs-theme="dark"] .forum-role-tag.role-slate  { color: #cbd5e1; border-color: rgba(148, 163, 184, 0.35); }
+[data-bs-theme="dark"] .forum-role-tag.role-tier-high {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* 商城自定义头衔实时预览舞台 */
+.forum-role-preview-stage {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--f-surface-muted);
+  border: 1px solid var(--f-border-light);
+}
+
+.forum-role-preview-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--f-text-muted);
+}
+
+.forum-role-preview-source {
+  font-size: 11px;
+  color: var(--f-brand);
+  font-weight: 500;
 }
 
 /* 帖子详情页正文与楼层 */
@@ -1412,41 +1527,236 @@ a:hover {
   background: rgba(251, 191, 36, 0.15);
 }
 
+/* 新版社区勋章：微立体珐琅/金属渐变胶囊（支持彩色 SVG / 上传图片 / BI 图标 / Emoji） */
 .forum-medal-pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 10.5px;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px 0 4px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 4px;
+  letter-spacing: 0.01em;
+  line-height: 1;
   border: 1px solid transparent;
-  vertical-align: 1px;
+  vertical-align: middle;
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.medal-gold { background: rgba(217, 119, 6, 0.14); color: #b45309; border-color: rgba(217, 119, 6, 0.28); }
-.medal-indigo { background: rgba(79, 70, 229, 0.12); color: #4338ca; border-color: rgba(79, 70, 229, 0.25); }
-.medal-rose { background: rgba(225, 29, 72, 0.12); color: #be123c; border-color: rgba(225, 29, 72, 0.25); }
-.medal-teal { background: rgba(13, 148, 136, 0.12); color: #0f766e; border-color: rgba(13, 148, 136, 0.25); }
-.medal-green { background: rgba(22, 163, 74, 0.12); color: #15803d; border-color: rgba(22, 163, 74, 0.25); }
-.medal-slate { background: rgba(100, 116, 139, 0.14); color: #334155; border-color: rgba(100, 116, 139, 0.28); }
+.forum-medal-pill:hover {
+  transform: translateY(-0.5px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 3px 8px -2px rgba(0, 0, 0, 0.12);
+}
 
-[data-bs-theme="dark"] .medal-gold { color: #fbbf24; }
-[data-bs-theme="dark"] .medal-indigo { color: #a5b4fc; }
-[data-bs-theme="dark"] .medal-rose { color: #fda4af; }
-[data-bs-theme="dark"] .medal-teal { color: #5eead4; }
-[data-bs-theme="dark"] .medal-green { color: #86efac; }
-[data-bs-theme="dark"] .medal-slate { color: #cbd5e1; }
+.forum-medal-pill-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11px;
+}
 
-.forum-shop-icon {
+.forum-medal-pill-icon img,
+.forum-medal-pill-icon svg {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  display: block;
+}
+
+.medal-gold { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 52%, #fde68a 100%); color: #92400e; border-color: rgba(217, 119, 6, 0.36); }
+.medal-indigo { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 55%, #c7d2fe 100%); color: #3730a3; border-color: rgba(79, 70, 229, 0.30); }
+.medal-rose { background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 55%, #fecdd3 100%); color: #9f1239; border-color: rgba(225, 29, 72, 0.28); }
+.medal-teal { background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 55%, #99f6e4 100%); color: #115e59; border-color: rgba(13, 148, 136, 0.30); }
+.medal-green { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 55%, #bbf7d0 100%); color: #166534; border-color: rgba(22, 163, 74, 0.30); }
+.medal-slate { background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); color: #334155; border-color: rgba(100, 116, 139, 0.32); }
+
+.forum-medal-pill.medal-gold.medal-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: forumMedalShimmer 4.5s infinite;
+  pointer-events: none;
+}
+
+@keyframes forumMedalShimmer {
+  0%, 72% { transform: translateX(-120%); }
+  100% { transform: translateX(140%); }
+}
+
+/* 成就佩戴徽章动态形态与风格（柔和浅底 / 极简描边 / 沉稳实色） */
+.forum-medal-pill.medal-shape-rounded { border-radius: 5px; }
+.forum-medal-pill.medal-shape-square  { border-radius: 2px; }
+
+.forum-medal-pill.medal-var-outline {
+  background: transparent;
+  box-shadow: none;
+}
+.forum-medal-pill.medal-var-solid {
+  color: #ffffff;
+  box-shadow: none;
+}
+.forum-medal-pill.medal-var-solid.medal-gold   { background: #b45309; border-color: #b45309; }
+.forum-medal-pill.medal-var-solid.medal-indigo { background: #4338ca; border-color: #4338ca; }
+.forum-medal-pill.medal-var-solid.medal-rose   { background: #be123c; border-color: #be123c; }
+.forum-medal-pill.medal-var-solid.medal-teal   { background: #0f766e; border-color: #0f766e; }
+.forum-medal-pill.medal-var-solid.medal-green  { background: #15803d; border-color: #15803d; }
+.forum-medal-pill.medal-var-solid.medal-slate  { background: #475569; border-color: #475569; }
+
+[data-bs-theme="dark"] .forum-medal-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+[data-bs-theme="dark"] .medal-gold { background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(180, 83, 9, 0.32)); color: #fcd34d; border-color: rgba(251, 191, 36, 0.42); }
+[data-bs-theme="dark"] .medal-indigo { background: linear-gradient(135deg, rgba(99, 102, 241, 0.24), rgba(67, 56, 202, 0.32)); color: #c7d2fe; border-color: rgba(129, 140, 248, 0.38); }
+[data-bs-theme="dark"] .medal-rose { background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(190, 18, 60, 0.32)); color: #fecdd3; border-color: rgba(251, 113, 133, 0.38); }
+[data-bs-theme="dark"] .medal-teal { background: linear-gradient(135deg, rgba(20, 184, 166, 0.22), rgba(15, 118, 110, 0.32)); color: #99f6e4; border-color: rgba(45, 212, 191, 0.38); }
+[data-bs-theme="dark"] .medal-green { background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(21, 128, 61, 0.32)); color: #bbf7d0; border-color: rgba(74, 222, 128, 0.38); }
+[data-bs-theme="dark"] .medal-slate { background: linear-gradient(135deg, rgba(148, 163, 184, 0.20), rgba(71, 85, 105, 0.32)); color: #e2e8f0; border-color: rgba(148, 163, 184, 0.36); }
+[data-bs-theme="dark"] .forum-medal-pill.medal-var-outline { background: transparent; box-shadow: none; }
+[data-bs-theme="dark"] .forum-medal-pill.medal-var-solid   { color: #ffffff; }
+[data-bs-theme="dark"] .forum-medal-pill.medal-gold.medal-shimmer::after { background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%); }
+
+/* 积分商城 & 后台弹框：56px 发光徽章展台 */
+.forum-medal-pedestal {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 14px -6px rgba(0, 0, 0, 0.15);
+}
+
+.forum-medal-pedestal img,
+.forum-medal-pedestal svg {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+}
+
+.forum-medal-pedestal i { font-size: 25px; }
+.forum-medal-pedestal .forum-medal-emoji-lg { font-size: 28px; line-height: 1; }
+
+.pedestal-gold   { background: radial-gradient(circle at 30% 25%, #fffbeb, #fde68a); border-color: rgba(217, 119, 6, 0.35); color: #b45309; }
+.pedestal-indigo { background: radial-gradient(circle at 30% 25%, #eef2ff, #c7d2fe); border-color: rgba(79, 70, 229, 0.30); color: #4338ca; }
+.pedestal-rose   { background: radial-gradient(circle at 30% 25%, #fff1f2, #fecdd3); border-color: rgba(225, 29, 72, 0.28); color: #be123c; }
+.pedestal-teal   { background: radial-gradient(circle at 30% 25%, #f0fdfa, #99f6e4); border-color: rgba(13, 148, 136, 0.30); color: #0f766e; }
+.pedestal-green  { background: radial-gradient(circle at 30% 25%, #f0fdf4, #bbf7d0); border-color: rgba(22, 163, 74, 0.30); color: #15803d; }
+.pedestal-slate  { background: radial-gradient(circle at 30% 25%, #f8fafc, #cbd5e1); border-color: rgba(100, 116, 139, 0.32); color: #334155; }
+
+[data-bs-theme="dark"] .pedestal-gold   { background: radial-gradient(circle at 30% 25%, rgba(251, 191, 36, 0.28), rgba(180, 83, 9, 0.28)); color: #fcd34d; }
+[data-bs-theme="dark"] .pedestal-indigo { background: radial-gradient(circle at 30% 25%, rgba(129, 140, 248, 0.28), rgba(67, 56, 202, 0.28)); color: #c7d2fe; }
+[data-bs-theme="dark"] .pedestal-rose   { background: radial-gradient(circle at 30% 25%, rgba(251, 113, 133, 0.28), rgba(190, 18, 60, 0.28)); color: #fecdd3; }
+[data-bs-theme="dark"] .pedestal-teal   { background: radial-gradient(circle at 30% 25%, rgba(45, 212, 191, 0.26), rgba(15, 118, 110, 0.28)); color: #99f6e4; }
+[data-bs-theme="dark"] .pedestal-green  { background: radial-gradient(circle at 30% 25%, rgba(74, 222, 128, 0.26), rgba(21, 128, 61, 0.28)); color: #bbf7d0; }
+[data-bs-theme="dark"] .pedestal-slate  { background: radial-gradient(circle at 30% 25%, rgba(148, 163, 184, 0.24), rgba(51, 65, 85, 0.32)); color: #e2e8f0; }
+
+.forum-shop-hero {
+  background: linear-gradient(135deg, var(--f-brand-soft) 0%, var(--f-surface) 60%);
+  border-color: var(--f-brand-border);
+}
+
+.forum-shop-hero-icon {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: 12px;
+  background: var(--f-brand);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
   flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(var(--f-brand-rgb), 0.24);
+}
+
+.forum-shop-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.forum-shop-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--f-brand-border);
+  box-shadow: var(--f-shadow-md);
+}
+
+.forum-shop-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.forum-shop-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--f-text-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.forum-shop-desc {
+  line-height: 1.6;
+}
+
+.forum-shop-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--f-text-secondary);
+  background: var(--f-surface-muted);
+  border: 1px solid var(--f-border-light);
+}
+
+.forum-shop-action {
+  border-top: 1px dashed var(--f-border);
+}
+
+.forum-invite-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  background: rgba(22, 163, 74, 0.08);
+  color: #15803d;
+  font-family: var(--f-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.forum-invite-chip:hover {
+  background: rgba(22, 163, 74, 0.16);
+  transform: translateY(-1px);
+}
+
+[data-bs-theme="dark"] .forum-invite-chip {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(22, 163, 74, 0.16);
 }
 
 .forum-coin-plus {
@@ -1874,6 +2184,28 @@ a:hover {
 [data-bs-theme="dark"] .forum-lv-badge.lv-amber  { color: #fcd34d; }
 [data-bs-theme="dark"] .forum-lv-badge.lv-rose   { color: #fda4af; }
 [data-bs-theme="dark"] .forum-lv-badge.lv-gold   { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+
+/* 等级徽章动态形态与风格（柔和浅底 / 极简描边 / 沉稳实色） */
+.forum-lv-badge.lv-shape-pill   { border-radius: 999px; padding: 3px 9px; }
+.forum-lv-badge.lv-shape-square { border-radius: 2px; }
+
+.forum-lv-badge.lv-var-outline {
+  background: transparent;
+}
+.forum-lv-badge.lv-var-solid {
+  color: #ffffff;
+}
+.forum-lv-badge.lv-var-solid.lv-slate  { background: #475569; border-color: #475569; }
+.forum-lv-badge.lv-var-solid.lv-teal   { background: #0f766e; border-color: #0f766e; }
+.forum-lv-badge.lv-var-solid.lv-blue   { background: #1d4ed8; border-color: #1d4ed8; }
+.forum-lv-badge.lv-var-solid.lv-indigo { background: #4338ca; border-color: #4338ca; }
+.forum-lv-badge.lv-var-solid.lv-purple { background: #7e22ce; border-color: #7e22ce; }
+.forum-lv-badge.lv-var-solid.lv-amber  { background: #b45309; border-color: #b45309; }
+.forum-lv-badge.lv-var-solid.lv-rose   { background: #be123c; border-color: #be123c; }
+.forum-lv-badge.lv-var-solid.lv-gold   { background: #a16207; border-color: #a16207; }
+
+[data-bs-theme="dark"] .forum-lv-badge.lv-var-outline { background: transparent; }
+[data-bs-theme="dark"] .forum-lv-badge.lv-var-solid   { color: #ffffff; }
 
 .forum-level-progress {
   height: 7px;
@@ -2374,39 +2706,122 @@ a:hover {
 [data-bs-theme="dark"] .forum-heat-cell.heat-4 { background: #5eead4; }
 
 /* 荣誉成就墙卡片 */
-.forum-ach-card {
+/* 重新设计的个人主页荣誉成就墙（参考徽章展台，更具陈列与仪式感） */
+.forum-ach-tile {
+  position: relative;
   border: 1px solid var(--f-border);
-  border-radius: 8px;
-  padding: 8px 6px;
+  border-radius: 12px;
+  padding: 14px 8px 10px;
   text-align: center;
+  background: linear-gradient(180deg, var(--f-surface) 0%, var(--f-surface-subtle) 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.forum-ach-tile.unlocked {
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.08);
+}
+
+.forum-ach-tile.locked {
+  opacity: 0.56;
   background: var(--f-surface-subtle);
-  transition: border-color 0.15s ease, transform 0.12s ease;
 }
-.forum-ach-card.locked {
-  opacity: 0.48;
-  filter: grayscale(0.8);
-}
-.forum-ach-card.unlocked.js-equip-achievement {
+
+.forum-ach-tile.unlocked.js-equip-achievement {
   cursor: pointer;
 }
-.forum-ach-card.unlocked.js-equip-achievement:hover {
-  border-color: var(--f-brand);
-  transform: translateY(-1px);
+
+.forum-ach-tile.unlocked.js-equip-achievement:hover {
+  border-color: var(--f-brand-border);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.18);
 }
-.forum-ach-card.equipped {
+
+.forum-ach-tile.equipped {
   border-color: var(--f-brand);
-  box-shadow: 0 0 0 2px var(--f-brand-soft);
+  background: linear-gradient(180deg, var(--f-brand-soft) 0%, var(--f-surface) 100%);
+  box-shadow: 0 0 0 2px var(--f-brand-soft), 0 6px 14px -8px rgba(0, 0, 0, 0.16);
 }
-.forum-ach-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  margin: 0 auto;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  background: var(--f-surface);
-  border: 1px solid var(--f-border);
+
+.forum-ach-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  margin-bottom: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 5px 12px -6px rgba(0, 0, 0, 0.18);
+}
+
+.forum-ach-emblem img,
+.forum-ach-emblem svg {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+}
+
+.forum-ach-emblem i {
+  font-size: 20px;
+}
+
+.forum-ach-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.pedestal-locked {
+  background: var(--f-surface-hover);
+  border-color: var(--f-border);
+  color: var(--f-text-muted);
+  filter: grayscale(1);
+  box-shadow: none;
+}
+
+.forum-ach-equipped-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--f-brand);
+  color: #fff;
+  line-height: 1.3;
+}
+
+[data-bs-theme="dark"] .forum-ach-equipped-tag {
+  color: #0b1220;
+}
+
+.forum-ach-lock-tag {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 10px;
+  color: var(--f-text-muted);
+  opacity: 0.7;
+}
+
+.forum-ach-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--f-text);
+  width: 100%;
+  line-height: 1.3;
+}
+
+.forum-ach-desc {
+  font-size: 10px;
+  color: var(--f-text-muted);
+  width: 100%;
+  margin-top: 2px;
 }
 
 /* 可视化签到日历与补签 */

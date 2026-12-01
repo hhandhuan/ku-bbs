@@ -25,13 +25,10 @@
               <img src="{{ .Thread.Author.AvatarURL }}" alt="{{ .Thread.Author.Username }}" class="forum-mini-avatar forum-avatar-img">
               <span>{{ .Thread.Author.Username }}</span>
             </a>
-            <span class="forum-role-tag">{{ .Thread.Author.RoleTitle }}</span>
-            <span class="forum-lv-badge {{ .Thread.Author.LevelTone }}">LV{{ .Thread.Author.Level }}</span>
-            {{ if .Thread.Author.EquippedMedal }}
-            <span class="forum-medal-pill {{ .Thread.Author.EquippedMedal.Tone }}"><i class="bi {{ .Thread.Author.EquippedMedal.Icon }}"></i>{{ .Thread.Author.EquippedMedal.Name }}</span>
-            {{ end }}
+            {{ template "role_tag.html" .Thread.Author }}
+            {{ template "level_badge_compact.html" .Thread.Author }}
             {{ with .Thread.Author.EquippedAchievementDef }}
-            <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
+            {{ template "medal_badge.html" . }}
             {{ end }}
             <span class="forum-dot">·</span>
             <span>{{ formatTime .Thread.CreatedAt }}</span>
@@ -136,13 +133,10 @@
                     <a href="/u/{{ .Author.Username }}" class="fw-semibold small">{{ .Author.Username }}</a>
                     {{ if eq .UserID $.Thread.UserID }}<span class="f-badge f-badge-new">楼主</span>{{ end }}
                     {{ if $.Thread.IsAcceptedReply .ID }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1"></i>最佳答案</span>{{ end }}
-                    <span class="forum-role-tag">{{ .Author.RoleTitle }}</span>
-                    <span class="forum-lv-badge {{ .Author.LevelTone }}">LV{{ .Author.Level }}</span>
-                    {{ if .Author.EquippedMedal }}
-                    <span class="forum-medal-pill {{ .Author.EquippedMedal.Tone }}"><i class="bi {{ .Author.EquippedMedal.Icon }}"></i>{{ .Author.EquippedMedal.Name }}</span>
-                    {{ end }}
+                    {{ template "role_tag.html" .Author }}
+                    {{ template "level_badge_compact.html" .Author }}
                     {{ with .Author.EquippedAchievementDef }}
-                    <span class="forum-medal-pill {{ .Tone }}"><i class="bi {{ .Icon }}"></i>{{ .Name }}</span>
+                    {{ template "medal_badge.html" . }}
                     {{ end }}
                     <span class="small text-muted">{{ formatTime .CreatedAt }}</span>
                   </div>
@@ -260,7 +254,7 @@
         <div class="fw-bold">{{ .Thread.Author.Username }}</div>
         <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
           <span class="forum-role-tag">{{ .Thread.Author.RoleTitle }}</span>
-          <span class="forum-lv-badge {{ .Thread.Author.LevelTone }}">{{ .Thread.Author.LevelLabel }}</span>
+          {{ template "level_badge.html" .Thread.Author }}
         </div>
         <p class="small text-muted mt-2 mb-3">{{ .Thread.Author.Bio }}</p>
         <div class="d-flex gap-2">

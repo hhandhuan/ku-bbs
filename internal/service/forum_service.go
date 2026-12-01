@@ -212,7 +212,6 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 	var threads []model.Thread
 	err := q.Preload("Board").
 		Preload("Author").
-		Preload("Author.EquippedMedal").
 		Preload("LastReplyUser").
 		Order(orderClause).
 		Offset((f.Page - 1) * f.PageSize).
@@ -266,7 +265,6 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 	err := s.db.WithContext(ctx).
 		Preload("Board").
 		Preload("Author").
-		Preload("Author.EquippedMedal").
 		Where("id = ? AND deleted_at IS NULL", threadID).
 		First(&t).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -293,7 +291,6 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 
 	rq := s.db.WithContext(ctx).
 		Preload("Author").
-		Preload("Author.EquippedMedal").
 		Preload("QuoteReply").
 		Preload("QuoteReply.Author").
 		Where("thread_id = ? AND deleted_at IS NULL", threadID)
@@ -970,18 +967,6 @@ func (s *ForumService) CleanupOnlineUsers(ctx context.Context) {
 	_ = s.rdb.ZRemRangeByScore(ctx, "kubbs:online:users", "-inf", cutoff).Err()
 }
 
-// ExpirePinnedThreads 批量取消已到达置顶截止时间的主题置顶状态。
-func (s *ForumService) ExpirePinnedThreads(ctx context.Context) {
-	now := time.Now()
-	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
-		Where("is_pinned = 1 AND pinned_until IS NOT NULL AND pinned_until <= ?", now).
-		Updates(map[string]any{
-			"is_pinned":    false,
-			"pinned_until": nil,
-			"updated_at":   now,
-		}).Error
-}
-
 // GetCommunityStats 获取社区今日发帖数、总帖数、总用户数及在线人数统计，优先读取 Redis 缓存。
 func (s *ForumService) GetCommunityStats(ctx context.Context) CommunityStats {
 	var stats CommunityStats
@@ -1091,7 +1076,6 @@ func (s *ForumService) GetAcceptedReply(ctx context.Context, replyID *uint64) *m
 	var r model.Reply
 	if err := s.db.WithContext(ctx).
 		Preload("Author").
-		Preload("Author.EquippedMedal").
 		Where("id = ? AND deleted_at IS NULL", *replyID).
 		First(&r).Error; err != nil {
 		return nil
