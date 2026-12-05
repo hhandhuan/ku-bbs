@@ -1,64 +1,194 @@
 {{ define "admin_content" }}
 <section class="forum-card">
-  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span class="fw-semibold">用户与角色管理</span>
-    <form action="/admin/users" method="get" class="d-flex gap-1">
-      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索用户名/邮箱..." style="width:180px;">
-      <button type="submit" class="btn btn-sm forum-btn-ghost">搜索</button>
+  <!-- 顶部状态分类 Tab -->
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs">
+      <li class="nav-item">
+        <a class="nav-link {{ if or (eq .UserStatusFilter "") (eq .UserStatusFilter "all") }}active{{ end }}" href="/admin/users?status=all&q={{ .AdminQuery }}">
+          全部 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ .UserCounts.Total }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .UserStatusFilter "normal" }}active{{ end }}" href="/admin/users?status=normal&q={{ .AdminQuery }}">
+          正常 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ .UserCounts.Normal }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .UserStatusFilter "muted" }}active{{ end }}" href="/admin/users?status=muted&q={{ .AdminQuery }}">
+          禁言中 <span class="badge rounded-pill {{ if gt .UserCounts.Muted 0 }}text-bg-warning{{ else }}text-bg-secondary{{ end }} ms-1 forum-num">{{ .UserCounts.Muted }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .UserStatusFilter "banned" }}active{{ end }}" href="/admin/users?status=banned&q={{ .AdminQuery }}">
+          已封禁 <span class="badge rounded-pill {{ if gt .UserCounts.Banned 0 }}text-bg-danger{{ else }}text-bg-secondary{{ end }} ms-1 forum-num">{{ .UserCounts.Banned }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .UserStatusFilter "staff" }}active{{ end }}" href="/admin/users?status=staff&q={{ .AdminQuery }}">
+          管理与版主 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ .UserCounts.Staff }}</span>
+        </a>
+      </li>
+    </ul>
+
+    <form action="/admin/users" method="get" class="d-flex align-items-center gap-1 pe-2 pb-1">
+      <input type="hidden" name="status" value="{{ .UserStatusFilter }}">
+      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索昵称 / 邮箱 / 头衔..." style="width:195px;">
+      <button type="submit" class="btn btn-sm forum-btn-primary">查询</button>
+      {{ if or .AdminQuery (and (ne .UserStatusFilter "") (ne .UserStatusFilter "all")) }}
+      <a href="/admin/users" class="btn btn-sm forum-btn-ghost">重置</a>
+      {{ end }}
     </form>
   </div>
+
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">用户</th><th>铜币</th><th>状态</th><th>RBAC 角色</th><th class="pe-3 text-end">操作</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr>
+          <th class="ps-3">成员信息</th>
+          <th>等级 / 资产</th>
+          <th>当前角色</th>
+          <th>状态 / 活跃</th>
+          <th class="pe-3 text-end">管理操作</th>
+        </tr>
+      </thead>
       <tbody>
         {{ range .Users }}
         {{ $uRoles := index $.UserRoleMap .ID }}
         <tr>
           <td class="ps-3">
             <div class="d-flex align-items-center gap-2">
-              <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
-              <div>
-                <div class="fw-semibold">{{ .Username }} {{ if .IsAdmin }}<span class="f-badge f-badge-top">超管</span>{{ end }}</div>
-                <div class="text-muted" style="font-size:11px;">{{ .Email }}</div>
+              <a href="/u/{{ .Username }}" target="_blank" class="flex-shrink-0">
+                <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
+              </a>
+              <div class="min-w-0">
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                  <a href="/u/{{ .Username }}" target="_blank" class="fw-semibold text-decoration-none">{{ .Username }}</a>
+                  {{ if .IsAdmin }}<span class="f-badge f-badge-top">超管</span>{{ end }}
+                  <span class="text-muted" style="font-size:11px;">· {{ .RoleTitle }}</span>
+                </div>
+                <div class="text-muted text-truncate" style="font-size:11px;max-width:210px;">#{{ .ID }} · {{ .Email }}</div>
               </div>
             </div>
           </td>
-          <td class="forum-num">{{ .Coins }}</td>
-          <td>
-            {{ if eq .Status 1 }}<span class="f-badge f-badge-new">正常</span>
-            {{ else if eq .Status 2 }}<span class="f-badge f-badge-digest">禁言</span>
-            {{ else }}<span class="f-badge f-badge-top">封禁</span>{{ end }}
+          <td class="text-nowrap forum-num">
+            <div><span class="fw-semibold text-warning">{{ .Coins }}</span> <span class="text-muted">铜币</span></div>
+            <div class="text-muted" style="font-size:11px;">LV{{ .Level }} · {{ .Reputation }} 威望</div>
           </td>
           <td>
-            <div class="d-flex flex-wrap gap-2 js-user-roles" data-user-id="{{ .ID }}">
+            {{ if .IsAdmin }}
+            <span class="f-badge f-badge-top">拥有全部权限</span>
+            {{ else if $uRoles }}
+            <div class="d-flex flex-wrap gap-1">
               {{ range $.AllRoles }}
-              <label class="form-check form-check-inline m-0 d-inline-flex align-items-center gap-1">
-                <input class="form-check-input mt-0 js-role-chk" type="checkbox" value="{{ .ID }}" {{ if hasUint $uRoles .ID }}checked{{ end }}>
-                <span>{{ .Name }}</span>
-              </label>
+                {{ if hasUint $uRoles .ID }}
+                <span class="f-badge f-badge-new">{{ .Name }}</span>
+                {{ end }}
               {{ end }}
+            </div>
+            {{ else }}
+            <span class="text-muted" style="font-size:11.5px;">普通会员</span>
+            {{ end }}
+          </td>
+          <td class="text-nowrap">
+            <div>
+              {{ if eq .Status 1 }}<span class="f-badge f-badge-new">正常</span>
+              {{ else if eq .Status 2 }}<span class="f-badge f-badge-digest">禁言中</span>
+              {{ else }}<span class="f-badge f-badge-top">已封禁</span>{{ end }}
+            </div>
+            <div class="text-muted forum-num mt-1" style="font-size:11px;">
+              {{ if .LastLoginAt }}活跃 {{ formatTime .LastLoginAt }}{{ else }}注册 {{ formatDate .CreatedAt }}{{ end }}
             </div>
           </td>
           <td class="pe-3 text-end">
-            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
-              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-save-user-roles" data-user-id="{{ .ID }}" data-username="{{ .Username }}">存角色</button>
-              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-adjust-coins" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-coins="{{ .Coins }}">调铜币</button>
-              {{ if eq .Status 1 }}
-              <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="2">禁言</button>
-              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="3">封禁</button>
-              {{ else }}
-              <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="1">恢复</button>
+            <div class="d-inline-flex gap-1 align-items-center justify-content-end">
+              {{ if not .IsAdmin }}
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-open-user-roles"
+                data-user-id="{{ .ID }}"
+                data-username="{{ .Username }}"
+                data-roles="{{ range $idx, $rid := $uRoles }}{{ if $idx }},{{ end }}{{ $rid }}{{ end }}">
+                角色
+              </button>
+              {{ end }}
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-adjust-coins" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-coins="{{ .Coins }}">调币</button>
+              {{ if or (not .IsAdmin) (and $.CurrentUser $.CurrentUser.IsAdmin) }}
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-reset-user-pwd" data-user-id="{{ .ID }}" data-username="{{ .Username }}">改密</button>
+              {{ end }}
+              {{ if and (not .IsAdmin) (or (not $.CurrentUser) (ne $.CurrentUser.ID .ID)) }}
+                {{ if eq .Status 1 }}
+                <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="2">禁言</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="3">封禁</button>
+                {{ else }}
+                <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-user-status" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-status="1">恢复</button>
+                {{ end }}
               {{ end }}
             </div>
           </td>
         </tr>
+        {{ else }}
+        <tr><td colspan="5" class="text-center py-5 text-muted">未找到符合条件的社区成员</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
+
+  {{ if gt .TotalPages 1 }}
+  <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="text-muted small">第 {{ .Page }} / {{ .TotalPages }} 页（共 {{ .TotalUsers }} 名成员）</span>
+    <nav aria-label="后台用户分页">
+      <ul class="pagination pagination-sm forum-pagination mb-0">
+        <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/admin/users?status={{ .UserStatusFilter }}&q={{ .AdminQuery }}&page={{ sub .Page 1 }}">上一页</a></li>
+        {{ range pageNumbers .Page .TotalPages }}
+          {{ if eq . 0 }}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+          {{ else }}
+          <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/admin/users?status={{ $.UserStatusFilter }}&q={{ $.AdminQuery }}&page={{ . }}">{{ . }}</a></li>
+          {{ end }}
+        {{ end }}
+        <li class="page-item {{ if ge .TotalPages .Page }}{{ if eq .Page .TotalPages }}disabled{{ end }}{{ end }}"><a class="page-link" href="/admin/users?status={{ .UserStatusFilter }}&q={{ .AdminQuery }}&page={{ add .Page 1 }}">下一页</a></li>
+      </ul>
+    </nav>
+  </div>
+  {{ end }}
 </section>
 
-<!-- 后台调整用户铜币 Bootstrap Modal -->
+<!-- 弹窗 1：分配用户 RBAC 管理角色 -->
+<div class="modal fade" id="adminUserRoleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-person-gear text-primary me-1"></i>分配后台管理角色</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminUserRoleForm">
+        <input type="hidden" id="roleTargetUserId">
+        <div class="modal-body">
+          <div class="small text-muted mb-3">
+            目标成员：<strong id="roleTargetUsername" class="text-body"></strong> · 勾选后该成员即可进入后台操作对应模块（分版块版主请在「版块管理」中按版块指派）。
+          </div>
+          <div class="d-flex flex-column gap-2" id="roleModalCheckList">
+            {{ range .AllRoles }}
+            <label class="forum-poll-option d-flex align-items-start gap-2 m-0">
+              <input class="form-check-input mt-1 js-modal-role-chk" type="checkbox" value="{{ .ID }}">
+              <div>
+                <div class="small fw-semibold">{{ .Name }} <code class="ms-1" style="font-size:11px;">{{ .Code }}</code></div>
+                <div class="text-muted" style="font-size:11.5px;">{{ .Description }}</div>
+              </div>
+            </label>
+            {{ else }}
+            <div class="text-center py-3 small text-muted">暂无可分配的 RBAC 角色</div>
+            {{ end }}
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存角色</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2：调整用户铜币 -->
 <div class="modal fade" id="adminCoinModal" tabindex="-1" aria-labelledby="adminCoinModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content forum-modal">
@@ -73,7 +203,7 @@
             目标用户：<strong id="coinTargetUsername" class="text-body"></strong> · 当前余额 <span class="forum-coin-badge" id="coinTargetBalance">0</span>
           </div>
           <div class="mb-3">
-            <label for="coinDeltaInput" class="form-label small fw-medium mb-1">变动数量（正数增加，负数扣除）</label>
+            <label for="coinDeltaInput" class="form-label small fw-medium mb-1">变动数量（正数奖励，负数扣除）</label>
             <input type="number" id="coinDeltaInput" class="form-control form-control-sm mb-2" value="50" min="-10000" max="10000" required>
             <div class="d-flex gap-1 flex-wrap">
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-coin-preset" data-delta="50">+50</button>
@@ -91,6 +221,38 @@
         <div class="modal-footer py-2">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
           <button type="submit" class="btn btn-sm forum-btn-primary">确认调整</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 3：重置用户登录密码 -->
+<div class="modal fade" id="adminResetPwdModal" tabindex="-1" aria-labelledby="adminResetPwdModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="adminResetPwdModalTitle"><i class="bi bi-key-fill text-primary me-1"></i>重置用户登录密码</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminResetPwdForm">
+        <input type="hidden" id="resetPwdTargetUserId">
+        <div class="modal-body">
+          <div class="small text-muted mb-3">
+            目标用户：<strong id="resetPwdTargetUsername" class="text-body"></strong> · 重置后将自动吊销该账号的所有历史登录会话。
+          </div>
+          <div class="mb-2">
+            <label for="resetPwdInput" class="form-label small fw-medium mb-1">新登录密码（不少于 6 位）</label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="resetPwdInput" class="form-control font-monospace" minlength="6" maxlength="64" placeholder="输入新密码或点击右侧随机生成" required>
+              <button type="button" class="btn forum-btn-ghost" id="btnGenRandomPwd"><i class="bi bi-shuffle me-1"></i>随机生成</button>
+            </div>
+          </div>
+          <div class="form-text" style="font-size:11.5px;">建议生成随机临时密码并告知用户登录后在「账号设置」中自行修改。</div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary">确认重置密码</button>
         </div>
       </form>
     </div>

@@ -180,6 +180,19 @@ CREATE TABLE IF NOT EXISTS `bookmarks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户收藏主题表';
 
 -- -----------------------------------------------------------------------------
+-- 9b. 主题隐藏内容铜币解锁记录表 (thread_unlocks)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `thread_unlocks` (
+  `user_id`    BIGINT UNSIGNED NOT NULL COMMENT '购买解锁的用户ID',
+  `thread_id`  BIGINT UNSIGNED NOT NULL COMMENT '解锁的主题ID',
+  `author_id`  BIGINT UNSIGNED NOT NULL COMMENT '收益作者用户ID',
+  `coins`      INT UNSIGNED    NOT NULL COMMENT '实付铜币数',
+  `created_at` DATETIME        NOT NULL,
+  PRIMARY KEY (`user_id`, `thread_id`),
+  KEY `idx_thread_unlocks_thread` (`thread_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='主题隐藏内容铜币解锁记录表';
+
+-- -----------------------------------------------------------------------------
 -- 10. 铜币流水账本表 (coin_logs) - 不可变追加日志
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `coin_logs` (
@@ -614,29 +627,45 @@ INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `descr
 ('retro_checkin','每日签到补签卡', 'bi-calendar-plus-fill',     'node-teal',  20,  '支持补签近 3 天内漏签日期（每月限用 3 次，不可早于注册日），守护连续签到记录。', '{"max_days_ago":3,"monthly_limit":3}', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
-('site_name',           'KuBBS 社区',                     '2026-11-27 00:00:00'),
-('site_description',    '回归纯粹交流与分享的中文社区',   '2026-11-27 00:00:00'),
-('site_keywords',       'KuBBS,中文社区,论坛,讨论,分享',   '2026-11-27 00:00:00'),
-('site_since',          '2026',                           '2026-11-27 00:00:00'),
-('icp_number',          '',                               '2026-11-27 00:00:00'),
-('site_logo',           '/static/icons/site-1.svg',       '2026-11-27 00:00:00'),
-('site_favicon',        '/static/icons/site-1.svg',       '2026-11-27 00:00:00'),
-('site_announcement',   '',                               '2026-11-27 00:00:00'),
-('allow_register',      '1',                              '2026-11-27 00:00:00'),
-('require_invite_code', '0',                              '2026-11-27 00:00:00'),
-('post_coins',          '10',                             '2026-11-27 00:00:00'),
-('reply_coins',         '2',                              '2026-11-27 00:00:00'),
-('checkin_coins',       '5',                              '2026-11-27 00:00:00'),
-('streak_7_bonus',      '20',                             '2026-11-27 00:00:00'),
-('sensitive_mode',      'block',                          '2026-11-27 00:00:00'),
-('sensitive_words',     '',                               '2026-11-27 00:00:00'),
-('avatar_upload_coins', '20',                             '2026-11-27 00:00:00'),
-('cover_upload_coins',  '30',                             '2026-11-27 00:00:00'),
-('theme_palette',       'warm-teal',                      '2026-11-27 00:00:00'),
-('default_theme',       'light',                          '2026-11-27 00:00:00'),
-('page_size',           '20',                             '2026-11-27 00:00:00'),
-('custom_head_html',    '',                               '2026-11-27 00:00:00'),
-('footer_text',         'KuBBS · 回归纯粹交流的中文社区',  '2026-11-27 00:00:00');
+('site_name',              'KuBBS 社区',                           '2026-11-27 00:00:00'),
+('site_description',       '回归纯粹交流与分享的中文社区',         '2026-11-27 00:00:00'),
+('site_keywords',          'KuBBS,中文社区,论坛,讨论,分享',         '2026-11-27 00:00:00'),
+('site_since',             '2026',                                 '2026-11-27 00:00:00'),
+('icp_number',             '',                                     '2026-11-27 00:00:00'),
+('site_logo',              '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
+('site_favicon',           '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
+('site_announcement',      '',                                     '2026-11-27 00:00:00'),
+('allow_register',         '1',                                    '2026-11-27 00:00:00'),
+('require_invite_code',    '0',                                    '2026-11-27 00:00:00'),
+('register_coins',         '80',                                   '2026-11-27 00:00:00'),
+('register_reputation',    '5',                                    '2026-11-27 00:00:00'),
+('default_role_title',     '注册会员',                             '2026-11-27 00:00:00'),
+('default_user_bio',       '这位坛友很低调，还没有填写个人简介。', '2026-11-27 00:00:00'),
+('default_user_signature', 'Sent from KuBBS 社区',                 '2026-11-27 00:00:00'),
+('post_coins',             '10',                                   '2026-11-27 00:00:00'),
+('reply_coins',            '2',                                    '2026-11-27 00:00:00'),
+('checkin_coins',          '5',                                    '2026-11-27 00:00:00'),
+('streak_7_bonus',         '20',                                   '2026-11-27 00:00:00'),
+('avatar_upload_coins',    '20',                                   '2026-11-27 00:00:00'),
+('cover_upload_coins',     '30',                                   '2026-11-27 00:00:00'),
+('daily_rep_cap',          '50',                                   '2026-11-27 00:00:00'),
+('post_rep',               '3',                                    '2026-11-27 00:00:00'),
+('reply_rep',              '1',                                    '2026-11-27 00:00:00'),
+('like_rep',               '2',                                    '2026-11-27 00:00:00'),
+('checkin_rep',            '1',                                    '2026-11-27 00:00:00'),
+('digest_rep',             '20',                                   '2026-11-27 00:00:00'),
+('accept_answer_coins',    '10',                                   '2026-11-27 00:00:00'),
+('accept_answer_rep',      '10',                                   '2026-11-27 00:00:00'),
+('bounty_accept_rep',      '15',                                   '2026-11-27 00:00:00'),
+('hot_replies_threshold',  '10',                                   '2026-11-27 00:00:00'),
+('hot_views_threshold',    '100',                                  '2026-11-27 00:00:00'),
+('sensitive_mode',         'block',                                '2026-11-27 00:00:00'),
+('sensitive_words',        '',                                     '2026-11-27 00:00:00'),
+('theme_palette',          'warm-teal',                            '2026-11-27 00:00:00'),
+('default_theme',          'light',                                '2026-11-27 00:00:00'),
+('page_size',              '20',                                   '2026-11-27 00:00:00'),
+('custom_head_html',       '',                                     '2026-11-27 00:00:00'),
+('footer_text',            'KuBBS · 回归纯粹交流的中文社区',        '2026-11-27 00:00:00');
 
 CREATE TABLE IF NOT EXISTS `user_levels` (
   `level`               TINYINT UNSIGNED NOT NULL COMMENT '等级编号（1~8）',

@@ -1,26 +1,50 @@
 {{ define "admin_content" }}
+<div class="forum-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="small">
+    <span class="fw-semibold"><i class="bi bi-key-fill text-primary me-1"></i>RBAC 角色与权限节点矩阵</span>
+    <span class="text-muted ms-2">勾选调整各角色拥有的管理节点，保存后所有绑定该角色的成员权限缓存将自动刷新。</span>
+  </div>
+  <span class="f-badge f-badge-new forum-num">{{ len .Roles }} 个角色 · {{ len .AllPerms }} 项节点</span>
+</div>
+
 <div class="d-flex flex-column gap-3">
+  {{ $totalPerms := len .AllPerms }}
   {{ range .Roles }}
-  <section class="forum-card p-3">
-    <div class="d-flex justify-content-between align-items-center mb-2">
+  {{ $role := . }}
+  {{ $rolePerms := .Permissions }}
+  <section class="forum-card js-role-perm-group" data-role-id="{{ .ID }}">
+    <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div>
         <span class="fw-bold">{{ .Name }}</span>
-        <code class="ms-2 small">{{ .Code }}</code>
-        <div class="small text-muted">{{ .Description }}</div>
+        <code class="ms-1 small">{{ .Code }}</code>
+        <span class="badge rounded-pill text-bg-secondary ms-2 forum-num"><span class="js-role-perm-count">{{ len $rolePerms }}</span> / {{ $totalPerms }}</span>
+        {{ if .Description }}<div class="text-muted" style="font-size:11.5px;">{{ .Description }}</div>{{ end }}
       </div>
-      <button type="button" class="btn btn-sm forum-btn-primary js-save-role-perms" data-role-id="{{ .ID }}" data-role-name="{{ .Name }}">保存权限</button>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-role-select-all" data-role-id="{{ .ID }}">全选</button>
+        <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-role-clear-all" data-role-id="{{ .ID }}">清空</button>
+        <button type="button" class="btn btn-sm forum-btn-primary py-0 px-3 js-save-role-perms" data-role-id="{{ .ID }}" data-role-name="{{ .Name }}">保存权限</button>
+      </div>
     </div>
-    <div class="row g-2 pt-2 border-top js-role-perm-group" data-role-id="{{ .ID }}">
-      {{ $rolePerms := .Permissions }}
-      {{ range $.AllPerms }}
-      <div class="col-sm-6 col-md-4">
-        <label class="forum-poll-option d-flex align-items-start gap-2 h-100">
-          <input class="form-check-input mt-1 js-perm-chk" type="checkbox" value="{{ .ID }}" {{ if roleHasPerm $rolePerms .ID }}checked{{ end }}>
-          <div>
-            <div class="small fw-semibold">{{ .Name }}</div>
-            <code style="font-size:11px;">{{ .Code }}</code>
+
+    <div class="p-3 d-flex flex-column gap-3">
+      {{ range $.PermGroups }}
+      <div>
+        <div class="small fw-semibold text-muted mb-2" style="font-size:11.5px;">{{ .Name }}</div>
+        <div class="row g-2">
+          {{ range .Perms }}
+          <div class="col-sm-6 col-xl-4">
+            <label class="forum-poll-option d-flex align-items-start gap-2 h-100 m-0">
+              <input class="form-check-input mt-1 js-perm-chk" type="checkbox" value="{{ .ID }}" {{ if roleHasPerm $rolePerms .ID }}checked{{ end }}>
+              <div class="min-w-0">
+                <div class="small fw-semibold">{{ .Name }}</div>
+                <code class="d-block text-truncate" style="font-size:11px;">{{ .Code }}</code>
+                {{ if .Description }}<div class="text-muted mt-1" style="font-size:11px;line-height:1.35;">{{ .Description }}</div>{{ end }}
+              </div>
+            </label>
           </div>
-        </label>
+          {{ end }}
+        </div>
       </div>
       {{ end }}
     </div>

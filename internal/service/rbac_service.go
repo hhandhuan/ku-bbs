@@ -81,7 +81,7 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 		perms[c] = true
 	}
 	if data, err := json.Marshal(codes); err == nil {
-		_ = s.rdb.Set(ctx, cacheKey, data, 10*time.Minute).Err()
+		_ = s.rdb.Set(ctx, cacheKey, data, UserPermsCacheTTL).Err()
 	}
 	return perms
 }
@@ -222,15 +222,29 @@ func (s *RBACService) RecordAuditLog(ctx context.Context, operator *model.User, 
 
 // ListAuditLogs 按关键词筛选并倒序查询最近的操作审计日志。
 func (s *RBACService) ListAuditLogs(ctx context.Context, keyword string, limit int) []model.AuditLog {
-	if limit <= 0 || limit > 200 {
-		limit = 50
+	logs, _ := s.ListAuditLogsPage(ctx, keyword, "", 1, limit)
+	return logs
+}
+
+// ListAuditLogsPage 按模块权限码、关键词及分页参数倒序查询审计日志与总记录数。
+func (s *RBACService) ListAuditLogsPage(ctx context.Context, keyword, permFilter string, page, pageSize int) ([]model.AuditLog, int64) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 25
 	}
 	q := s.db.WithContext(ctx).Model(&model.AuditLog{})
-	if kw := strings.TrimSpace(keyword); kw != "" {
-		like := "%" + kw + "%"
-		q = q.Where("operator_name LIKE ? OR action LIKE ? OR detail LIKE ?", like, like, like)
+	if pf := strings.TrimSpace(permFilter); pf != "" && pf != "all" {
+		q = q.Where("permission_code = ?", pf)
 	}
+	if kw := strings.TrimSpace(keyword); kw != "" {
+		like := "%" + escapeLikeKeyword(kw) + "%"
+		q = q.Where("operator_name LIKE ? OR action LIKE ? OR detail LIKE ? OR ip LIKE ?", like, like, like, like)
+	}
+	var total int64
+	_ = q.Count(&total).Error
 	var logs []model.AuditLog
-	_ = q.Order("id DESC").Limit(limit).Find(&logs).Error
-	return logs
+	_ = q.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&logs).Error
+	return logs, total
 }

@@ -15,9 +15,11 @@ type Handler struct {
 	coinSvc       *service.CoinService
 	socialSvc     *service.SocialService
 	siteSvc       *service.SiteService
+	rbacSvc       *service.RBACService
 	captchaSvc    *service.CaptchaService
 	engagementSvc *service.EngagementService
 	sessCfg       config.SessionConfig
+	uploadCfg     config.UploadConfig
 }
 
 // New 创建并返回 JSON API 处理器实例。
@@ -27,9 +29,11 @@ func New(
 	coinSvc *service.CoinService,
 	socialSvc *service.SocialService,
 	siteSvc *service.SiteService,
+	rbacSvc *service.RBACService,
 	captchaSvc *service.CaptchaService,
 	engagementSvc *service.EngagementService,
 	sessCfg config.SessionConfig,
+	uploadCfg config.UploadConfig,
 ) *Handler {
 	return &Handler{
 		authSvc:       authSvc,
@@ -37,9 +41,11 @@ func New(
 		coinSvc:       coinSvc,
 		socialSvc:     socialSvc,
 		siteSvc:       siteSvc,
+		rbacSvc:       rbacSvc,
 		captchaSvc:    captchaSvc,
 		engagementSvc: engagementSvc,
 		sessCfg:       sessCfg,
+		uploadCfg:     uploadCfg,
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"kubbsv2/internal/handler"
+	"kubbsv2/internal/middleware"
 	"kubbsv2/internal/service"
 )
 
@@ -90,6 +91,6 @@ func (h *Handler) SetTheme(c *gin.Context) {
 		return
 	}
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie("kubbs_theme", req.Theme, 86400*365, "/", "", h.sessCfg.SecureCookie, false)
+	c.SetCookie(middleware.CookieTheme, req.Theme, 86400*365, "/", "", h.sessCfg.SecureCookie, false)
 	handler.JSONOk(c, gin.H{"theme": req.Theme})
 }

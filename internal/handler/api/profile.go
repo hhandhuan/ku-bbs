@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"kubbsv2/internal/handler"
 	"kubbsv2/internal/middleware"
+	"kubbsv2/internal/model"
 	"kubbsv2/internal/service"
 )
 
@@ -53,12 +55,17 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 // UploadCustomAvatar 处理上传并提交自定义头像的 JSON API 请求。
 func (h *Handler) UploadCustomAvatar(c *gin.Context) {
 	user := middleware.CurrentUser(c)
+	maxMB := h.uploadCfg.MaxAvatarMB
+	if maxMB <= 0 {
+		maxMB = 2
+	}
 	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
-		MaxBytes:      2 << 20, // 2MB
+		UploadDir:     h.uploadCfg.Dir,
+		MaxBytes:      maxMB << 20,
 		SubDirs:       []string{"avatars", time.Now().Format("200601")},
 		AllowGIF:      true,
-		MissingErrMsg: "请选择要上传的头像图片（不超过 2MB）",
-		SizeErrMsg:    "头像图片不能超过 2MB",
+		MissingErrMsg: fmt.Sprintf("请选择要上传的头像图片（不超过 %dMB）", maxMB),
+		SizeErrMsg:    fmt.Sprintf("头像图片不能超过 %dMB", maxMB),
 		TypeErrMsg:    "头像仅支持 JPG / PNG / GIF / WebP 格式",
 	})
 	if err != nil {
@@ -96,12 +103,17 @@ func (h *Handler) UpdateCover(c *gin.Context) {
 // UploadCustomCover 处理上传并提交自定义个人主页封面的 JSON API 请求。
 func (h *Handler) UploadCustomCover(c *gin.Context) {
 	user := middleware.CurrentUser(c)
+	maxMB := h.uploadCfg.MaxCoverMB
+	if maxMB <= 0 {
+		maxMB = 5
+	}
 	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
-		MaxBytes:      5 << 20, // 5MB
+		UploadDir:     h.uploadCfg.Dir,
+		MaxBytes:      maxMB << 20,
 		SubDirs:       []string{"covers", time.Now().Format("200601")},
 		AllowGIF:      true,
-		MissingErrMsg: "请选择要上传的封面图片（不超过 5MB）",
-		SizeErrMsg:    "封面图片不能超过 5MB",
+		MissingErrMsg: fmt.Sprintf("请选择要上传的封面图片（不超过 %dMB）", maxMB),
+		SizeErrMsg:    fmt.Sprintf("封面图片不能超过 %dMB", maxMB),
 		TypeErrMsg:    "封面仅支持 JPG / PNG / GIF / WebP 格式",
 	})
 	if err != nil {
@@ -109,7 +121,7 @@ func (h *Handler) UploadCustomCover(c *gin.Context) {
 		return
 	}
 
-	posY := 50
+	posY := model.DefaultCoverPosY
 	if rawPos := strings.TrimSpace(c.PostForm("cover_pos_y")); rawPos != "" {
 		if parsed, parseErr := strconv.Atoi(rawPos); parseErr == nil {
 			posY = parsed

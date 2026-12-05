@@ -1,43 +1,86 @@
 {{ define "admin_content" }}
-<section class="forum-card p-3 p-md-4">
-  <div class="fw-semibold mb-1"><i class="bi bi-shield-check me-1 text-primary"></i>安全与内容风控设置</div>
-  <div class="small text-muted mb-3">管理注册准入门槛与全站敏感词拦截/脱敏策略（应用于发帖、回复与私信）。</div>
-  <form id="adminSecurityForm" class="row g-3">
-    <div class="col-12">
-      <div class="p-3 rounded border d-flex flex-column gap-3" style="background:var(--f-surface-subtle);">
-        <div>
-          <div class="form-check form-switch m-0">
-            <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
-            <label class="form-check-label small fw-semibold" for="cfgAllowRegister">允许新用户注册</label>
+<form id="adminSecurityForm" class="d-flex flex-column gap-3">
+  <!-- 模块 1：账号注册与准入门槛 -->
+  <section class="forum-card">
+    <div class="forum-card-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold"><i class="bi bi-door-open me-1 text-primary"></i>社区注册与准入门槛</span>
+      <span class="small text-muted">实时控制新用户注册通道与防刷策略</span>
+    </div>
+    <div class="p-3">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="p-3 rounded border h-100" style="background:var(--f-surface-subtle);">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
+              <label class="form-check-label small fw-semibold" for="cfgAllowRegister">开放新用户自助注册</label>
+            </div>
+            <div class="text-muted mt-2" style="font-size:12px;">关闭后将暂停前台所有新账号注册（已有账号正常登录），适合维护期或内部封闭社区。</div>
           </div>
-          <div class="small text-muted mt-1">关闭后，前台将暂停所有新账号注册（老用户仍可正常登录），适合私密社区或维护期使用。</div>
         </div>
-        <div class="border-top pt-3">
-          <div class="form-check form-switch m-0">
-            <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
-            <label class="form-check-label small fw-semibold" for="cfgRequireInvite">开启邀请码注册模式</label>
+        <div class="col-md-6">
+          <div class="p-3 rounded border h-100" id="inviteRuleBox" style="background:var(--f-surface-subtle);">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
+              <label class="form-check-label small fw-semibold" for="cfgRequireInvite">强制要求邀请码注册</label>
+            </div>
+            <div class="text-muted mt-2" style="font-size:12px;">开启后新用户必须填写有效邀请码（老会员可在积分商城消耗铜币生成），有效防范批量机器号。</div>
           </div>
-          <div class="small text-muted mt-1">开启后，新用户注册必须填写有效邀请码（邀请码可在积分商城兑换生成），用于防范批量水军注册。</div>
         </div>
       </div>
     </div>
+  </section>
 
-    <div class="col-md-5">
-      <label for="cfgSensitiveMode" class="form-label small fw-medium mb-1">敏感词命中策略</label>
-      <select id="cfgSensitiveMode" name="sensitive_mode" class="form-select form-select-sm">
-        <option value="block" {{ if ne .SiteConfig.SensitiveMode "mask" }}selected{{ end }}>直接拦截提交并提示</option>
-        <option value="mask" {{ if eq .SiteConfig.SensitiveMode "mask" }}selected{{ end }}>自动替换为星号 (***)</option>
-      </select>
+  <!-- 模块 2：敏感词过滤引擎 -->
+  <section class="forum-card">
+    <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="fw-semibold"><i class="bi bi-funnel me-1 text-primary"></i>全站敏感词风控引擎</span>
+      <span class="small text-muted">统一作用于发表主题、编辑主题、楼层回复与站内私信</span>
     </div>
+    <div class="p-3 d-flex flex-column gap-3">
+      <div>
+        <label class="form-label small fw-medium mb-2 d-block">命中处置策略</label>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
+              <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="block" {{ if ne .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
+              <div>
+                <div class="small fw-semibold">直接拦截提交（推荐）</div>
+                <div class="text-muted" style="font-size:11.5px;">包含敏感词的内容将拒绝入库并向发言者返回明确拦截提示</div>
+              </div>
+            </label>
+          </div>
+          <div class="col-md-6">
+            <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
+              <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="mask" {{ if eq .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
+              <div>
+                <div class="small fw-semibold">自动脱敏替换 (***)</div>
+                <div class="text-muted" style="font-size:11.5px;">允许正常发布，系统自动将命中的敏感词等长替换为星号</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
 
-    <div class="col-12">
-      <label for="cfgSensitiveWords" class="form-label small fw-medium mb-1">敏感词库（每行一个或用英文逗号分隔）</label>
-      <textarea id="cfgSensitiveWords" name="sensitive_words" class="form-control form-control-sm font-monospace" rows="8" placeholder="例如：&#10;代开发票&#10;博彩推广">{{ .SiteConfig.SensitiveWords }}</textarea>
+      <div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+          <label for="cfgSensitiveWords" class="form-label small fw-medium mb-0">
+            敏感词库（每行一个词条，支持忽略大小写匹配 · 当前有效词条 <strong class="text-primary forum-num" id="sensitiveWordCount">0</strong> 个）
+          </label>
+          <button type="button" id="btnNormalizeSensitiveWords" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;font-size:12px;">
+            <i class="bi bi-magic me-1"></i>一键去重整理
+          </button>
+        </div>
+        <textarea id="cfgSensitiveWords" name="sensitive_words" class="form-control form-control-sm font-monospace" rows="9" placeholder="每行填写一个敏感词（也支持粘贴逗号分隔词表后点击右上角「一键去重整理」）：&#10;代开发票&#10;博彩推广">{{ .SiteConfig.SensitiveWords }}</textarea>
+      </div>
     </div>
+  </section>
 
-    <div class="col-12 d-flex justify-content-end pt-2">
-      <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存设置</button>
+  <!-- 保存栏 -->
+  <div class="forum-card admin-settings-savebar">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="small text-muted"><i class="bi bi-lightning-charge text-warning me-1"></i>保存后正则词库将在内存中即时预编译更新，无需重启服务。</span>
+      <button type="submit" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-check2 me-1"></i>保存安全设置</button>
     </div>
-  </form>
-</section>
+  </div>
+</form>
 {{ end }}

@@ -32,16 +32,24 @@ type Deps struct {
 // New 创建并配置 Gin 路由引擎，注册全局中间件、健康检查及前后台全部路由。
 func New(deps Deps) *gin.Engine {
 	r := gin.New()
+	cfg := deps.Config
+	if cfg == nil {
+		cfg = &config.Config{}
+		cfg.ApplyDefaults()
+	}
+	_ = r.SetTrustedProxies(cfg.Server.TrustedProxies)
+
 	r.HTMLRender = deps.Renderer
-	r.Static("/static", "web/static")
+	staticGroup := r.Group("/static", middleware.StaticSecurityHeaders(cfg.Upload.Dir))
+	staticGroup.Static("/", "web/static")
 
 	r.Use(
 		middleware.RequestID(),
 		middleware.SlogAccess(),
 		gin.Recovery(),
 		middleware.Theme(),
-		middleware.Session(deps.AuthSvc, deps.RDB, deps.Config.Session.CookieName),
-		middleware.CSRF(deps.Config.Session.SecureCookie),
+		middleware.Session(deps.AuthSvc, deps.RDB, cfg.Session.CookieName, cfg.Session.SecureCookie),
+		middleware.CSRF(cfg.Session.SecureCookie),
 	)
 
 	registerHealthRoute(r, deps.DB, deps.RDB)
@@ -53,7 +61,7 @@ func New(deps Deps) *gin.Engine {
 	})
 
 	apiGroup := r.Group("/api/v1")
-	registerAPIRoutes(apiGroup, deps.RDB, deps.APIH)
+	registerAPIRoutes(apiGroup, deps.RDB, cfg.RateLimit, deps.APIH)
 	registerAdminAPIRoutes(apiGroup, deps.RBACSvc, deps.AdminH)
 
 	return r

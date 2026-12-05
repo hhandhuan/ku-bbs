@@ -1,0 +1,390 @@
+/* ==========================================================================
+   KuBBS 管理后台专属样式 (仅 /admin/* 按需加载)
+   ========================================================================== */
+
+/* 后台主题色板选择卡 */
+.forum-palette-card {
+  background: var(--f-surface-subtle);
+  border: 2px solid var(--f-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--f-text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+.forum-palette-card:hover {
+  border-color: var(--f-text-muted);
+  transform: translateY(-1px);
+}
+.forum-palette-card.active {
+  border-color: var(--f-brand);
+  box-shadow: 0 0 0 3px var(--f-brand-soft);
+}
+.forum-pal-chip {
+  height: 10px;
+  flex: 1;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+/* 后台左侧菜单分组小标题与导航项 */
+.admin-console-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--f-brand-soft);
+  color: var(--f-brand);
+  border: 1px solid var(--f-brand-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+  .admin-sidebar-sticky {
+    position: sticky;
+    top: 70px;
+  }
+}
+
+.forum-admin-nav-group {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--f-text-muted);
+  padding: 9px 10px 3px;
+  margin-top: 2px;
+}
+.forum-admin-nav-group:first-child {
+  padding-top: 4px;
+  margin-top: 0;
+}
+
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--f-text-secondary);
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.admin-nav-item > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-nav-item:hover {
+  background: var(--f-surface-subtle);
+  color: var(--f-text);
+}
+
+.admin-nav-item.active {
+  background: var(--f-brand-soft);
+  color: var(--f-brand);
+  font-weight: 600;
+}
+
+/* 后台通用指标卡、表头与状态条 */
+.admin-alert-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(225, 29, 72, 0.32);
+  background: rgba(225, 29, 72, 0.07);
+}
+
+.admin-kpi-card {
+  display: block;
+  padding: 14px 15px;
+  color: var(--f-text);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.admin-kpi-card:hover {
+  border-color: var(--f-brand-border);
+  transform: translateY(-1px);
+  color: var(--f-text);
+}
+
+.admin-kpi-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.admin-kpi-icon.tone-blue  { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.admin-kpi-icon.tone-teal  { background: var(--f-brand-soft); color: var(--f-brand); }
+.admin-kpi-icon.tone-green { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.admin-kpi-icon.tone-amber { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+.admin-kpi-icon.tone-rose  { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+
+.admin-kpi-val {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 6px;
+}
+
+.admin-kpi-sub {
+  font-size: 11.5px;
+  color: var(--f-text-muted);
+  margin-top: 4px;
+}
+
+.admin-table-head th {
+  background: var(--f-surface-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--f-text-secondary);
+  border-bottom-width: 1px;
+}
+
+.admin-filter-bar {
+  padding: 10px 14px;
+  background: var(--f-surface-subtle);
+  border-bottom: 1px solid var(--f-border-soft);
+}
+
+/* 后台所有按钮与表格操作列强制单行不折行 */
+.forum-admin-shell .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.forum-admin-shell table th.text-end,
+.forum-admin-shell table td.text-end {
+  white-space: nowrap;
+}
+
+/* 后台仪表盘 7 日趋势柱状图 */
+.forum-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.forum-trend-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.forum-trend-bars {
+  height: 112px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--f-border-soft);
+}
+
+.forum-trend-bar {
+  width: 12px;
+  border-radius: 3px 3px 0 0;
+  position: relative;
+  transition: height 0.25s ease;
+}
+
+.forum-trend-bar > span {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--f-text-muted);
+}
+
+.forum-trend-bar.bar-threads, .forum-trend-dot.dot-threads { background: var(--f-brand); }
+.forum-trend-bar.bar-replies, .forum-trend-dot.dot-replies { background: #16a34a; }
+.forum-trend-bar.bar-users,   .forum-trend-dot.dot-users   { background: #d97706; }
+
+.forum-trend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+.forum-trend-lbl {
+  font-size: 11px;
+  color: var(--f-text-muted);
+}
+
+/* ==========================================================================
+   后台站点设置：分栏标签页、紧凑规则矩阵与常驻吸底保存栏
+   ========================================================================== */
+.admin-settings-topbar {
+  overflow: hidden;
+}
+
+.admin-settings-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--f-surface-subtle);
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid var(--f-border-soft);
+}
+
+.admin-settings-tab {
+  border: 0;
+  background: transparent;
+  color: var(--f-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.admin-settings-tab:hover {
+  color: var(--f-text);
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.admin-settings-tab.active {
+  background: var(--f-surface);
+  color: var(--f-brand);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.admin-settings-search-wrap {
+  position: relative;
+  width: 245px;
+  max-width: 100%;
+}
+
+.admin-settings-search-wrap > i {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--f-text-muted);
+  pointer-events: none;
+}
+
+.admin-settings-search-wrap .form-control {
+  padding-left: 28px;
+  font-size: 12.5px;
+}
+
+.admin-settings-search-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 14px;
+  font-size: 12px;
+  background: var(--f-brand-soft);
+  border-top: 1px solid var(--f-brand-border);
+  color: var(--f-text);
+}
+
+.admin-brand-stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--f-border);
+  background: var(--f-surface-subtle);
+}
+
+.admin-member-preview-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--f-border);
+  background: var(--f-surface-subtle);
+}
+
+.admin-rule-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-rule-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--f-border-soft);
+  transition: background 0.12s ease;
+}
+
+.admin-rule-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-rule-row:hover {
+  background: var(--f-surface-subtle);
+}
+
+.admin-rule-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--f-text);
+  line-height: 1.3;
+}
+
+.admin-rule-desc {
+  font-size: 11.5px;
+  color: var(--f-text-muted);
+  margin-top: 2px;
+}
+
+.admin-rule-input {
+  width: 128px;
+  flex-shrink: 0;
+}
+
+.admin-settings-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  padding: 10px 16px;
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.admin-settings-savebar.is-dirty {
+  border-color: var(--f-brand-border);
+}
+
+.admin-dirty-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+

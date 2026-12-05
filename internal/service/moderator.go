@@ -1,0 +1,356 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"kubbsv2/internal/model"
+)
+
+// attachBoardModerators 批量加载版块列表关联的版主用户，避免 N+1 查询。
+func attachBoardModerators(ctx context.Context, db *gorm.DB, boards []model.Board) {
+	if db == nil || len(boards) == 0 {
+		return
+	}
+	boardIDs := make([]uint64, len(boards))
+	for i, b := range boards {
+		boardIDs[i] = b.ID
+	}
+	var rels []model.BoardModerator
+	if err := db.WithContext(ctx).
+		Preload("User", func(tx *gorm.DB) *gorm.DB {
+			return tx.Select("id, username, avatar, role_title, status")
+		}).
+		Where("board_id IN ?", boardIDs).
+		Order("created_at ASC, user_id ASC").
+		Find(&rels).Error; err != nil {
+		return
+	}
+	modMap := make(map[uint64][]model.User, len(boards))
+	for _, r := range rels {
+		if r.User.ID == 0 || r.User.IsBanned() {
+			continue
+		}
+		modMap[r.BoardID] = append(modMap[r.BoardID], r.User)
+	}
+	for i := range boards {
+		boards[i].Moderators = modMap[boards[i].ID]
+	}
+}
+
+// parseModeratorUsernames 解析逗号/空格分隔的版主用户名列表并去重（单版块最多 8 名版主）。
+func parseModeratorUsernames(raw string) []string {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == '，' || r == ';' || r == '；' || r == ' ' || r == '\n' || r == '\t'
+	})
+	seen := make(map[string]struct{}, len(parts))
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		u := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(p), "@"))
+		if u == "" {
+			continue
+		}
+		key := strings.ToLower(u)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, u)
+		if len(out) >= 8 {
+			break
+		}
+	}
+	return out
+}
+
+// replaceBoardModeratorsTx 在事务内校验用户名有效性并全量更新指定版块的版主绑定关系。
+func replaceBoardModeratorsTx(tx *gorm.DB, boardID uint64, usernames []string, now time.Time) ([]string, error) {
+	if err := tx.Where("board_id = ?", boardID).Delete(&model.BoardModerator{}).Error; err != nil {
+		return nil, err
+	}
+	if len(usernames) == 0 {
+		return nil, nil
+	}
+
+	var users []model.User
+	if err := tx.Select("id, username, status").Where("username IN ?", usernames).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	byLower := make(map[string]model.User, len(users))
+	for _, u := range users {
+		byLower[strings.ToLower(u.Username)] = u
+	}
+
+	resolved := make([]string, 0, len(usernames))
+	for _, uname := range usernames {
+		u, ok := byLower[strings.ToLower(uname)]
+		if !ok {
+			return nil, fmt.Errorf("%w: 未找到用户「%s」", ErrInvalidInput, uname)
+		}
+		if u.IsBanned() {
+			return nil, fmt.Errorf("%w: 用户「%s」已被封禁，不可设为版主", ErrInvalidInput, u.Username)
+		}
+		if err := tx.Create(&model.BoardModerator{
+			BoardID:   boardID,
+			UserID:    u.ID,
+			CreatedAt: now,
+		}).Error; err != nil {
+			return nil, err
+		}
+		resolved = append(resolved, u.Username)
+	}
+	return resolved, nil
+}
+
+// IsBoardModerator 判断指定用户是否被任命为对应版块的版主。
+func (s *ForumService) IsBoardModerator(ctx context.Context, boardID, userID uint64) bool {
+	if s.db == nil || boardID == 0 || userID == 0 {
+		return false
+	}
+	var cnt int64
+	_ = s.db.WithContext(ctx).Model(&model.BoardModerator{}).
+		Where("board_id = ? AND user_id = ?", boardID, userID).
+		Count(&cnt).Error
+	return cnt > 0
+}
+
+// CanModerateBoard 判断用户是否具备指定版块的版务管理权限（超管、全局主题管理权限或分版块版主）。
+func (s *ForumService) CanModerateBoard(ctx context.Context, rbac *RBACService, user *model.User, boardID uint64) bool {
+	if user == nil || user.IsBanned() || user.IsMuted() {
+		return false
+	}
+	if user.IsAdmin {
+		return true
+	}
+	if rbac != nil && rbac.HasPermission(ctx, user, PermAdminThreadsManage) {
+		return true
+	}
+	return s.IsBoardModerator(ctx, boardID, user.ID)
+}
+
+// executeThreadModeration 执行主题置顶、加精、锁定、移动版块或软删除，并写入审计日志与作者通知。
+func executeThreadModeration(
+	ctx context.Context,
+	db *gorm.DB,
+	rdb *redis.Client,
+	siteSvc *SiteService,
+	rbac *RBACService,
+	operator *model.User,
+	t *model.Thread,
+	permCode string,
+	action string,
+	targetBoardSlug string,
+	ip string,
+) (string, error) {
+	now := time.Now()
+	updates := map[string]any{"updated_at": now}
+	detail := ""
+	threadID := t.ID
+
+	var oldBoard model.Board
+	_ = db.WithContext(ctx).Select("id, slug, name").First(&oldBoard, t.BoardID).Error
+
+	switch action {
+	case "toggle_pin":
+		next := !t.IsPinned
+		updates["is_pinned"] = next
+		if next {
+			updates["bumped_at"] = now
+			detail = fmt.Sprintf("置顶主题《%s》", t.Title)
+		} else {
+			detail = fmt.Sprintf("取消置顶主题《%s》", t.Title)
+		}
+	case "toggle_digest":
+		next := !t.IsDigest
+		updates["is_digest"] = next
+		if next {
+			detail = fmt.Sprintf("设为精华主题《%s》", t.Title)
+		} else {
+			detail = fmt.Sprintf("取消精华主题《%s》", t.Title)
+		}
+	case "toggle_lock":
+		next := !t.IsLocked
+		updates["is_locked"] = next
+		if next {
+			detail = fmt.Sprintf("锁定主题《%s》禁止回复", t.Title)
+		} else {
+			detail = fmt.Sprintf("解锁主题《%s》恢复回复", t.Title)
+		}
+	case "move_board":
+		slug := strings.TrimSpace(targetBoardSlug)
+		if slug == "" {
+			return "", fmt.Errorf("%w: 请选择目标版块", ErrInvalidInput)
+		}
+		var destBoard model.Board
+		if err := db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", slug).First(&destBoard).Error; err != nil {
+			return "", fmt.Errorf("%w: 目标版块不存在或不可用", ErrNotFound)
+		}
+		if destBoard.ID == t.BoardID {
+			return destBoard.Slug, nil
+		}
+		if err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&model.Thread{}).Where("id = ?", threadID).Updates(map[string]any{
+				"board_id":   destBoard.ID,
+				"updated_at": now,
+			}).Error; err != nil {
+				return err
+			}
+			_ = tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).
+				UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error
+			_ = tx.Model(&model.Board{}).Where("id = ?", destBoard.ID).
+				UpdateColumn("topics_count", gorm.Expr("topics_count + 1")).Error
+			if t.UserID != operator.ID {
+				_ = tx.Create(&model.Notification{
+					UserID:    t.UserID,
+					ActorID:   &operator.ID,
+					Type:      "system",
+					Title:     fmt.Sprintf("你的主题《%s》已被移至版块「%s」", t.Title, destBoard.Name),
+					Link:      fmt.Sprintf("/t/%d", t.ID),
+					IsRead:    false,
+					CreatedAt: now,
+				}).Error
+			}
+			return nil
+		}); err != nil {
+			return "", err
+		}
+		if t.UserID != operator.ID {
+			invalidateUnreadCache(ctx, rdb, t.UserID)
+		}
+		invalidateForumMetaCaches(ctx, rdb)
+		detail = fmt.Sprintf("将主题《%s》从「%s」移至「%s」", t.Title, oldBoard.Name, destBoard.Name)
+		if rbac != nil {
+			rbac.RecordAuditLog(ctx, operator, permCode, "thread.move_board", "thread", &threadID, detail, ip)
+		}
+		return destBoard.Slug, nil
+	case "delete":
+		detail = fmt.Sprintf("删除主题《%s》", t.Title)
+		if err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			reason := fmt.Sprintf("版务删除未结悬赏主题《%s》退还铜币", t.Title)
+			return softDeleteThreadTx(tx, t, reason, now)
+		}); err != nil {
+			return "", err
+		}
+		if t.UserID != operator.ID {
+			_ = db.WithContext(ctx).Create(&model.Notification{
+				UserID:    t.UserID,
+				ActorID:   &operator.ID,
+				Type:      "system",
+				Title:     fmt.Sprintf("你的主题《%s》已被版务下架处理", t.Title),
+				Link:      "/b/" + oldBoard.Slug,
+				IsRead:    false,
+				CreatedAt: now,
+			}).Error
+			invalidateUnreadCache(ctx, rdb, t.UserID)
+		}
+		invalidateForumMetaCaches(ctx, rdb)
+		if rbac != nil {
+			rbac.RecordAuditLog(ctx, operator, permCode, "thread.delete", "thread", &threadID, detail, ip)
+		}
+		return oldBoard.Slug, nil
+	default:
+		return "", ErrInvalidInput
+	}
+
+	if err := db.WithContext(ctx).Model(&model.Thread{}).Where("id = ?", threadID).Updates(updates).Error; err != nil {
+		return "", err
+	}
+	if action == "toggle_digest" && !t.IsDigest {
+		digestRep := DefaultSiteConfig("").DigestRep
+		if siteSvc != nil {
+			digestRep = siteSvc.GetConfig(ctx).DigestRep
+		}
+		link := fmt.Sprintf("/t/%d", t.ID)
+		var already int64
+		_ = db.WithContext(ctx).Model(&model.Notification{}).
+			Where("user_id = ? AND type = ? AND link = ? AND title LIKE ?", t.UserID, "system", link, "%设为精华%").
+			Count(&already).Error
+		if already == 0 && t.UserID > 0 {
+			_ = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+				if digestRep > 0 {
+					_, _ = grantReputationTx(ctx, tx, rdb, t.UserID, digestRep, 0, now)
+				}
+				return tx.Create(&model.Notification{
+					UserID:    t.UserID,
+					ActorID:   &operator.ID,
+					Type:      "system",
+					Title:     fmt.Sprintf("你的主题《%s》已被设为精华！", t.Title),
+					Content:   fmt.Sprintf("感谢你的高质量内容分享，系统已自动奖励 +%d 社区威望（不受每日上限限制）。", digestRep),
+					Link:      link,
+					IsRead:    false,
+					CreatedAt: now,
+				}).Error
+			})
+			invalidateUnreadCache(ctx, rdb, t.UserID)
+		}
+	}
+	invalidateForumMetaCaches(ctx, rdb)
+	if rbac != nil {
+		rbac.RecordAuditLog(ctx, operator, permCode, "thread."+action, "thread", &threadID, detail, ip)
+	}
+	return oldBoard.Slug, nil
+}
+
+// ModerateThreadFront 校验版主或全局内容管理员身份后执行帖内快捷版务操作。
+func (s *ForumService) ModerateThreadFront(ctx context.Context, rbac *RBACService, operator *model.User, threadID uint64, action, targetBoardSlug, ip string) (string, error) {
+	var t model.Thread
+	if err := s.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
+		return "", ErrNotFound
+	}
+	if !s.CanModerateBoard(ctx, rbac, operator, t.BoardID) {
+		return "", fmt.Errorf("%w: 无当前版块的版务管理权限", ErrForbidden)
+	}
+	permCode := "board.moderator"
+	if operator.IsAdmin || (rbac != nil && rbac.HasPermission(ctx, operator, PermAdminThreadsManage)) {
+		permCode = PermAdminThreadsManage
+	}
+	return executeThreadModeration(ctx, s.db, s.rdb, s.siteSvc, rbac, operator, &t, permCode, action, targetBoardSlug, ip)
+}
+
+// ModerateReplyFront 校验版主或全局内容管理员身份后软删除违规回复楼层并写入审计日志。
+func (s *ForumService) ModerateReplyFront(ctx context.Context, rbac *RBACService, operator *model.User, replyID uint64, ip string) error {
+	var r model.Reply
+	if err := s.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", replyID).First(&r).Error; err != nil {
+		return ErrNotFound
+	}
+	var t model.Thread
+	if err := s.db.WithContext(ctx).Select("id, board_id, title").Where("id = ?", r.ThreadID).First(&t).Error; err != nil {
+		return ErrNotFound
+	}
+	if !s.CanModerateBoard(ctx, rbac, operator, t.BoardID) {
+		return fmt.Errorf("%w: 无当前版块的版务管理权限", ErrForbidden)
+	}
+	now := time.Now()
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return softDeleteReplyTx(tx, &r, now)
+	}); err != nil {
+		return err
+	}
+	if r.UserID != operator.ID {
+		_ = s.db.WithContext(ctx).Create(&model.Notification{
+			UserID:    r.UserID,
+			ActorID:   &operator.ID,
+			Type:      "system",
+			Title:     fmt.Sprintf("你在主题《%s》的 #%d 楼回复已被版务移除", t.Title, r.FloorNum),
+			Link:      fmt.Sprintf("/t/%d", t.ID),
+			IsRead:    false,
+			CreatedAt: now,
+		}).Error
+		invalidateUnreadCache(ctx, s.rdb, r.UserID)
+	}
+	invalidateForumMetaCaches(ctx, s.rdb)
+	if rbac != nil {
+		permCode := "board.moderator"
+		if operator.IsAdmin || rbac.HasPermission(ctx, operator, PermAdminThreadsManage) {
+			permCode = PermAdminThreadsManage
+		}
+		rbac.RecordAuditLog(ctx, operator, permCode, "reply.delete", "reply", &replyID,
+			fmt.Sprintf("版务移除主题《%s》#%d 楼回复", t.Title, r.FloorNum), ip)
+	}
+	return nil
+}

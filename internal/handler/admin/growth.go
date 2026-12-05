@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -41,13 +42,18 @@ func (h *Handler) Achievements(c *gin.Context) {
 
 // APIUploadAchievementIcon 处理管理后台上传自定义成就图标（PNG/SVG/WebP/GIF）的接口请求。
 func (h *Handler) APIUploadAchievementIcon(c *gin.Context) {
+	maxKB := h.uploadCfg.MaxAchievementKB
+	if maxKB <= 0 {
+		maxKB = 512
+	}
 	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
-		MaxBytes:      512 << 10, // 512KB
+		UploadDir:     h.uploadCfg.Dir,
+		MaxBytes:      maxKB << 10,
 		SubDirs:       []string{"achievements"},
 		AllowGIF:      true,
 		AllowSVG:      true,
-		MissingErrMsg: "请选择要上传的成就图标（不超过 512KB）",
-		SizeErrMsg:    "成就图标不能超过 512KB",
+		MissingErrMsg: fmt.Sprintf("请选择要上传的成就图标（不超过 %dKB）", maxKB),
+		SizeErrMsg:    fmt.Sprintf("成就图标不能超过 %dKB", maxKB),
 		TypeErrMsg:    "仅支持 PNG / SVG / WebP / GIF / JPG 格式图标",
 	})
 	if err != nil {

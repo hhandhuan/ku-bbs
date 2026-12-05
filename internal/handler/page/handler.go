@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"kubbsv2/internal/config"
 	"kubbsv2/internal/middleware"
 	"kubbsv2/internal/model"
 	"kubbsv2/internal/service"
@@ -21,6 +22,7 @@ type Handler struct {
 	siteSvc       *service.SiteService
 	engagementSvc *service.EngagementService
 	siteName      string
+	uploadCfg     config.UploadConfig
 	assetVersion  string
 }
 
@@ -34,6 +36,7 @@ func New(
 	siteSvc *service.SiteService,
 	engagementSvc *service.EngagementService,
 	siteName string,
+	uploadCfg config.UploadConfig,
 ) *Handler {
 	return &Handler{
 		authSvc:       authSvc,
@@ -44,6 +47,7 @@ func New(
 		siteSvc:       siteSvc,
 		engagementSvc: engagementSvc,
 		siteName:      siteName,
+		uploadCfg:     uploadCfg,
 		assetVersion:  fmt.Sprintf("%d", time.Now().Unix()),
 	}
 }
@@ -57,8 +61,8 @@ func (h *Handler) BaseData(c *gin.Context, title, activeNav string) gin.H {
 	}
 
 	var flashMsg, flashType string
-	if rawFlash, err := c.Cookie("kubbs_flash_tip"); err == nil && rawFlash != "" {
-		c.SetCookie("kubbs_flash_tip", "", -1, "/", "", false, false)
+	if rawFlash, err := c.Cookie(middleware.CookieFlashTip); err == nil && rawFlash != "" {
+		c.SetCookie(middleware.CookieFlashTip, "", -1, "/", "", false, false)
 		parts := strings.SplitN(rawFlash, "|", 2)
 		if len(parts) == 2 {
 			flashType = parts[0]
@@ -80,7 +84,7 @@ func (h *Handler) BaseData(c *gin.Context, title, activeNav string) gin.H {
 	}
 
 	theme := c.GetString(middleware.CtxTheme)
-	if _, err := c.Cookie("kubbs_theme"); err != nil && siteCfg.DefaultTheme == "dark" {
+	if _, err := c.Cookie(middleware.CookieTheme); err != nil && siteCfg.DefaultTheme == "dark" {
 		theme = "dark"
 	}
 
@@ -88,6 +92,7 @@ func (h *Handler) BaseData(c *gin.Context, title, activeNav string) gin.H {
 		"Title":          title + " - " + siteCfg.SiteName,
 		"SiteName":       siteCfg.SiteName,
 		"SiteConfig":     siteCfg,
+		"UploadConfig":   h.uploadCfg,
 		"FriendLinks":    friendLinks,
 		"AssetVersion":   h.assetVersion,
 		"ActiveNav":      activeNav,

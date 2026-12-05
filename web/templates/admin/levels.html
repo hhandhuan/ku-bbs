@@ -1,28 +1,28 @@
 {{ define "admin_content" }}
 <section class="forum-card overflow-hidden">
-  <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
-      <div class="fw-semibold"><i class="bi bi-award me-1"></i>社区等级与权益配置（LV1 ~ LV8）</div>
-      <div class="small text-muted">修改后立即全站生效；自定义头像 / 封面折扣为 0% 表示该等级免费上传，100% 表示按原价扣除。</div>
+      <span class="fw-semibold"><i class="bi bi-award me-1 text-primary"></i>社区等级与权益配置（LV1 ~ LV8）</span>
+      <span class="small text-muted ms-2">头像/封面折扣设为 0% 代表该等级免费更换，100% 代表原价扣除</span>
     </div>
-    <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-toggle="modal" data-bs-target="#adminLevelStyleModal">样式设置</button>
+    <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-toggle="modal" data-bs-target="#adminLevelStyleModal"><i class="bi bi-sliders me-1"></i>徽章样式</button>
   </div>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
-      <thead>
+      <thead class="admin-table-head">
         <tr>
-          <th style="width:150px;">等级徽章</th>
+          <th class="ps-3" style="width:165px;">等级徽章</th>
           <th>所需威望</th>
           <th>头像上传折扣</th>
           <th>封面上传折扣</th>
           <th>签到额外加币</th>
-          <th class="text-end">操作</th>
+          <th class="pe-3 text-end">操作</th>
         </tr>
       </thead>
       <tbody>
         {{ range .LevelList }}
         <tr>
-          <td>
+          <td class="ps-3">
             <span class="forum-lv-badge {{ .BadgeClass }}">{{ if .BadgeIcon }}<i class="bi {{ .BadgeIcon }} me-1"></i>{{ end }}LV{{ .Level }} {{ .Name }}</span>
           </td>
           <td class="font-monospace fw-medium">≥ {{ .MinReputation }}</td>
@@ -45,7 +45,7 @@
             {{ end }}
           </td>
           <td class="font-monospace">{{ if gt .CheckinBonusCoins 0 }}+{{ .CheckinBonusCoins }} 币{{ else }}-{{ end }}</td>
-          <td class="text-end">
+          <td class="pe-3 text-end">
             <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-edit-level"
                     data-level="{{ .Level }}"
                     data-name="{{ .Name }}"
@@ -66,7 +66,7 @@
 
 <div class="modal fade" id="adminLevelModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
+    <div class="modal-content forum-modal">
       <div class="modal-header py-2 px-3">
         <h5 class="modal-title fs-6 fw-semibold" id="adminLevelModalTitle">编辑等级配置</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -127,7 +127,7 @@
 <!-- 弹框：等级徽章全局样式设置 -->
 <div class="modal fade" id="adminLevelStyleModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
+    <div class="modal-content forum-modal">
       <div class="modal-header py-2 px-3">
         <h5 class="modal-title fs-6 fw-semibold"><i class="bi bi-sliders me-1 text-primary"></i>等级徽章全局样式设置</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

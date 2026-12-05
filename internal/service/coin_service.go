@@ -70,8 +70,8 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
-	// Keep 45 days so consecutive streak calculations remain accurate
-	_ = s.rdb.Expire(ctx, key, 45*24*time.Hour).Err()
+	// Keep retention window so consecutive streak calculations remain accurate
+	_ = s.rdb.Expire(ctx, key, CheckinBitmapRetention).Err()
 	if prev == 1 {
 		return 0, 0, 0, 0, fmt.Errorf("%w: 今日已经签到过了", ErrConflict)
 	}
@@ -116,7 +116,7 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 				return txErr
 			}
 		}
-		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, 1, false, now)
+		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, cfg.CheckinRep, 0, now)
 		return txErr
 	})
 	if err != nil {
@@ -264,6 +264,10 @@ func (s *CoinService) RetroCheckIn(ctx context.Context, userID uint64, dateStr s
 		return 0, 0, 0, fmt.Errorf("%w: 该日期已签到，无需补签", ErrConflict)
 	}
 
+	cfg := DefaultSiteConfig("")
+	if s.siteSvc != nil {
+		cfg = s.siteSvc.GetConfig(ctx)
+	}
 	price := int(retroPrice)
 	var leveledUp bool
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -293,7 +297,7 @@ func (s *CoinService) RetroCheckIn(ctx context.Context, userID uint64, dateStr s
 		} else {
 			balance = u.Coins
 		}
-		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, 1, false, now)
+		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, cfg.CheckinRep, 0, now)
 		return txErr
 	})
 	if err != nil {
@@ -301,7 +305,7 @@ func (s *CoinService) RetroCheckIn(ctx context.Context, userID uint64, dateStr s
 	}
 
 	_ = s.rdb.SetBit(ctx, key, int64(userID), 1).Err()
-	_ = s.rdb.Expire(ctx, key, 45*24*time.Hour).Err()
+	_ = s.rdb.Expire(ctx, key, CheckinBitmapRetention).Err()
 	if leveledUp {
 		invalidateUnreadCache(ctx, s.rdb, userID)
 	}
@@ -309,9 +313,74 @@ func (s *CoinService) RetroCheckIn(ctx context.Context, userID uint64, dateStr s
 	return newStreak, balance, spent, nil
 }
 
+// UnlockThreadContent 校验主题付费隐藏块价格后，在事务中扣除购买者铜币、记录解锁凭据并全额转入作者账户。
+func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID uint64) (uint, uint, error) {
+	now := time.Now()
+	var balance, price uint
+	var authorID uint64
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var t model.Thread
+		if err := tx.Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
+			return ErrNotFound
+		}
+		price = ExtractThreadUnlockPrice(t.ContentMD)
+		if price == 0 {
+			return fmt.Errorf("%w: 该主题不含需铜币解锁的隐藏内容", ErrInvalidInput)
+		}
+		if t.UserID == buyerID {
+			return fmt.Errorf("%w: 作者本人可直接查看，无需重复解锁", ErrInvalidInput)
+		}
+		authorID = t.UserID
+
+		var existed int64
+		if err := tx.Model(&model.ThreadUnlock{}).Where("user_id = ? AND thread_id = ?", buyerID, threadID).Count(&existed).Error; err != nil {
+			return err
+		}
+		if existed > 0 {
+			return fmt.Errorf("%w: 你已解锁过该主题隐藏内容，刷新即可查看", ErrConflict)
+		}
+
+		if err := tx.Create(&model.ThreadUnlock{
+			UserID:    buyerID,
+			ThreadID:  threadID,
+			AuthorID:  authorID,
+			Coins:     price,
+			CreatedAt: now,
+		}).Error; err != nil {
+			return err
+		}
+
+		var err error
+		balance, err = adjustCoinsTx(tx, buyerID, -int(price), "unlock_out", &t.ID, fmt.Sprintf("解锁主题《%s》隐藏内容", t.Title), now)
+		if err != nil {
+			return err
+		}
+		if _, err := adjustCoinsTx(tx, authorID, int(price), "unlock_in", &t.ID, fmt.Sprintf("主题《%s》隐藏内容售出收益", t.Title), now); err != nil {
+			return err
+		}
+
+		var buyer model.User
+		_ = tx.Select("username").First(&buyer, buyerID).Error
+		return tx.Create(&model.Notification{
+			UserID:    authorID,
+			ActorID:   &buyerID,
+			Type:      "tip",
+			Title:     fmt.Sprintf("%s 支付 %d 铜币解锁了你的主题《%s》隐藏内容", buyer.Username, price, t.Title),
+			Link:      fmt.Sprintf("/t/%d", t.ID),
+			IsRead:    false,
+			CreatedAt: now,
+		}).Error
+	})
+	if err == nil {
+		invalidateUnreadCache(ctx, s.rdb, authorID)
+	}
+	return balance, price, err
+}
+
 // TipThread 在事务中完成主题打赏的铜币转账、主题累计打赏统计更新及站内通知发送。
 func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, amount int) (uint, uint, error) {
-	if amount != 5 && amount != 10 && amount != 20 {
+	if !model.IsValidThreadTipTier(amount) {
 		return 0, 0, fmt.Errorf("%w: 打赏金额仅支持 5 / 10 / 20 铜币", ErrInvalidInput)
 	}
 	now := time.Now()
@@ -364,8 +433,8 @@ func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, 
 
 // TipReply 在事务中完成回复打赏的铜币转账、回复累计打赏统计更新及站内通知发送。
 func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, amount int) (uint, uint, error) {
-	if amount <= 0 || amount > 50 {
-		return 0, 0, ErrInvalidInput
+	if amount <= 0 || amount > model.MaxReplyTipCoins {
+		return 0, 0, fmt.Errorf("%w: 单次回复打赏金额需在 1~%d 铜币之间", ErrInvalidInput, model.MaxReplyTipCoins)
 	}
 	now := time.Now()
 	var totalTips, balance uint
@@ -521,7 +590,7 @@ func (s *CoinService) ListCoinLogs(ctx context.Context, userID uint64, flow stri
 	if page < 1 {
 		page = 1
 	}
-	if pageSize <= 0 || pageSize > 50 {
+	if pageSize <= 0 || pageSize > model.MaxListPageSize {
 		pageSize = 20
 	}
 	q := s.db.WithContext(ctx).Model(&model.CoinLog{}).Where("user_id = ?", userID)

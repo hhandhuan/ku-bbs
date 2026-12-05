@@ -10,6 +10,8 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
+
+	"kubbsv2/internal/model"
 )
 
 var (
@@ -54,8 +56,8 @@ func ExtractMentions(src string) []string {
 	if len(matches) == 0 {
 		return nil
 	}
-	seen := make(map[string]bool, 5)
-	out := make([]string, 0, 5)
+	seen := make(map[string]bool, model.MaxMentionsPerPost)
+	out := make([]string, 0, model.MaxMentionsPerPost)
 	for _, m := range matches {
 		if len(m) < 3 {
 			continue
@@ -66,7 +68,7 @@ func ExtractMentions(src string) []string {
 		}
 		seen[uname] = true
 		out = append(out, uname)
-		if len(out) >= 5 {
+		if len(out) >= model.MaxMentionsPerPost {
 			break
 		}
 	}

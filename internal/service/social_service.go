@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -103,7 +104,7 @@ func (s *SocialService) UnreadCount(ctx context.Context, userID uint64) int64 {
 	`, userCreated, userID).Scan(&annCount).Error
 
 	total := notifyCount + dmCount + annCount
-	_ = s.rdb.Set(ctx, key, total, time.Hour).Err()
+	_ = s.rdb.Set(ctx, key, total, UnreadCountCacheTTL).Err()
 	return total
 }
 
@@ -339,8 +340,11 @@ func (s *SocialService) ListMessagesWithPeer(ctx context.Context, userID, peerID
 	return msgs
 }
 
-// SendMessage 校验内容敏感词与目标用户后发送私信，并失效接收方的未读缓存。
+// SendMessage 校验发送者发言状态、内容敏感词与目标用户后发送私信，并失效接收方的未读缓存。
 func (s *SocialService) SendMessage(ctx context.Context, senderID uint64, peerUsername, content string) (*model.DirectMessage, error) {
+	if err := ensureUserCanSpeak(ctx, s.db, senderID); err != nil {
+		return nil, err
+	}
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return nil, fmt.Errorf("%w: 私信内容不能为空", ErrInvalidInput)
@@ -375,17 +379,36 @@ func (s *SocialService) SendMessage(ctx context.Context, senderID uint64, peerUs
 	return &msg, nil
 }
 
-// GetActiveAds 查询当前处于启用状态且在投放有效期内的广告位映射。
+// GetActiveAds 查询当前处于启用状态且在投放有效期内的广告位映射，优先命中 Redis 缓存并在内存中精准校验时间窗。
 func (s *SocialService) GetActiveAds(ctx context.Context) map[string]*model.AdSlot {
-	now := time.Now()
 	var ads []model.AdSlot
-	_ = s.db.WithContext(ctx).
-		Where("is_active = 1 AND (start_at IS NULL OR start_at <= ?) AND (end_at IS NULL OR end_at >= ?)", now, now).
-		Find(&ads).Error
+	loadedFromCache := false
+	if s.rdb != nil {
+		if raw, err := s.rdb.Get(ctx, activeAdsCacheKey).Bytes(); err == nil {
+			if json.Unmarshal(raw, &ads) == nil {
+				loadedFromCache = true
+			}
+		}
+	}
+	if !loadedFromCache && s.db != nil {
+		_ = s.db.WithContext(ctx).Where("is_active = 1").Order("id ASC").Find(&ads).Error
+		if s.rdb != nil {
+			if data, err := json.Marshal(ads); err == nil {
+				_ = s.rdb.Set(ctx, activeAdsCacheKey, data, ActiveAdsCacheTTL).Err()
+			}
+		}
+	}
 
+	now := time.Now()
 	res := make(map[string]*model.AdSlot, len(ads))
 	for i := range ads {
 		ad := ads[i]
+		if ad.StartAt != nil && ad.StartAt.After(now) {
+			continue
+		}
+		if ad.EndAt != nil && ad.EndAt.Before(now) {
+			continue
+		}
 		res[ad.SlotKey] = &ad
 	}
 	return res

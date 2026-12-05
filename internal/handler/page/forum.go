@@ -58,8 +58,8 @@ func (h *Handler) Home(c *gin.Context) {
 	homeCategories := h.forumSvc.ListHomeCategories(ctx)
 	boards, _ := h.forumSvc.ListBoards(ctx, uid)
 	overviewBoards := boards
-	if len(overviewBoards) > 6 {
-		overviewBoards = overviewBoards[:6]
+	if len(overviewBoards) > model.HomeOverviewBoardsLimit {
+		overviewBoards = overviewBoards[:model.HomeOverviewBoardsLimit]
 	}
 
 	threads, total, _ := h.forumSvc.ListThreads(ctx, req)
@@ -69,7 +69,7 @@ func (h *Handler) Home(c *gin.Context) {
 	}
 
 	checkedIn, checkinCount, checkinStreak := h.coinSvc.CheckinStatus(ctx, uid)
-	activeUsers, _ := h.authSvc.GetActiveUsers(ctx, 4)
+	activeUsers, _ := h.authSvc.GetActiveUsers(ctx, model.HomeActiveUsersLimit)
 
 	activeNav := "home"
 	if filter == "digest" {
@@ -86,12 +86,12 @@ func (h *Handler) Home(c *gin.Context) {
 	data["SortBy"] = sortBy
 	data["ActiveTag"] = activeTag
 	data["Stats"] = h.forumSvc.GetCommunityStats(ctx)
-	data["HotThreads"] = h.forumSvc.GetHotThreads(ctx, 5)
+	data["HotThreads"] = h.forumSvc.GetHotThreads(ctx, model.HomeHotThreadsLimit)
 	data["ActiveUsers"] = activeUsers
 	data["CheckedIn"] = checkedIn
 	data["CheckinCount"] = checkinCount
 	data["CheckinStreak"] = checkinStreak
-	data["Tags"] = h.forumSvc.GetHotTags(ctx, 12)
+	data["Tags"] = h.forumSvc.GetHotTags(ctx, model.HomeHotTagsLimit)
 	if uid > 0 && h.engagementSvc != nil {
 		data["DailyTasks"] = h.engagementSvc.GetDailyTasks(ctx, uid)
 	}
@@ -212,9 +212,10 @@ func (h *Handler) Thread(c *gin.Context) {
 		return
 	}
 
+	viewerUser := middleware.CurrentUser(c)
 	var viewerID uint64
-	if u := middleware.CurrentUser(c); u != nil {
-		viewerID = u.ID
+	if viewerUser != nil {
+		viewerID = viewerUser.ID
 	}
 
 	sort := c.DefaultQuery("sort", "asc")
@@ -246,11 +247,19 @@ func (h *Handler) Thread(c *gin.Context) {
 	related, _, _ := h.forumSvc.ListThreads(ctx, service.ThreadListFilter{
 		BoardID:  thread.BoardID,
 		Page:     1,
-		PageSize: 6,
+		PageSize: model.RelatedThreadsLimit,
 	})
 	isFollowingAuthor, authorFollowers, _ := h.authSvc.GetFollowStatus(ctx, viewerID, thread.UserID)
 
+	canModerate := h.forumSvc.CanModerateBoard(ctx, h.rbacSvc, viewerUser, thread.BoardID)
+	h.forumSvc.ResolveThreadContentHTML(ctx, thread, viewerUser, canModerate)
+
 	data := h.BaseData(c, thread.Title, "home")
+	data["CanModerate"] = canModerate
+	if canModerate {
+		allBoards, _ := h.forumSvc.ListBoards(ctx, viewerID)
+		data["AllBoards"] = allBoards
+	}
 	data["Thread"] = thread
 	data["AcceptedReply"] = h.forumSvc.GetAcceptedReply(ctx, thread.AcceptedReplyID)
 	data["Poll"] = h.forumSvc.GetThreadPoll(ctx, thread.ID, viewerID)
@@ -275,6 +284,10 @@ func (h *Handler) NewPost(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/auth?redirect="+c.Request.URL.RequestURI())
 		return
 	}
+	if user.IsMuted() || user.IsBanned() {
+		h.RenderError(c, http.StatusForbidden, "暂不可发言", "当前账号处于禁言状态，暂不可发表新主题。")
+		return
+	}
 
 	boards, _ := h.forumSvc.ListBoards(c.Request.Context(), user.ID)
 	data := h.BaseData(c, "发表新主题", "home")
@@ -290,6 +303,10 @@ func (h *Handler) EditPost(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	if user == nil {
 		c.Redirect(http.StatusFound, "/auth?redirect="+c.Request.URL.RequestURI())
+		return
+	}
+	if user.IsMuted() || user.IsBanned() {
+		h.RenderError(c, http.StatusForbidden, "暂不可发言", "当前账号处于禁言状态，暂不可编辑主题。")
 		return
 	}
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)

@@ -1,0 +1,108 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"kubbsv2/internal/model"
+)
+
+// softDeleteThreadTx 在事务中软删除主题、退还未结算的托管悬赏铜币并扣减所属版块的主题计数。
+func softDeleteThreadTx(tx *gorm.DB, t *model.Thread, refundReason string, now time.Time) error {
+	updates := map[string]any{
+		"deleted_at": now,
+		"updated_at": now,
+	}
+	if t.BountyCoins > 0 && !t.BountyPaid {
+		if refundReason == "" {
+			refundReason = fmt.Sprintf("下架未结悬赏主题《%s》退还铜币", t.Title)
+		}
+		if _, err := adjustCoinsTx(tx, t.UserID, int(t.BountyCoins), "bounty_refund", &t.ID, refundReason, now); err != nil {
+			return err
+		}
+		updates["bounty_coins"] = 0
+		updates["bounty_paid"] = false
+	}
+	if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(updates).Error; err != nil {
+		return err
+	}
+	return tx.Model(&model.Board{}).
+		Where("id = ? AND topics_count > 0", t.BoardID).
+		UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error
+}
+
+// softDeleteReplyTx 在事务中软删除回复、扣减主题回复数并清除关联的最佳答案标记。
+func softDeleteReplyTx(tx *gorm.DB, r *model.Reply, now time.Time) error {
+	if err := tx.Model(&model.Reply{}).Where("id = ?", r.ID).Updates(map[string]any{
+		"deleted_at": now,
+		"updated_at": now,
+	}).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&model.Thread{}).
+		Where("id = ? AND replies_count > 0", r.ThreadID).
+		UpdateColumn("replies_count", gorm.Expr("replies_count - 1")).Error; err != nil {
+		return err
+	}
+	return tx.Model(&model.Thread{}).
+		Where("id = ? AND accepted_reply_id = ?", r.ThreadID, r.ID).
+		Update("accepted_reply_id", nil).Error
+}
+
+// purgeThreadTx 在事务中彻底物理清除已软删除的主题及其全部关联回复、点赞、收藏、投票与主页置顶引用。
+func purgeThreadTx(tx *gorm.DB, threadID uint64) error {
+	var replyIDs []uint64
+	_ = tx.Model(&model.Reply{}).Where("thread_id = ?", threadID).Pluck("id", &replyIDs).Error
+	if len(replyIDs) > 0 {
+		if err := tx.Where("reply_id IN ?", replyIDs).Delete(&model.ReplyLike{}).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Where("thread_id = ?", threadID).Delete(&model.Reply{}).Error; err != nil {
+		return err
+	}
+
+	var pollIDs []uint64
+	_ = tx.Model(&model.Poll{}).Where("thread_id = ?", threadID).Pluck("id", &pollIDs).Error
+	if len(pollIDs) > 0 {
+		if err := tx.Where("poll_id IN ?", pollIDs).Delete(&model.PollVote{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("poll_id IN ?", pollIDs).Delete(&model.PollOption{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("id IN ?", pollIDs).Delete(&model.Poll{}).Error; err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Where("thread_id = ?", threadID).Delete(&model.ThreadLike{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("thread_id = ?", threadID).Delete(&model.Bookmark{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("thread_id = ?", threadID).Delete(&model.ThreadUnlock{}).Error; err != nil {
+		return err
+	}
+	_ = tx.Model(&model.User{}).Where("pinned_thread_id = ?", threadID).Update("pinned_thread_id", nil).Error
+
+	return tx.Where("id = ?", threadID).Delete(&model.Thread{}).Error
+}
+
+const (
+	hotThreadsCacheKey = "kubbs:cache:hot_threads"
+	activeAdsCacheKey  = "kubbs:cache:active_ads"
+)
+
+// invalidateForumMetaCaches 统一清理统计概览、热门标签与热门主题的 Redis 缓存。
+func invalidateForumMetaCaches(ctx context.Context, rdb *redis.Client) {
+	if rdb == nil {
+		return
+	}
+	_ = rdb.Del(ctx, "kubbs:cache:stats", hotTagsCacheKey, hotThreadsCacheKey).Err()
+}

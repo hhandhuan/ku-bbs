@@ -208,6 +208,95 @@
     });
   });
 
+  // Unlock coin-gated hidden content block & jump-to-reply shortcut
+  document.addEventListener("click", async (e) => {
+    const unlockBtn = e.target.closest(".js-unlock-thread");
+    if (unlockBtn) {
+      const threadId = unlockBtn.dataset.threadId;
+      const coins = Number(unlockBtn.dataset.coins || 10);
+      const ok = await showConfirmModal({
+        title: "解锁隐藏内容",
+        message: `确认支付 ${coins} 铜币解锁本帖隐藏内容吗？支付的铜币将全额转入作者账户。`,
+        confirmText: `支付 ${coins} 铜币解锁`,
+        danger: false,
+      });
+      if (!ok) return;
+      unlockBtn.disabled = true;
+      try {
+        const data = await apiFetch(`/api/v1/threads/${threadId}/unlock`, "POST");
+        flashTip(`解锁成功！已扣除 ${data.spent} 铜币，剩余 ${data.balance} 铜币`, "success");
+        window.location.reload();
+      } catch {
+        unlockBtn.disabled = false;
+      }
+      return;
+    }
+
+    const jumpReply = e.target.closest(".js-jump-reply");
+    if (jumpReply) {
+      e.preventDefault();
+      document.getElementById("replyBox")?.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => document.getElementById("replyTextarea")?.focus(), 220);
+      return;
+    }
+
+    const frontModBtn = e.target.closest(".js-front-mod-thread");
+    if (frontModBtn) {
+      const id = frontModBtn.dataset.id;
+      const action = frontModBtn.dataset.action;
+      const targetSlug = frontModBtn.dataset.targetSlug || "";
+      if (action === "delete") {
+        const ok = await showConfirmModal({
+          title: "确认下架删除主题",
+          message: `确定要移除主题《${frontModBtn.dataset.title || id}》吗？若有未结算悬赏将自动退还作者，操作将写入审计日志。`,
+          confirmText: "确认移除",
+          danger: true,
+        });
+        if (!ok) return;
+      } else if (action === "move_board") {
+        const ok = await showConfirmModal({
+          title: "确认移动版块",
+          message: `确定要将本帖移动至版块「${frontModBtn.dataset.targetName || targetSlug}」吗？`,
+          confirmText: "确认移动",
+          danger: false,
+        });
+        if (!ok) return;
+      }
+      try {
+        const data = await apiFetch(`/api/v1/threads/${id}/moderate`, "POST", {
+          action,
+          target_board_slug: targetSlug,
+        });
+        if (action === "delete") {
+          flashTip("主题已移除并归入回收站", "success");
+          window.location.href = data?.board_slug ? `/b/${data.board_slug}` : "/";
+        } else {
+          flashTip("版务操作已生效", "success");
+          window.location.reload();
+        }
+      } catch {}
+      return;
+    }
+
+    const frontModReplyBtn = e.target.closest(".js-front-mod-reply");
+    if (frontModReplyBtn) {
+      const replyId = frontModReplyBtn.dataset.replyId;
+      const floor = frontModReplyBtn.dataset.floor || "";
+      const ok = await showConfirmModal({
+        title: "确认移除违规楼层",
+        message: `确定要移除 #${floor}楼 的回复内容吗？操作将通知发言者并记入审计日志。`,
+        confirmText: "确认移除",
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await apiFetch(`/api/v1/replies/${replyId}/moderate`, "POST");
+        flashTip(`已移除 #${floor}楼 回复`, "success");
+        window.location.reload();
+      } catch {}
+    }
+  });
+
   // Reply floor actions: like, tip, quote
   let activeQuoteReplyId = null;
   document.addEventListener("click", async (e) => {
@@ -403,10 +492,10 @@
     }).catch(() => {});
   });
 
-  // Avatar picker & Profile settings
-  document.querySelectorAll(".forum-avatar-pick").forEach((btn) => {
+  // Avatar picker & Profile settings (tabbed workspace + live card sync + honor/role actions)
+  document.querySelectorAll("#avatarPickerGrid .forum-avatar-pick").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".forum-avatar-pick").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("#avatarPickerGrid .forum-avatar-pick").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const hidden = document.getElementById("setAvatar");
       if (hidden) hidden.value = btn.dataset.avatar;
@@ -415,7 +504,6 @@
     });
   });
 
-  // 账号设置页：实时字数统计、签名名片同步、分区导航高亮
   const bindCharCounter = (inputId, counterId, onChange) => {
     const el = document.getElementById(inputId);
     const counter = document.getElementById(counterId);
@@ -427,39 +515,191 @@
     el.addEventListener("input", sync);
     sync();
   };
-  bindCharCounter("setBio", "bioCharCount");
+  bindCharCounter("setBio", "bioCharCount", (val) => {
+    const previewBio = document.getElementById("settingsPreviewBio");
+    if (previewBio) {
+      previewBio.textContent = val.trim() || "暂未填写个人简介";
+    }
+  });
   bindCharCounter("setSig", "sigCharCount", (val) => {
     const previewSig = document.getElementById("settingsPreviewSig");
     if (previewSig) {
-      previewSig.textContent = val.trim() || "还没有设置个性签名，写一句话介绍自己吧";
+      previewSig.textContent = val.trim() ? `—— ${val.trim()}` : "—— 暂未设置帖尾签名";
     }
   });
-  document.querySelectorAll(".forum-settings-nav-link").forEach((link) => {
-    link.addEventListener("click", () => {
-      document.querySelectorAll(".forum-settings-nav-link").forEach((a) => a.classList.remove("active"));
-      link.classList.add("active");
+
+  // 账号设置页：分栏切换与 URL Hash 状态记忆
+  (() => {
+    const tabBar = document.getElementById("userSettingsTabs");
+    if (!tabBar) return;
+    const STORAGE_KEY = "kubbs_user_settings_tab";
+    const tabBtns = Array.from(tabBar.querySelectorAll(".js-settings-tab-btn"));
+    const panes = Array.from(document.querySelectorAll(".js-settings-pane"));
+
+    let curTab = sessionStorage.getItem(STORAGE_KEY) || "profile";
+    if (window.location.hash.startsWith("#tab-")) {
+      curTab = window.location.hash.slice(5);
+    }
+    if (!panes.some((p) => p.dataset.pane === curTab)) {
+      curTab = "profile";
+    }
+
+    const activateSettingsTab = (tabName) => {
+      curTab = tabName;
+      sessionStorage.setItem(STORAGE_KEY, tabName);
+      if (history.replaceState) {
+        history.replaceState(null, "", `#tab-${tabName}`);
+      }
+      tabBtns.forEach((b) => {
+        const active = b.dataset.tab === tabName;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      panes.forEach((p) => p.classList.toggle("d-none", p.dataset.pane !== tabName));
+    };
+
+    tabBtns.forEach((btn) => btn.addEventListener("click", () => activateSettingsTab(btn.dataset.tab)));
+    activateSettingsTab(curTab);
+
+    // 荣耀展台内：展开/收起头衔定制抽屉 + 实时预览与兑换
+    const roleDrawer = document.getElementById("honorRoleDrawer");
+    const roleInput = document.getElementById("settingsCustomRoleInput");
+    const rolePreview = document.getElementById("settingsRolePreviewText");
+    document.getElementById("btnToggleRoleEditor")?.addEventListener("click", () => {
+      if (!roleDrawer) return;
+      const hidden = roleDrawer.classList.toggle("d-none");
+      if (!hidden) roleInput?.focus();
     });
-  });
+    if (roleInput && rolePreview) {
+      const defRole = rolePreview.dataset.default || rolePreview.textContent || "";
+      roleInput.addEventListener("input", () => {
+        rolePreview.textContent = roleInput.value.trim() || defRole;
+      });
+    }
+    document.getElementById("btnSettingsBuyRole")?.addEventListener("click", async (e) => {
+      const role = roleInput?.value.trim() || "";
+      if (!role) {
+        showToast("请先输入想要更换的新头衔", "warning");
+        roleInput?.focus();
+        return;
+      }
+      const price = Number(e.currentTarget.dataset.price || 0);
+      if (price > 0) {
+        const ok = await showConfirmModal({
+          title: "确认更换专属头衔",
+          message: `确定消耗 ${price} 铜币将身份头衔更换为「${role}」吗？`,
+          confirmText: `消耗 ${price} 铜币更换`,
+          danger: false,
+        });
+        if (!ok) return;
+      }
+      try {
+        await apiFetch("/api/v1/shop/custom-role", "POST", { role_title: role });
+        flashTip(`专属头衔已更新为「${role}」`, "success");
+        window.location.reload();
+      } catch {}
+    });
+
+    // 账号设置内：成就列表筛选（全部 / 已解锁 / 未达成）
+    document.querySelectorAll("#settingsAchFilterGroup .js-settings-ach-filter").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const filter = btn.dataset.filter || "all";
+        document.querySelectorAll("#settingsAchFilterGroup .js-settings-ach-filter").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("#settingsAchGrid .js-settings-ach-col").forEach((col) => {
+          col.classList.toggle("d-none", filter !== "all" && col.dataset.state !== filter);
+        });
+      });
+    });
+  })();
+
+  async function submitProfileFields(toastMsg) {
+    await apiFetch("/api/v1/profile", "PUT", {
+      avatar: document.getElementById("setAvatar")?.value || "",
+      bio: document.getElementById("setBio")?.value || "",
+      signature: document.getElementById("setSig")?.value || "",
+    });
+    flashTip(toastMsg, "success");
+    window.location.reload();
+  }
 
   document.getElementById("profileSettingsForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      await apiFetch("/api/v1/profile", "PUT", {
-        avatar: document.getElementById("setAvatar")?.value || "",
-        bio: document.getElementById("setBio").value,
-        signature: document.getElementById("setSig").value,
-      });
-      flashTip("个人资料与头像已更新", "success");
-      window.location.reload();
+      await submitProfileFields("个人资料已保存");
     } catch {}
   });
 
-  // Image upload for post editor & reply box
+  document.getElementById("btnSavePresetAvatar")?.addEventListener("click", async () => {
+    try {
+      await submitProfileFields("内置头像已应用生效");
+    } catch {}
+  });
+
+  // Image upload for post editor & reply box (toolbar click + Ctrl+V paste + drag-and-drop)
+  const ALLOWED_EDITOR_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
   const sharedFileInput = document.createElement("input");
   sharedFileInput.type = "file";
   sharedFileInput.accept = "image/jpeg,image/png,image/gif,image/webp";
+  sharedFileInput.multiple = true;
   sharedFileInput.className = "d-none";
   document.body.appendChild(sharedFileInput);
+
+  async function uploadEditorImageFile(file, textarea) {
+    if (!file || !textarea) return;
+    if (file.type && !ALLOWED_EDITOR_IMAGE_TYPES.has(file.type)) {
+      showToast("仅支持 JPG / PNG / GIF / WebP 格式图片", "warning");
+      return;
+    }
+    const maxPostMB = Number(document.body.dataset.maxPostMb || 5);
+    if (file.size > maxPostMB * 1024 * 1024) {
+      showToast(`单张图片不能超过 ${maxPostMB}MB`, "warning");
+      return;
+    }
+
+    const token = `![正在上传图片 ${Math.random().toString(36).slice(2, 7)}...]()`;
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? textarea.value.length;
+    const lead = start > 0 && textarea.value[start - 1] !== "\n" ? "\n" : "";
+    const inserted = `${lead}${token}\n`;
+    textarea.setRangeText(inserted, start, end, "end");
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const replacePlaceholder = (replacement) => {
+      const idx = textarea.value.indexOf(token);
+      if (idx === -1) {
+        if (replacement) {
+          textarea.setRangeText(`\n${replacement}\n`, textarea.value.length, textarea.value.length, "end");
+        }
+      } else {
+        textarea.setRangeText(replacement, idx, idx + token.length, "end");
+      }
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const formData = new FormData();
+    const uploadFile = file.name ? file : new File([file], `paste-${Date.now()}.png`, { type: file.type || "image/png" });
+    formData.append("file", uploadFile);
+
+    try {
+      const resp = await fetch("/api/v1/upload/image", {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken },
+        body: formData,
+      });
+      const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
+      if (!resp.ok || json.code !== 0) {
+        replacePlaceholder("");
+        showToast(json.message || "图片上传失败", "error");
+        return;
+      }
+      replacePlaceholder(`![图片](${json.data.url})`);
+      textarea.focus();
+      showToast("图片上传成功，已插入正文", "success");
+    } catch {
+      replacePlaceholder("");
+      showToast("图片上传失败，请稍后重试", "error");
+    }
+  }
 
   let activeUploadTargetId = null;
   document.addEventListener("click", (e) => {
@@ -471,39 +711,53 @@
   });
 
   sharedFileInput.addEventListener("change", async () => {
-    const file = sharedFileInput.files?.[0];
-    if (!file || !activeUploadTargetId) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showToast("单张图片不能超过 5MB", "warning");
-      return;
+    const files = Array.from(sharedFileInput.files || []);
+    const textarea = activeUploadTargetId ? document.getElementById(activeUploadTargetId) : null;
+    if (!files.length || !textarea) return;
+    for (const file of files) {
+      await uploadEditorImageFile(file, textarea);
     }
+  });
 
-    const formData = new FormData();
-    formData.append("file", file);
+  document.addEventListener("paste", async (e) => {
+    const textarea = e.target?.closest?.(".js-md-editor");
+    if (!textarea || !e.clipboardData?.items) return;
+    const imgFiles = [];
+    for (const item of e.clipboardData.items) {
+      if (item.kind === "file" && item.type.startsWith("image/")) {
+        const f = item.getAsFile();
+        if (f) imgFiles.push(f);
+      }
+    }
+    if (!imgFiles.length) return;
+    e.preventDefault();
+    for (const file of imgFiles) {
+      await uploadEditorImageFile(file, textarea);
+    }
+  });
 
-    showToast("正在上传图片...", "info");
-    try {
-      const resp = await fetch("/api/v1/upload/image", {
-        method: "POST",
-        headers: { "X-CSRF-Token": csrfToken },
-        body: formData,
-      });
-      const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
-      if (!resp.ok || json.code !== 0) {
-        showToast(json.message || "图片上传失败", "error");
-        return;
-      }
-      const textarea = document.getElementById(activeUploadTargetId);
-      if (textarea) {
-        const mdImg = `\n![图片](${json.data.url})\n`;
-        const start = textarea.selectionStart ?? textarea.value.length;
-        const end = textarea.selectionEnd ?? textarea.value.length;
-        textarea.setRangeText(mdImg, start, end, "end");
-        textarea.focus();
-      }
-      showToast("图片上传成功，已插入正文", "success");
-    } catch {
-      showToast("图片上传失败，请稍后重试", "error");
+  document.addEventListener("dragover", (e) => {
+    const textarea = e.target?.closest?.(".js-md-editor");
+    if (!textarea || !e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    textarea.classList.add("is-dragover");
+  });
+
+  document.addEventListener("dragleave", (e) => {
+    const textarea = e.target?.closest?.(".js-md-editor");
+    if (!textarea) return;
+    textarea.classList.remove("is-dragover");
+  });
+
+  document.addEventListener("drop", async (e) => {
+    const textarea = e.target?.closest?.(".js-md-editor");
+    if (!textarea) return;
+    textarea.classList.remove("is-dragover");
+    const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault();
+    for (const file of files) {
+      await uploadEditorImageFile(file, textarea);
     }
   });
 
@@ -614,7 +868,9 @@
 
   document.getElementById("pageRegisterForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const redirect = e.currentTarget.dataset.redirect || "/";
+    const form = e.currentTarget;
+    const redirect = form.dataset.redirect || "/";
+    const regCoins = Number(form.dataset.regCoins ?? 80);
     try {
       const data = await apiFetch("/api/v1/auth/register", "POST", {
         username: document.getElementById("regName").value.trim(),
@@ -624,7 +880,8 @@
         captcha_id: document.getElementById("regCaptchaId").value,
         captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
       });
-      flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}！已赠送 80 铜币`, "success");
+      const coinNote = regCoins > 0 ? `！已赠送 ${regCoins} 铜币` : "！";
+      flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}${coinNote}`, "success");
       window.location.href = redirect;
     } catch {
       refreshCaptcha("reg");
@@ -683,503 +940,7 @@
 
   window.ForumConfirm = showConfirmModal;
 
-  // ---------- Admin Console Actions ----------
-  document.addEventListener("click", async (e) => {
-    const statusBtn = e.target.closest(".js-user-status");
-    if (statusBtn) {
-      const status = Number(statusBtn.dataset.status);
-      const uname = statusBtn.dataset.username || `#${statusBtn.dataset.userId}`;
-      const statusText = status === 3 ? "封禁" : status === 2 ? "禁言" : "恢复正常";
-      const ok = await showConfirmModal({
-        title: `确认${statusText}用户`,
-        message: `确定要将用户「${uname}」的状态修改为「${statusText}」吗？该操作将写入后台审计日志。`,
-        confirmText: `确认${statusText}`,
-        danger: status !== 1,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/users/${statusBtn.dataset.userId}/status`, "PUT", { status });
-        flashTip(`已将用户「${uname}」设为${statusText}`, "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const coinBtn = e.target.closest(".js-adjust-coins");
-    if (coinBtn) {
-      const modalEl = document.getElementById("adminCoinModal");
-      if (!modalEl) return;
-      document.getElementById("coinTargetUserId").value = coinBtn.dataset.userId;
-      document.getElementById("coinTargetUsername").textContent = coinBtn.dataset.username || "";
-      document.getElementById("coinTargetBalance").textContent = `${coinBtn.dataset.coins || 0} 铜币`;
-      document.getElementById("coinDeltaInput").value = "50";
-      document.getElementById("coinReasonInput").value = "管理员活动奖励";
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      return;
-    }
-
-    const presetBtn = e.target.closest(".js-coin-preset");
-    if (presetBtn) {
-      const input = document.getElementById("coinDeltaInput");
-      if (input) input.value = presetBtn.dataset.delta;
-      return;
-    }
-
-    const saveRolesBtn = e.target.closest(".js-save-user-roles");
-    if (saveRolesBtn) {
-      const uid = saveRolesBtn.dataset.userId;
-      const uname = saveRolesBtn.dataset.username || `#${uid}`;
-      const ok = await showConfirmModal({
-        title: "确认保存角色分配",
-        message: `确定要更新用户「${uname}」的 RBAC 角色分配吗？变更将立即生效。`,
-        confirmText: "保存分配",
-        danger: false,
-      });
-      if (!ok) return;
-      const box = document.querySelector(`.js-user-roles[data-user-id="${uid}"]`);
-      const roleIDs = Array.from(box?.querySelectorAll(".js-role-chk:checked") || []).map((el) => Number(el.value));
-      try {
-        await apiFetch(`/api/v1/admin/users/${uid}/roles`, "PUT", { role_ids: roleIDs });
-        flashTip("用户角色分配已保存", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const modBtn = e.target.closest(".js-mod-thread");
-    if (modBtn) {
-      const action = modBtn.dataset.action;
-      if (action === "delete") {
-        const title = modBtn.dataset.title || `#${modBtn.dataset.id}`;
-        const ok = await showConfirmModal({
-          title: "确认删除主题",
-          message: `确定要删除主题《${title}》吗？删除后前台将不再可见，操作将记入审计日志。`,
-          confirmText: "确认删除",
-          danger: true,
-        });
-        if (!ok) return;
-      }
-      try {
-        await apiFetch(`/api/v1/admin/threads/${modBtn.dataset.id}/moderate`, "POST", { action });
-        flashTip("主题操作已生效并记录审计日志", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const delBoardBtn = e.target.closest(".js-delete-board");
-    if (delBoardBtn) {
-      const name = delBoardBtn.dataset.name || `#${delBoardBtn.dataset.id}`;
-      const ok = await showConfirmModal({
-        title: "确认删除版块",
-        message: `确定要永久删除版块「${name}」吗？该操作不可恢复并会记入审计日志。`,
-        confirmText: "确认删除",
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/boards/${delBoardBtn.dataset.id}`, "DELETE");
-        flashTip(`版块「${name}」已删除`, "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const editBoardBtn = e.target.closest(".js-edit-board");
-    if (editBoardBtn) {
-      openAdminBoardModal({
-        id: Number(editBoardBtn.dataset.id || 0),
-        slug: editBoardBtn.dataset.slug || "",
-        name: editBoardBtn.dataset.name || "",
-        category: editBoardBtn.dataset.category || "",
-        description: editBoardBtn.dataset.description || "",
-        notice: editBoardBtn.dataset.notice || "",
-        icon: editBoardBtn.dataset.icon || "bi-chat-square-text",
-        tone: editBoardBtn.dataset.tone || "node-blue",
-        sort: Number(editBoardBtn.dataset.sort || 100),
-        isHidden: editBoardBtn.dataset.hidden === "1",
-      });
-      return;
-    }
-
-    const editCatBtn = e.target.closest(".js-edit-category");
-    if (editCatBtn) {
-      openAdminCategoryModal({
-        id: Number(editCatBtn.dataset.id || 0),
-        code: editCatBtn.dataset.code || "",
-        name: editCatBtn.dataset.name || "",
-        showOnHome: editCatBtn.dataset.showHome === "1",
-        sort: Number(editCatBtn.dataset.sort || 50),
-        isActive: editCatBtn.dataset.active === "1",
-      });
-      return;
-    }
-
-    const delCatBtn = e.target.closest(".js-delete-category");
-    if (delCatBtn) {
-      const name = delCatBtn.dataset.name || `#${delCatBtn.dataset.id}`;
-      const ok = await showConfirmModal({
-        title: "确认删除版块分类",
-        message: `确定要永久删除分类「${name}」吗？`,
-        confirmText: "确认删除",
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/board-categories/${delCatBtn.dataset.id}`, "DELETE");
-        flashTip(`分类「${name}」已删除`, "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const pickIconBtn = e.target.closest(".js-pick-icon");
-    if (pickIconBtn && document.getElementById("adminBoardModal")) {
-      const icon = pickIconBtn.dataset.icon;
-      document.getElementById("boardFieldIcon").value = icon;
-      document.querySelectorAll("#boardIconPicker .js-pick-icon").forEach((b) => b.classList.toggle("active", b === pickIconBtn));
-      syncBoardModalPreview();
-      return;
-    }
-
-    const pickToneBtn = e.target.closest(".js-pick-tone");
-    if (pickToneBtn && document.getElementById("adminBoardModal")) {
-      const tone = pickToneBtn.dataset.tone;
-      document.getElementById("boardFieldTone").value = tone;
-      document.querySelectorAll("#boardTonePicker .js-pick-tone").forEach((b) => b.classList.toggle("active", b === pickToneBtn));
-      syncBoardModalPreview();
-      return;
-    }
-
-    const saveAdBtn = e.target.closest(".js-save-ad");
-    if (saveAdBtn) {
-      const row = saveAdBtn.closest(".js-ad-row");
-      try {
-        await apiFetch("/api/v1/admin/ads", "POST", {
-          id: Number(row.dataset.id),
-          slot_key: row.dataset.slotKey,
-          title: row.querySelector(".js-ad-title").value.trim(),
-          description: row.querySelector(".js-ad-desc").value.trim(),
-          target_url: row.querySelector(".js-ad-url").value.trim(),
-          cta_text: row.querySelector(".js-ad-cta").value.trim(),
-          is_active: row.querySelector(".js-ad-active").checked,
-        });
-        flashTip("广告位配置已更新", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const saveShopItemBtn = e.target.closest(".js-save-shop-item");
-    if (saveShopItemBtn) {
-      const row = saveShopItemBtn.closest(".js-shop-item-row");
-      try {
-        await apiFetch("/api/v1/admin/shop/items", "POST", {
-          id: Number(row.dataset.id),
-          name: row.querySelector(".js-si-name").value.trim(),
-          icon: row.dataset.icon,
-          tone: row.dataset.tone,
-          price: Number(row.querySelector(".js-si-price").value || 0),
-          description: row.querySelector(".js-si-desc").value.trim(),
-          config_json: row.querySelector(".js-si-config").value.trim(),
-          sort_order: Number(row.querySelector(".js-si-sort").value || 100),
-          is_active: row.querySelector(".js-si-active").checked,
-        });
-        flashTip("社区实用道具配置已更新", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const withdrawAnnBtn = e.target.closest(".js-withdraw-ann");
-    if (withdrawAnnBtn) {
-      const title = withdrawAnnBtn.dataset.title || `#${withdrawAnnBtn.dataset.id}`;
-      const ok = await showConfirmModal({
-        title: "确认撤回全站系统广播",
-        message: `确定要撤回全站系统广播「${title}」吗？撤回后所有用户的通知列表与未读计数将立即同步移除该条消息。`,
-        confirmText: "确认撤回",
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/announcements/${withdrawAnnBtn.dataset.id}`, "DELETE");
-        flashTip("全站系统广播已撤回", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const saveRolePermsBtn = e.target.closest(".js-save-role-perms");
-    if (saveRolePermsBtn) {
-      const roleID = saveRolePermsBtn.dataset.roleId;
-      const roleName = saveRolePermsBtn.dataset.roleName || `#${roleID}`;
-      const ok = await showConfirmModal({
-        title: "确认更新权限节点",
-        message: `确定要保存角色「${roleName}」的权限节点变更吗？所有持有该角色的成员权限将即时刷新。`,
-        confirmText: "确认保存",
-        danger: true,
-      });
-      if (!ok) return;
-      const group = document.querySelector(`.js-role-perm-group[data-role-id="${roleID}"]`);
-      const permIDs = Array.from(group?.querySelectorAll(".js-perm-chk:checked") || []).map((el) => Number(el.value));
-      try {
-        await apiFetch(`/api/v1/admin/rbac/roles/${roleID}/perms`, "PUT", { perm_ids: permIDs });
-        flashTip("角色权限节点已更新，相关用户权限即时生效", "success");
-        window.location.reload();
-      } catch {}
-    }
-  });
-
-  document.getElementById("adminCoinForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const uid = document.getElementById("coinTargetUserId").value;
-    const delta = Number(document.getElementById("coinDeltaInput").value);
-    const reason = document.getElementById("coinReasonInput").value.trim();
-    if (!Number.isInteger(delta) || delta === 0) {
-      showToast("请输入非零整数", "warning");
-      return;
-    }
-    try {
-      await apiFetch(`/api/v1/admin/users/${uid}/coins`, "POST", { delta, reason });
-      bootstrap.Modal.getInstance(document.getElementById("adminCoinModal"))?.hide();
-      flashTip("铜币调整成功，已写入流水与审计日志", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  function syncBoardModalPreview() {
-    const icon = document.getElementById("boardFieldIcon")?.value || "bi-chat-square-text";
-    const tone = document.getElementById("boardFieldTone")?.value || "node-blue";
-    const name = document.getElementById("boardFieldName")?.value.trim() || "新版块名称";
-    const desc = document.getElementById("boardFieldDesc")?.value.trim() || "版块简介将实时预览在这里";
-    const iconBox = document.getElementById("boardModalIconPreview");
-    if (iconBox) {
-      iconBox.className = `forum-node-icon ${tone} flex-shrink-0`;
-      iconBox.innerHTML = `<i class="bi ${icon}"></i>`;
-    }
-    const nameBox = document.getElementById("boardModalNamePreview");
-    if (nameBox) nameBox.textContent = name;
-    const descBox = document.getElementById("boardModalDescPreview");
-    if (descBox) descBox.textContent = desc;
-  }
-
-  function openAdminBoardModal(b) {
-    const modalEl = document.getElementById("adminBoardModal");
-    if (!modalEl) return;
-    const isEdit = b.id > 0;
-    document.getElementById("adminBoardModalTitle").textContent = isEdit ? `编辑版块「${b.name}」` : "新增版块";
-    document.getElementById("boardFieldId").value = String(b.id || 0);
-    const slugEl = document.getElementById("boardFieldSlug");
-    slugEl.value = b.slug || "";
-    slugEl.readOnly = isEdit;
-    document.getElementById("boardFieldName").value = b.name || "";
-    const catSelect = document.getElementById("boardFieldCategory");
-    if (catSelect) {
-      catSelect.value = b.category || catSelect.options[0]?.value || "";
-    }
-    document.getElementById("boardFieldSort").value = String(b.sort ?? 100);
-    document.getElementById("boardFieldVisible").checked = !b.isHidden;
-    document.getElementById("boardFieldDesc").value = b.description || "";
-    document.getElementById("boardFieldNotice").value = b.notice || "";
-    document.getElementById("boardFieldIcon").value = b.icon || "bi-chat-square-text";
-    document.getElementById("boardFieldTone").value = b.tone || "node-blue";
-
-    const searchEl = document.getElementById("boardIconSearch");
-    if (searchEl) {
-      searchEl.value = "";
-      modalEl.querySelectorAll(".js-icon-cell").forEach((c) => c.classList.remove("d-none"));
-    }
-    modalEl.querySelectorAll(".js-pick-icon").forEach((el) => el.classList.toggle("active", el.dataset.icon === b.icon));
-    modalEl.querySelectorAll(".js-pick-tone").forEach((el) => el.classList.toggle("active", el.dataset.tone === b.tone));
-    syncBoardModalPreview();
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
-  }
-
-  document.getElementById("btnNewBoard")?.addEventListener("click", () => {
-    openAdminBoardModal({
-      id: 0,
-      slug: "",
-      name: "",
-      category: "",
-      description: "",
-      notice: "",
-      icon: "bi-chat-square-text",
-      tone: "node-blue",
-      sort: 100,
-      isHidden: false,
-    });
-  });
-
-  function openAdminCategoryModal(c) {
-    const modalEl = document.getElementById("adminCategoryModal");
-    if (!modalEl) return;
-    const isEdit = c.id > 0;
-    document.getElementById("adminCategoryModalTitle").textContent = isEdit ? `编辑分类「${c.name}」` : "新增版块分类";
-    document.getElementById("catFieldId").value = String(c.id || 0);
-    const codeEl = document.getElementById("catFieldCode");
-    codeEl.value = c.code || "";
-    codeEl.readOnly = isEdit;
-    document.getElementById("catFieldName").value = c.name || "";
-    document.getElementById("catFieldSort").value = String(c.sort ?? 50);
-    document.getElementById("catFieldShowHome").checked = c.showOnHome !== false;
-    document.getElementById("catFieldActive").checked = c.isActive !== false;
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
-  }
-
-  document.getElementById("btnNewCategory")?.addEventListener("click", () => {
-    openAdminCategoryModal({ id: 0, code: "", name: "", showOnHome: true, sort: 50, isActive: true });
-  });
-
-  document.getElementById("adminCategoryForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const id = Number(document.getElementById("catFieldId").value || 0);
-    try {
-      await apiFetch("/api/v1/admin/board-categories", "POST", {
-        id,
-        code: document.getElementById("catFieldCode").value.trim(),
-        name: document.getElementById("catFieldName").value.trim(),
-        show_on_home: document.getElementById("catFieldShowHome").checked,
-        sort_order: Number(document.getElementById("catFieldSort").value || 50),
-        is_active: document.getElementById("catFieldActive").checked,
-      });
-      bootstrap.Modal.getInstance(document.getElementById("adminCategoryModal"))?.hide();
-      flashTip(id > 0 ? "分类配置已更新" : "新分类已创建", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("adminBoardSearch")?.addEventListener("input", (e) => {
-    const kw = e.target.value.trim().toLowerCase();
-    document.querySelectorAll("#adminBoardsTbody .js-board-item").forEach((row) => {
-      const text = (row.dataset.search || "").toLowerCase();
-      row.classList.toggle("d-none", Boolean(kw && !text.includes(kw)));
-    });
-  });
-
-  document.getElementById("boardFieldName")?.addEventListener("input", syncBoardModalPreview);
-  document.getElementById("boardFieldDesc")?.addEventListener("input", syncBoardModalPreview);
-
-  document.getElementById("boardIconSearch")?.addEventListener("input", (e) => {
-    const kw = e.target.value.trim().toLowerCase();
-    document.querySelectorAll("#boardIconPicker .js-icon-cell").forEach((cell) => {
-      const label = (cell.dataset.label || "").toLowerCase();
-      cell.classList.toggle("d-none", Boolean(kw && !label.includes(kw)));
-    });
-  });
-
-  document.getElementById("adminBoardForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const id = Number(document.getElementById("boardFieldId").value || 0);
-    try {
-      await apiFetch("/api/v1/admin/boards", "POST", {
-        id,
-        slug: document.getElementById("boardFieldSlug").value.trim(),
-        name: document.getElementById("boardFieldName").value.trim(),
-        category: document.getElementById("boardFieldCategory").value,
-        description: document.getElementById("boardFieldDesc").value.trim(),
-        notice: document.getElementById("boardFieldNotice").value.trim(),
-        icon: document.getElementById("boardFieldIcon").value,
-        tone: document.getElementById("boardFieldTone").value,
-        sort_order: Number(document.getElementById("boardFieldSort").value || 100),
-        is_hidden: !document.getElementById("boardFieldVisible").checked,
-      });
-      bootstrap.Modal.getInstance(document.getElementById("adminBoardModal"))?.hide();
-      flashTip(id > 0 ? "版块配置已更新" : "新版块创建成功", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("adminAchievementForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const id = Number(fd.get("id") || 0);
-    try {
-      await apiFetch("/api/v1/admin/achievements", "POST", {
-        id,
-        code: String(fd.get("code") || "").trim(),
-        name: String(fd.get("name") || "").trim(),
-        description: String(fd.get("description") || "").trim(),
-        icon: String(fd.get("icon") || "/static/medals/medal-patron.svg").trim(),
-        tone: String(fd.get("tone") || "medal-gold").trim(),
-        metric: String(fd.get("metric") || "manual").trim(),
-        threshold: Number(fd.get("threshold") || 1),
-        sort_order: Number(fd.get("sort_order") || 100),
-        is_active: document.getElementById("achFieldActive")?.checked ?? true,
-      });
-      flashTip(id > 0 ? "荣誉成就配置已更新" : "新荣誉成就已创建", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("adminShopItemForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    try {
-      await apiFetch("/api/v1/admin/shop/items", "POST", {
-        id: Number(fd.get("id") || 0),
-        name: String(fd.get("name") || "").trim(),
-        icon: String(fd.get("icon") || ""),
-        tone: String(fd.get("tone") || ""),
-        price: Number(fd.get("price") || 0),
-        description: String(fd.get("description") || "").trim(),
-        config_json: String(fd.get("config_json") || "{}").trim(),
-        sort_order: Number(fd.get("sort_order") || 100),
-        is_active: document.getElementById("siFieldActive")?.checked ?? true,
-      });
-      flashTip("社区道具配置已更新", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("sysMsgScope")?.addEventListener("change", (e) => {
-    const isUser = e.target.value === "user";
-    const wrap = document.getElementById("sysMsgTargetWrap");
-    const input = document.getElementById("sysMsgTargetUser");
-    if (wrap) wrap.classList.toggle("d-none", !isUser);
-    if (input) input.required = isUser;
-  });
-
-  document.getElementById("sysMsgContent")?.addEventListener("input", (e) => {
-    const counter = document.getElementById("sysMsgContentCount");
-    if (counter) counter.textContent = `${e.target.value.length} / 500`;
-  });
-
-  document.getElementById("adminSendSysMsgForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const scope = String(fd.get("scope") || "all");
-    const targetUsername = String(fd.get("target_username") || "").trim();
-    const title = String(fd.get("title") || "").trim();
-    const content = String(fd.get("content") || "").trim();
-    const link = String(fd.get("link") || "").trim();
-
-    if (scope === "user" && !targetUsername) {
-      showToast("请输入目标用户名", "warning");
-      return;
-    }
-    const ok = await showConfirmModal({
-      title: scope === "all" ? "确认发送全站系统广播" : "确认发送定向系统消息",
-      message:
-        scope === "all"
-          ? `确定要向全站用户广播系统消息「${title}」吗？`
-          : `确定要向用户「${targetUsername}」发送系统消息「${title}」吗？`,
-      confirmText: "确认发送",
-      danger: false,
-    });
-    if (!ok) return;
-
-    try {
-      await apiFetch("/api/v1/admin/announcements", "POST", {
-        scope,
-        target_username: targetUsername,
-        title,
-        content,
-        link,
-      });
-      flashTip(scope === "all" ? "全站系统广播已推送" : `已向「${targetUsername}」发送系统消息`, "success");
-      window.location.reload();
-    } catch {}
-  });
+  window.ForumCore = { apiFetch, showToast, flashTip, showConfirmModal, csrfToken, escHTML };
 
   function applyMarkdownFormat(ta, action) {
     const start = ta.selectionStart ?? ta.value.length;
@@ -1256,40 +1017,178 @@
         ta.setRangeText(`${lead}---\n\n`, start, end, "end");
         break;
       }
+      case "hide-reply":
+      case "hide-coin-10":
+      case "hide-coin-30": {
+        const marker = action === "hide-reply" ? ":::reply" : action === "hide-coin-30" ? ":::coin=30" : ":::coin=10";
+        const placeholder = action === "hide-reply" ? "在此输入参与回复后可见的隐藏内容..." : "在此输入支付铜币解锁后可见的隐藏内容（如提取码、详细配置）...";
+        const inner = selected || placeholder;
+        const lead = start > 0 && ta.value[start - 1] !== "\n" ? "\n" : "";
+        const next = `${lead}${marker}\n${inner}\n:::\n`;
+        ta.setRangeText(next, start, end, "end");
+        if (!selected) {
+          const offset = start + lead.length + marker.length + 1;
+          ta.setSelectionRange(offset, offset + inner.length);
+        }
+        break;
+      }
     }
     ta.focus();
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  function setTplModalIcon(icon) {
-    const val = icon || "bi-file-earmark-text";
-    const input = document.getElementById("tplModalIcon");
-    if (input) input.value = val;
-    document.querySelectorAll("#tplIconGrid .js-tpl-icon-pick").forEach((btn) => {
-      const matched = btn.dataset.icon === val;
-      btn.classList.toggle("forum-btn-primary", matched);
-      btn.classList.toggle("forum-btn-ghost", !matched);
-    });
-  }
+  // @username 智能补全浮层（优先推荐同帖作者与参与坛友）
+  (() => {
+    const popover = document.createElement("div");
+    popover.className = "forum-mention-popover d-none";
+    document.body.appendChild(popover);
 
-  document.getElementById("adminPostTemplateForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    try {
-      await apiFetch("/api/v1/admin/templates", "POST", {
-        id: Number(form.querySelector("#tplModalId").value || 0),
-        code: form.querySelector("#tplModalCode").value.trim(),
-        name: form.querySelector("#tplModalName").value.trim(),
-        icon: form.querySelector("#tplModalIcon").value.trim(),
-        title_hint: form.querySelector("#tplModalTitleHint").value.trim(),
-        content_md: form.querySelector("#tplModalContent").value,
-        sort_order: Number(form.querySelector("#tplModalSort").value || 50),
-        is_active: form.querySelector("#tplModalActive").checked,
-      });
-      flashTip("发帖模板已保存", "success");
-      window.location.reload();
-    } catch {}
-  });
+    let activeTa = null;
+    let mentionStart = -1;
+    let candidates = [];
+    let activeIdx = 0;
+    let timer = null;
+    let reqSeq = 0;
+
+    function closePopover() {
+      popover.classList.add("d-none");
+      popover.innerHTML = "";
+      activeTa = null;
+      mentionStart = -1;
+      candidates = [];
+      activeIdx = 0;
+    }
+
+    function positionPopover(ta) {
+      const rect = ta.getBoundingClientRect();
+      const top = window.scrollY + rect.top + Math.min(rect.height, 44);
+      const left = Math.min(window.scrollX + rect.left + 12, window.scrollX + window.innerWidth - 252);
+      popover.style.top = `${top}px`;
+      popover.style.left = `${Math.max(8, left)}px`;
+    }
+
+    function applySelection(idx) {
+      const item = candidates[idx];
+      if (!item || !activeTa || mentionStart < 0) return;
+      const caret = activeTa.selectionStart ?? activeTa.value.length;
+      const replacement = `@${item.username} `;
+      activeTa.setRangeText(replacement, mentionStart, caret, "end");
+      activeTa.focus();
+      activeTa.dispatchEvent(new Event("input", { bubbles: true }));
+      closePopover();
+    }
+
+    function renderList() {
+      if (!candidates.length || !activeTa) {
+        closePopover();
+        return;
+      }
+      popover.innerHTML = `
+        <div class="forum-mention-head">提及坛友 <span class="text-muted">↑↓ 选择 · Enter 确认</span></div>
+        ${candidates.map((u, i) => `
+          <button type="button" class="forum-mention-item ${i === activeIdx ? "active" : ""}" data-idx="${i}">
+            <img src="${escHTML(u.avatar)}" alt="" class="forum-mention-avatar">
+            <span class="forum-mention-name">${escHTML(u.username)}</span>
+            ${u.tag ? `<span class="forum-mention-tag">${escHTML(u.tag)}</span>` : `<span class="forum-mention-role">${escHTML(u.role_title || "")}</span>`}
+          </button>
+        `).join("")}
+      `;
+      positionPopover(activeTa);
+      popover.classList.remove("d-none");
+    }
+
+    function detectMentionContext(ta) {
+      const pos = ta.selectionStart;
+      if (typeof pos !== "number" || pos !== ta.selectionEnd) return null;
+      const before = ta.value.slice(0, pos);
+      const match = before.match(/(?:^|[\s([{"'，。！？；：])@([\p{L}\p{N}_-]{0,16})$/u);
+      if (!match) return null;
+      const query = match[1] || "";
+      const atPos = pos - query.length - 1;
+      return { atPos, query };
+    }
+
+    function scheduleLookup(ta) {
+      const ctx = detectMentionContext(ta);
+      if (!ctx) {
+        closePopover();
+        return;
+      }
+      activeTa = ta;
+      mentionStart = ctx.atPos;
+      clearTimeout(timer);
+      const seq = ++reqSeq;
+      timer = setTimeout(async () => {
+        const threadId = ta.dataset.threadId || document.getElementById("replyForm")?.dataset.threadId || "";
+        const qs = new URLSearchParams({ q: ctx.query });
+        if (threadId) qs.set("thread_id", threadId);
+        try {
+          const resp = await fetch(`/api/v1/users/suggest?${qs.toString()}`);
+          const json = await resp.json();
+          if (seq !== reqSeq || activeTa !== ta) return;
+          if (!resp.ok || json.code !== 0 || !Array.isArray(json.data?.users)) {
+            closePopover();
+            return;
+          }
+          candidates = json.data.users;
+          activeIdx = 0;
+          renderList();
+        } catch {
+          closePopover();
+        }
+      }, 110);
+    }
+
+    document.addEventListener("input", (e) => {
+      const ta = e.target?.closest?.(".js-md-editor");
+      if (ta) scheduleLookup(ta);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (popover.classList.contains("d-none") || !activeTa || e.target !== activeTa) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % candidates.length;
+        renderList();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + candidates.length) % candidates.length;
+        renderList();
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        applySelection(activeIdx);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closePopover();
+      }
+    });
+
+    popover.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest(".forum-mention-item");
+      if (!btn) return;
+      e.preventDefault();
+      applySelection(Number(btn.dataset.idx));
+    });
+
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest(".js-mention-btn");
+      if (trigger) {
+        const ta = document.getElementById(trigger.dataset.target);
+        if (!ta) return;
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        const needSpace = start > 0 && !/[\s([{"'，。！？；：]/.test(ta.value[start - 1]) ? " " : "";
+        ta.setRangeText(`${needSpace}@`, start, end, "end");
+        ta.focus();
+        scheduleLookup(ta);
+        return;
+      }
+      if (!e.target.closest(".forum-mention-popover") && e.target !== activeTa) {
+        closePopover();
+      }
+    });
+  })();
+
 
   // 编辑器快捷键（发帖与回复通用）：Ctrl/Cmd + B 加粗，Ctrl/Cmd + I 斜体
   document.addEventListener("keydown", (e) => {
@@ -1334,74 +1233,15 @@
         showToast(`已套用「${label}」模板`, "success");
       };
       if (ta.value.trim()) {
-        const ok = await showConfirmModal(`当前正文已有内容，确定使用「${label}」模板替换吗？`, {
+        const ok = await showConfirmModal({
           title: "套用发帖模板",
+          message: `当前正文已有内容，确定使用「${label}」模板替换吗？`,
           confirmText: "确认替换",
+          danger: false,
         });
         if (!ok) return;
       }
       fill();
-      return;
-    }
-
-    // 后台：发帖模板新增 / 编辑 / 删除 / 图标选择
-    const newTplBtn = e.target.closest(".js-new-post-tpl");
-    if (newTplBtn) {
-      const modalEl = document.getElementById("adminPostTemplateModal");
-      if (!modalEl) return;
-      document.getElementById("adminPostTemplateModalTitle").innerHTML = '<i class="bi bi-file-earmark-text me-1 text-primary"></i>新增发帖模板';
-      document.getElementById("tplModalId").value = "0";
-      document.getElementById("tplModalName").value = "";
-      const codeEl = document.getElementById("tplModalCode");
-      codeEl.value = "";
-      codeEl.readOnly = false;
-      document.getElementById("tplModalSort").value = "50";
-      document.getElementById("tplModalActive").checked = true;
-      document.getElementById("tplModalTitleHint").value = "";
-      document.getElementById("tplModalContent").value = "";
-      setTplModalIcon("bi-file-earmark-text");
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      return;
-    }
-
-    const editTplBtn = e.target.closest(".js-edit-post-tpl");
-    if (editTplBtn) {
-      const modalEl = document.getElementById("adminPostTemplateModal");
-      if (!modalEl) return;
-      document.getElementById("adminPostTemplateModalTitle").innerHTML = '<i class="bi bi-pencil-square me-1 text-primary"></i>编辑发帖模板';
-      document.getElementById("tplModalId").value = editTplBtn.dataset.id || "0";
-      document.getElementById("tplModalName").value = editTplBtn.dataset.name || "";
-      const codeEl = document.getElementById("tplModalCode");
-      codeEl.value = editTplBtn.dataset.code || "";
-      codeEl.readOnly = true;
-      document.getElementById("tplModalSort").value = editTplBtn.dataset.sort || "50";
-      document.getElementById("tplModalActive").checked = editTplBtn.dataset.active === "1";
-      document.getElementById("tplModalTitleHint").value = editTplBtn.dataset.titleHint || "";
-      document.getElementById("tplModalContent").value = editTplBtn.dataset.content || "";
-      setTplModalIcon(editTplBtn.dataset.icon || "bi-file-earmark-text");
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      return;
-    }
-
-    const pickTplIcon = e.target.closest(".js-tpl-icon-pick");
-    if (pickTplIcon) {
-      setTplModalIcon(pickTplIcon.dataset.icon);
-      return;
-    }
-
-    const delTplBtn = e.target.closest(".js-delete-post-tpl");
-    if (delTplBtn) {
-      const ok = await showConfirmModal(`确定删除发帖模板「${delTplBtn.dataset.name || ""}」吗？`, {
-        title: "删除发帖模板",
-        confirmText: "确认删除",
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/templates/${delTplBtn.dataset.id}`, "DELETE");
-        flashTip("发帖模板已删除", "success");
-        window.location.reload();
-      } catch {}
       return;
     }
 
@@ -1471,28 +1311,6 @@
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
       return;
     }
-
-    // Admin resolve report
-    const resolveRepBtn = e.target.closest(".js-resolve-report");
-    if (resolveRepBtn) {
-      const action = resolveRepBtn.dataset.action;
-      const summary = resolveRepBtn.dataset.summary || `#${resolveRepBtn.dataset.id}`;
-      const isDelete = action === "delete_target";
-      const ok = await showConfirmModal({
-        title: isDelete ? "确认删帖并结案" : "确认驳回举报",
-        message: isDelete
-          ? `确定要软删除被举报内容「${summary}」并向举报人发送处理结果吗？`
-          : `确定要驳回对「${summary}」的举报并通知举报人吗？`,
-        confirmText: isDelete ? "确认删帖" : "确认驳回",
-        danger: isDelete,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/reports/${resolveRepBtn.dataset.id}/resolve`, "POST", { action });
-        flashTip(isDelete ? "已删帖结案并通知举报人" : "已驳回举报并通知举报人", "success");
-        window.location.reload();
-      } catch {}
-    }
   });
 
   // Submit content report
@@ -1530,710 +1348,6 @@
     } catch {}
   });
 
-  // Admin site icon picker & custom Logo / Favicon upload
-  (() => {
-    const logoHidden = document.getElementById("cfgSiteLogo");
-    const favHidden = document.getElementById("cfgSiteFavicon");
-    const logoPreview = document.getElementById("previewSiteLogo");
-    const favPreview = document.getElementById("previewSiteFavicon");
-    const resetFavBtn = document.getElementById("btnResetSiteFavicon");
-    if (!logoHidden) return;
-
-    function syncFaviconPreview() {
-      const effectiveFav = favHidden?.value || logoHidden.value || "/static/icons/site-1.svg";
-      if (favPreview) favPreview.src = effectiveFav;
-      resetFavBtn?.classList.toggle("d-none", !(favHidden && favHidden.value));
-    }
-
-    document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const path = btn.dataset.path || "";
-        logoHidden.value = path;
-        if (logoPreview) logoPreview.src = path;
-        document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        syncFaviconPreview();
-      });
-    });
-
-    async function uploadBrandAsset(file) {
-      if (!file) return "";
-      if (file.size > 1024 * 1024) {
-        showToast("图标文件不能超过 1MB", "warning");
-        return "";
-      }
-      const fd = new FormData();
-      fd.append("file", file);
-      showToast("正在上传图标...", "info");
-      try {
-        const resp = await fetch("/api/v1/admin/settings/brand-upload", {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrfToken },
-          body: fd,
-        });
-        const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
-        if (!resp.ok || json.code !== 0) {
-          showToast(json.message || "图标上传失败", "error");
-          return "";
-        }
-        showToast("图标已上传，点击底部「保存站点设置」即可全站生效", "success");
-        return json.data?.url || "";
-      } catch {
-        showToast("图标上传失败，请稍后重试", "error");
-        return "";
-      }
-    }
-
-    const logoInput = document.getElementById("uploadSiteLogoInput");
-    document.getElementById("btnUploadSiteLogo")?.addEventListener("click", () => {
-      if (!logoInput) return;
-      logoInput.value = "";
-      logoInput.click();
-    });
-    logoInput?.addEventListener("change", async () => {
-      const url = await uploadBrandAsset(logoInput.files?.[0]);
-      if (!url) return;
-      logoHidden.value = url;
-      if (logoPreview) logoPreview.src = url;
-      document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((b) => b.classList.remove("active"));
-      syncFaviconPreview();
-    });
-
-    const favInput = document.getElementById("uploadSiteFaviconInput");
-    document.getElementById("btnUploadSiteFavicon")?.addEventListener("click", () => {
-      if (!favInput) return;
-      favInput.value = "";
-      favInput.click();
-    });
-    favInput?.addEventListener("change", async () => {
-      const url = await uploadBrandAsset(favInput.files?.[0]);
-      if (!url) return;
-      if (favHidden) favHidden.value = url;
-      syncFaviconPreview();
-    });
-
-    resetFavBtn?.addEventListener("click", () => {
-      if (favHidden) favHidden.value = "";
-      syncFaviconPreview();
-      showToast("已恢复自动复用站点 Logo，请记得点击保存", "info");
-    });
-  })();
-
-  // Admin theme palette live preview picker
-  document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const pal = btn.dataset.palette || "warm-teal";
-      const hidden = document.getElementById("cfgThemePalette");
-      if (hidden) hidden.value = pal;
-      document.documentElement.setAttribute("data-palette", pal);
-      document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-    });
-  });
-
-  // Admin save site settings
-  document.getElementById("adminSiteSettingsForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    try {
-      await apiFetch("/api/v1/admin/settings", "POST", {
-        site_name: String(fd.get("site_name") || "").trim(),
-        site_description: String(fd.get("site_description") || "").trim(),
-        site_keywords: String(fd.get("site_keywords") || "").trim(),
-        site_since: String(fd.get("site_since") || "").trim(),
-        site_announcement: String(fd.get("site_announcement") || "").trim(),
-        post_coins: Number(fd.get("post_coins") || 10),
-        reply_coins: Number(fd.get("reply_coins") || 2),
-        checkin_coins: Number(fd.get("checkin_coins") || 5),
-        streak_7_bonus: Number(fd.get("streak_7_bonus") || 20),
-        avatar_upload_coins: Number(fd.get("avatar_upload_coins") || 0),
-        cover_upload_coins: Number(fd.get("cover_upload_coins") || 0),
-        theme_palette: String(fd.get("theme_palette") || "warm-teal"),
-        default_theme: String(fd.get("default_theme") || "light"),
-        page_size: Number(fd.get("page_size") || 20),
-        site_logo: String(fd.get("site_logo") || "").trim(),
-        site_favicon: String(fd.get("site_favicon") || "").trim(),
-        icp_number: String(fd.get("icp_number") || "").trim(),
-        custom_head_html: String(fd.get("custom_head_html") || "").trim(),
-        footer_text: String(fd.get("footer_text") || "").trim(),
-      });
-      flashTip("站点设置已保存并立即生效", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  // Admin save security & risk control settings
-  document.getElementById("adminSecurityForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    try {
-      await apiFetch("/api/v1/admin/security", "POST", {
-        allow_register: document.getElementById("cfgAllowRegister")?.checked || false,
-        require_invite_code: document.getElementById("cfgRequireInvite")?.checked || false,
-        sensitive_mode: String(fd.get("sensitive_mode") || "block"),
-        sensitive_words: String(fd.get("sensitive_words") || ""),
-      });
-      flashTip("安全与风控设置已保存并立即生效", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  // Admin user levels configuration modal
-  (() => {
-    const modalEl = document.getElementById("adminLevelModal");
-    const formEl = document.getElementById("adminLevelForm");
-    if (!modalEl || !formEl) return;
-
-    const previewEl = document.getElementById("lvBadgePreview");
-    const toneInput = document.getElementById("lvFieldTone");
-    const nameInput = document.getElementById("lvFieldName");
-    const levelInput = document.getElementById("lvFieldLevel");
-
-    function syncLevelPreview() {
-      const lv = levelInput?.value || "1";
-      const name = (nameInput?.value || "").trim() || "等级称号";
-      const tone = toneInput?.value || "lv-slate";
-      const styleForm = document.getElementById("adminLevelStyleForm");
-      const variant = styleForm?.dataset.variant || "soft";
-      const shape = styleForm?.dataset.shape || "rounded";
-      const icon = styleForm?.dataset.icon || "none";
-      if (previewEl) {
-        const cls = ["forum-lv-badge", tone];
-        if (variant !== "soft") cls.push("lv-var-" + variant);
-        if (shape !== "rounded") cls.push("lv-shape-" + shape);
-        previewEl.className = cls.join(" ");
-        const iconHtml = icon && icon !== "none" ? `<i class="bi ${escHTML(icon)} me-1"></i>` : "";
-        previewEl.innerHTML = `${iconHtml}${escHTML(`LV${lv} ${name}`)}`;
-      }
-      document.querySelectorAll("#levelTonePicker .js-pick-level-tone").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tone === tone);
-      });
-    }
-
-    document.querySelectorAll("#levelTonePicker .js-pick-level-tone").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (toneInput) toneInput.value = btn.dataset.tone || "lv-slate";
-        syncLevelPreview();
-      });
-    });
-
-    nameInput?.addEventListener("input", syncLevelPreview);
-
-    document.querySelectorAll(".js-edit-level").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const lv = btn.dataset.level || "1";
-        document.getElementById("adminLevelModalTitle").textContent = `编辑 LV${lv} 等级配置`;
-        if (levelInput) levelInput.value = lv;
-        if (nameInput) nameInput.value = btn.dataset.name || "";
-        const repInput = document.getElementById("lvFieldMinRep");
-        repInput.value = btn.dataset.minRep || "0";
-        repInput.readOnly = lv === "1";
-        if (toneInput) toneInput.value = btn.dataset.tone || "lv-slate";
-        document.getElementById("lvFieldAvatarDisc").value = btn.dataset.avatarDiscount || "100";
-        document.getElementById("lvFieldCoverDisc").value = btn.dataset.coverDiscount || "100";
-        document.getElementById("lvFieldCheckin").value = btn.dataset.checkinBonus || "0";
-        syncLevelPreview();
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      });
-    });
-
-    formEl.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fd = new FormData(formEl);
-      try {
-        await apiFetch("/api/v1/admin/levels", "POST", {
-          level: Number(fd.get("level") || 1),
-          name: String(fd.get("name") || "").trim(),
-          min_reputation: Number(fd.get("min_reputation") || 0),
-          tone: String(fd.get("tone") || "lv-slate"),
-          avatar_discount: Number(fd.get("avatar_discount") || 100),
-          cover_discount: Number(fd.get("cover_discount") || 100),
-          checkin_bonus_coins: Number(fd.get("checkin_bonus_coins") || 0),
-        });
-        flashTip("等级与权益配置已保存并立即生效", "success");
-        window.location.reload();
-      } catch {}
-    });
-  })();
-
-  // Visual color dropdown picker (admin tone dropdowns)
-  document.addEventListener("click", (e) => {
-    const item = e.target.closest(".js-tone-dd-item");
-    if (!item) return;
-    const dd = item.closest(".js-tone-dd");
-    if (!dd) return;
-    const tone = item.dataset.tone || "";
-    const label = item.dataset.label || "";
-    const valInput = dd.querySelector(".js-tone-dd-val");
-    const curSlot = dd.querySelector(".js-tone-dd-current");
-    if (valInput) valInput.value = tone;
-    if (curSlot) {
-      curSlot.innerHTML = `<span class="forum-medal-pill ${tone}"><i class="bi bi-circle-fill" style="font-size:7px;"></i>${label}</span>`;
-    }
-  });
-
-  // Admin create / edit achievement modal
-  (() => {
-    const modalEl = document.getElementById("adminAchievementModal");
-    if (!modalEl) return;
-    const titleEl = document.getElementById("adminAchModalTitle");
-    const previewEl = document.getElementById("achModalPreview");
-    const pedestalEl = document.getElementById("achModalPedestal");
-    const idInput = document.getElementById("achFieldId");
-    const codeInput = document.getElementById("achFieldCode");
-    const nameInput = document.getElementById("achFieldName");
-    const descInput = document.getElementById("achFieldDesc");
-    const metricInput = document.getElementById("achFieldMetric");
-    const thresholdInput = document.getElementById("achFieldThreshold");
-    const sortInput = document.getElementById("achFieldSort");
-    const activeInput = document.getElementById("achFieldActive");
-    const toneInput = document.getElementById("achFieldTone");
-    const iconInput = document.getElementById("achFieldIcon");
-    const searchInput = document.getElementById("achIconSearch");
-    const customURLInput = document.getElementById("achCustomIconURL");
-    const customTextInput = document.getElementById("achCustomTextInput");
-    const fileInput = document.getElementById("achCustomIconFile");
-    const uploadBtn = document.getElementById("btnUploadAchIcon");
-
-    const isImageIcon = (v) => /^(\/|https?:\/\/)/i.test(v || "");
-    const isBiIcon = (v) => /^bi-[a-z0-9-]+$/i.test(v || "");
-
-    function switchAchIconMode(mode) {
-      document.querySelectorAll("#achIconModeTabs .js-ach-mode-tab").forEach((b) => {
-        b.classList.toggle("active", b.dataset.mode === mode);
-      });
-      document.getElementById("achPaneSvg")?.classList.toggle("d-none", mode !== "svg");
-      document.getElementById("achPaneUpload")?.classList.toggle("d-none", mode !== "upload");
-      document.getElementById("achPaneBi")?.classList.toggle("d-none", mode !== "bi");
-      searchInput?.classList.toggle("d-none", mode !== "bi");
-    }
-
-    function renderAchIconMarkup(icon, large) {
-      const safe = escHTML(icon);
-      if (isImageIcon(icon)) return `<img src="${safe}" alt="">`;
-      if (isBiIcon(icon)) return `<i class="bi ${safe}"></i>`;
-      return `<span class="${large ? "forum-medal-emoji-lg" : ""}">${safe || "🏆"}</span>`;
-    }
-
-    function syncAchPreview() {
-      const name = (nameInput?.value || "").trim() || "新荣誉成就";
-      const tone = toneInput?.value || "medal-gold";
-      const icon = (iconInput?.value || "").trim() || "/static/medals/medal-patron.svg";
-      const styleForm = document.getElementById("adminAchStyleForm");
-      const variant = styleForm?.dataset.variant || "soft";
-      const shape = styleForm?.dataset.shape || "pill";
-      const showIcon = styleForm ? styleForm.dataset.showIcon !== "0" : true;
-      const shimmer = styleForm?.dataset.shimmer === "1";
-      if (previewEl) {
-        const cls = ["forum-medal-pill", tone];
-        if (variant !== "soft") cls.push("medal-var-" + variant);
-        if (shape !== "pill") cls.push("medal-shape-" + shape);
-        if (shimmer && tone === "medal-gold") cls.push("medal-shimmer");
-        previewEl.className = cls.join(" ");
-        previewEl.innerHTML = `${showIcon ? `<span class="forum-medal-pill-icon">${renderAchIconMarkup(icon, false)}</span>` : ""}<span>${escHTML(name)}</span>`;
-      }
-      if (pedestalEl) {
-        const pedTone = tone.startsWith("medal-") ? "pedestal-" + tone.slice(6) : "pedestal-gold";
-        pedestalEl.className = `forum-medal-pedestal ${pedTone}`;
-        pedestalEl.innerHTML = renderAchIconMarkup(icon, true);
-      }
-      document.querySelectorAll("#achTonePicker .js-pick-ach-tone").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tone === tone);
-      });
-      document.querySelectorAll("#achPaneSvg .js-pick-ach-icon, #achIconPicker .js-pick-ach-icon").forEach((b) => {
-        b.classList.toggle("active", b.dataset.icon === icon);
-      });
-    }
-
-    function openAchModal(data) {
-      const isEdit = Number(data.id || 0) > 0;
-      const iconVal = data.icon || "/static/medals/medal-patron.svg";
-      if (titleEl) {
-        titleEl.innerHTML = isEdit
-          ? '<i class="bi bi-pencil-square me-1 text-primary"></i>编辑荣誉成就'
-          : '<i class="bi bi-trophy me-1 text-warning"></i>新增荣誉成就';
-      }
-      if (idInput) idInput.value = String(data.id || 0);
-      if (codeInput) {
-        codeInput.value = data.code || "";
-        codeInput.readOnly = isEdit;
-      }
-      if (nameInput) nameInput.value = data.name || "";
-      if (descInput) descInput.value = data.desc || "";
-      if (metricInput) metricInput.value = data.metric || "threads_count";
-      if (thresholdInput) thresholdInput.value = String(data.threshold ?? 1);
-      if (sortInput) sortInput.value = String(data.sort ?? 100);
-      if (activeInput) activeInput.checked = data.active !== "0";
-      if (toneInput) toneInput.value = data.tone || "medal-gold";
-      if (iconInput) iconInput.value = iconVal;
-      if (customURLInput) customURLInput.value = isImageIcon(iconVal) ? iconVal : "";
-      if (customTextInput) customTextInput.value = !isImageIcon(iconVal) ? iconVal : "";
-      if (searchInput) {
-        searchInput.value = "";
-        document.querySelectorAll("#achIconPicker .js-ach-icon-cell").forEach((c) => c.classList.remove("d-none"));
-      }
-      if (iconVal.startsWith("/static/medals/")) {
-        switchAchIconMode("svg");
-      } else if (isImageIcon(iconVal)) {
-        switchAchIconMode("upload");
-      } else {
-        switchAchIconMode("bi");
-      }
-      syncAchPreview();
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-    }
-
-    document.querySelector(".js-new-achievement")?.addEventListener("click", () => openAchModal({}));
-
-    document.querySelectorAll(".js-edit-achievement").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        openAchModal({
-          id: btn.dataset.id,
-          code: btn.dataset.code,
-          name: btn.dataset.name,
-          desc: btn.dataset.desc,
-          icon: btn.dataset.icon,
-          tone: btn.dataset.tone,
-          metric: btn.dataset.metric,
-          threshold: btn.dataset.threshold,
-          sort: btn.dataset.sort,
-          active: btn.dataset.active,
-        });
-      });
-    });
-
-    document.querySelectorAll(".js-delete-achievement").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const ok = await showConfirmModal(`确定删除荣誉成就「${btn.dataset.name || ""}」吗？`, {
-          title: "删除荣誉成就",
-          confirmText: "确认删除",
-          danger: true,
-        });
-        if (!ok) return;
-        try {
-          await apiFetch(`/api/v1/admin/achievements/${btn.dataset.id}`, "DELETE");
-          flashTip("荣誉成就已删除", "success");
-          window.location.reload();
-        } catch {}
-      });
-    });
-
-    nameInput?.addEventListener("input", syncAchPreview);
-
-    document.querySelectorAll("#achIconModeTabs .js-ach-mode-tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchAchIconMode(btn.dataset.mode || "svg"));
-    });
-
-    document.querySelectorAll("#achTonePicker .js-pick-ach-tone").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (toneInput) toneInput.value = btn.dataset.tone || "medal-gold";
-        syncAchPreview();
-      });
-    });
-
-    document.querySelectorAll("#achPaneSvg .js-pick-ach-icon, #achIconPicker .js-pick-ach-icon").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.icon || "/static/medals/medal-patron.svg";
-        if (iconInput) iconInput.value = v;
-        if (isImageIcon(v) && customURLInput) customURLInput.value = v;
-        if (!isImageIcon(v) && customTextInput) customTextInput.value = v;
-        syncAchPreview();
-      });
-    });
-
-    customURLInput?.addEventListener("input", () => {
-      const v = customURLInput.value.trim();
-      if (v && iconInput) {
-        iconInput.value = v;
-        syncAchPreview();
-      }
-    });
-
-    customTextInput?.addEventListener("input", () => {
-      const v = customTextInput.value.trim();
-      if (v && iconInput) {
-        iconInput.value = v;
-        syncAchPreview();
-      }
-    });
-
-    uploadBtn?.addEventListener("click", () => fileInput?.click());
-    fileInput?.addEventListener("change", async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append("file", file);
-      uploadBtn.disabled = true;
-      const origTxt = uploadBtn.textContent;
-      uploadBtn.textContent = "上传中...";
-      try {
-        const res = await fetch("/api/v1/admin/achievements/upload", {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrfToken },
-          body: fd,
-        });
-        const data = await res.json();
-        if (!res.ok || data.code !== 0) {
-          throw new Error(data.message || "上传失败");
-        }
-        const url = data.data?.url || "";
-        if (url) {
-          if (iconInput) iconInput.value = url;
-          if (customURLInput) customURLInput.value = url;
-          syncAchPreview();
-          showToast("自定义成就图标已上传", "success");
-        }
-      } catch (err) {
-        showToast(err.message || "上传失败", "danger");
-      } finally {
-        uploadBtn.disabled = false;
-        uploadBtn.textContent = origTxt;
-        fileInput.value = "";
-      }
-    });
-
-    searchInput?.addEventListener("input", () => {
-      const kw = searchInput.value.trim().toLowerCase();
-      document.querySelectorAll("#achIconPicker .js-ach-icon-cell").forEach((cell) => {
-        const label = (cell.dataset.label || "").toLowerCase();
-        cell.classList.toggle("d-none", kw !== "" && !label.includes(kw));
-      });
-    });
-  })();
-
-  // Admin edit shop item modal (with visual style configurator for custom_role)
-  (() => {
-    const shopItemModalEl = document.getElementById("adminShopItemModal");
-    if (!shopItemModalEl) return;
-    const configInput = document.getElementById("siFieldConfig");
-    const rawConfigWrap = document.getElementById("siRawConfigWrap");
-    const rolePanel = document.getElementById("siRoleStylePanel");
-    const modeSelect = document.getElementById("siRoleStyleMode");
-    const minLenInput = document.getElementById("siRoleMinLen");
-    const maxLenInput = document.getElementById("siRoleMaxLen");
-    const glowCheck = document.getElementById("siRoleGlow");
-    const previewEl = document.getElementById("siRoleStylePreview");
-
-    const roleState = {
-      min_len: 2,
-      max_len: 8,
-      style_mode: "auto",
-      tone: "role-indigo",
-      icon: "auto",
-      shape: "rounded",
-      glow: true,
-    };
-
-    const syncRoleUI = () => {
-      if (modeSelect) modeSelect.value = roleState.style_mode;
-      if (minLenInput) minLenInput.value = String(roleState.min_len);
-      if (maxLenInput) maxLenInput.value = String(roleState.max_len);
-      if (glowCheck) glowCheck.checked = !!roleState.glow;
-
-      document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tone === roleState.tone);
-      });
-      document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
-        const active = b.dataset.icon === roleState.icon;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
-        const active = b.dataset.shape === roleState.shape;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-
-      if (previewEl) {
-        const classes = ["forum-role-tag", roleState.tone];
-        if (roleState.shape === "pill") classes.push("role-shape-pill");
-        if (roleState.shape === "square") classes.push("role-shape-square");
-        if (roleState.glow) classes.push("role-tier-high");
-        previewEl.className = classes.join(" ");
-        const iconCls = roleState.icon === "auto" ? "bi-stars" : (roleState.icon === "none" ? "" : roleState.icon);
-        previewEl.innerHTML = `${iconCls ? `<i class="bi ${escHTML(iconCls)}"></i>` : ""}<span>头衔预览</span>`;
-      }
-      if (configInput && document.getElementById("siFieldCode")?.value === "custom_role") {
-        configInput.value = JSON.stringify(roleState);
-      }
-    };
-
-    modeSelect?.addEventListener("change", () => {
-      roleState.style_mode = modeSelect.value || "auto";
-      syncRoleUI();
-    });
-    minLenInput?.addEventListener("input", () => {
-      roleState.min_len = Math.max(1, Number(minLenInput.value) || 2);
-      syncRoleUI();
-    });
-    maxLenInput?.addEventListener("input", () => {
-      roleState.max_len = Math.max(roleState.min_len, Number(maxLenInput.value) || 8);
-      syncRoleUI();
-    });
-    glowCheck?.addEventListener("change", () => {
-      roleState.glow = glowCheck.checked;
-      syncRoleUI();
-    });
-    document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.tone = b.dataset.tone || "role-indigo";
-        syncRoleUI();
-      });
-    });
-    document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.icon = b.dataset.icon || "auto";
-        syncRoleUI();
-      });
-    });
-    document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.shape = b.dataset.shape || "rounded";
-        syncRoleUI();
-      });
-    });
-
-    document.querySelectorAll(".js-edit-shop-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const code = btn.dataset.code || "";
-        document.getElementById("siFieldId").value = btn.dataset.id || "";
-        document.getElementById("siFieldCode").value = code;
-        document.getElementById("siFieldName").value = btn.dataset.name || "";
-        document.getElementById("siFieldDesc").value = btn.dataset.desc || "";
-        document.getElementById("siFieldPrice").value = btn.dataset.price || "0";
-        document.getElementById("siFieldSort").value = btn.dataset.sort || "100";
-        document.getElementById("siFieldIcon").value = btn.dataset.icon || "";
-        document.getElementById("siFieldTone").value = btn.dataset.tone || "";
-        configInput.value = btn.dataset.config || "{}";
-        document.getElementById("siFieldActive").checked = btn.dataset.active === "1";
-
-        const isCustomRole = code === "custom_role";
-        rolePanel?.classList.toggle("d-none", !isCustomRole);
-        rawConfigWrap?.classList.toggle("d-none", isCustomRole);
-        if (isCustomRole) {
-          let parsed = {};
-          try { parsed = JSON.parse(btn.dataset.config || "{}"); } catch {}
-          roleState.min_len = Number(parsed.min_len) || 2;
-          roleState.max_len = Number(parsed.max_len) || 8;
-          roleState.style_mode = parsed.style_mode || "auto";
-          roleState.tone = parsed.tone || "role-indigo";
-          roleState.icon = parsed.icon || "auto";
-          roleState.shape = parsed.shape || "rounded";
-          roleState.glow = typeof parsed.glow === "boolean" ? parsed.glow : true;
-          syncRoleUI();
-        }
-        bootstrap.Modal.getOrCreateInstance(shopItemModalEl).show();
-      });
-    });
-  })();
-
-  // Admin global level badge style configurator
-  (() => {
-    const form = document.getElementById("adminLevelStyleForm");
-    if (!form) return;
-    const state = {
-      variant: form.dataset.variant || "soft",
-      shape: form.dataset.shape || "rounded",
-      icon: form.dataset.icon || "none",
-      compact_name: form.dataset.compactName === "1",
-    };
-    const compactCheck = document.getElementById("lvStyleCompactName");
-
-    const sync = () => {
-      form.querySelectorAll(".js-lv-style-variant").forEach((b) => {
-        const active = b.dataset.val === state.variant;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      form.querySelectorAll(".js-lv-style-shape").forEach((b) => {
-        const active = b.dataset.val === state.shape;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      form.querySelectorAll(".js-lv-style-icon").forEach((b) => {
-        const active = b.dataset.val === state.icon;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      document.querySelectorAll("#lvStylePreviewBar .forum-lv-badge").forEach((el) => {
-        const tone = Array.from(el.classList).find((c) => c.startsWith("lv-") && !c.startsWith("lv-var-") && !c.startsWith("lv-shape-")) || "lv-slate";
-        const cls = ["forum-lv-badge", tone];
-        if (state.variant !== "soft") cls.push("lv-var-" + state.variant);
-        if (state.shape !== "rounded") cls.push("lv-shape-" + state.shape);
-        el.className = cls.join(" ");
-        const iconHtml = state.icon && state.icon !== "none" ? `<i class="bi ${escHTML(state.icon)} me-1"></i>` : "";
-        const txt = state.compact_name ? `LV${el.dataset.lv} ${el.dataset.name}` : `LV${el.dataset.lv}`;
-        el.innerHTML = `${iconHtml}${escHTML(txt)}`;
-      });
-    };
-
-    form.querySelectorAll(".js-lv-style-variant").forEach((b) => b.addEventListener("click", () => { state.variant = b.dataset.val; sync(); }));
-    form.querySelectorAll(".js-lv-style-shape").forEach((b) => b.addEventListener("click", () => { state.shape = b.dataset.val; sync(); }));
-    form.querySelectorAll(".js-lv-style-icon").forEach((b) => b.addEventListener("click", () => { state.icon = b.dataset.val; sync(); }));
-    compactCheck?.addEventListener("change", () => { state.compact_name = compactCheck.checked; sync(); });
-    sync();
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await apiFetch("/api/v1/admin/levels/style", "POST", state);
-        flashTip("等级徽章全局样式已更新", "success");
-        window.location.reload();
-      } catch {}
-    });
-  })();
-
-  // Admin global achievement badge style configurator
-  (() => {
-    const form = document.getElementById("adminAchStyleForm");
-    if (!form) return;
-    const state = {
-      variant: form.dataset.variant || "soft",
-      shape: form.dataset.shape || "pill",
-      show_icon: form.dataset.showIcon !== "0",
-      shimmer: form.dataset.shimmer === "1",
-    };
-    const showIconCheck = document.getElementById("achStyleShowIcon");
-    const shimmerCheck = document.getElementById("achStyleShimmer");
-
-    const sync = () => {
-      form.querySelectorAll(".js-ach-style-variant").forEach((b) => {
-        const active = b.dataset.val === state.variant;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      form.querySelectorAll(".js-ach-style-shape").forEach((b) => {
-        const active = b.dataset.val === state.shape;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      document.querySelectorAll("#achStylePreviewBar .forum-medal-pill").forEach((el) => {
-        const tone = el.dataset.tone || "medal-gold";
-        const cls = ["forum-medal-pill", tone];
-        if (state.variant !== "soft") cls.push("medal-var-" + state.variant);
-        if (state.shape !== "pill") cls.push("medal-shape-" + state.shape);
-        if (state.shimmer && tone === "medal-gold") cls.push("medal-shimmer");
-        el.className = cls.join(" ");
-        const iconSlot = el.querySelector(".forum-medal-pill-icon");
-        if (iconSlot) iconSlot.classList.toggle("d-none", !state.show_icon);
-      });
-    };
-
-    form.querySelectorAll(".js-ach-style-variant").forEach((b) => b.addEventListener("click", () => { state.variant = b.dataset.val; sync(); }));
-    form.querySelectorAll(".js-ach-style-shape").forEach((b) => b.addEventListener("click", () => { state.shape = b.dataset.val; sync(); }));
-    showIconCheck?.addEventListener("change", () => { state.show_icon = showIconCheck.checked; sync(); });
-    shimmerCheck?.addEventListener("change", () => { state.shimmer = shimmerCheck.checked; sync(); });
-    sync();
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await apiFetch("/api/v1/admin/achievements/style", "POST", state);
-        flashTip("成就徽章全局样式已更新", "success");
-        window.location.reload();
-      } catch {}
-    });
-  })();
 
   // Auto-save drafts in localStorage (New Post & Thread Reply)
   (() => {
@@ -2428,64 +1542,6 @@
       return;
     }
 
-    const recycleBtn = e.target.closest(".js-recycle-action");
-    if (recycleBtn) {
-      const action = recycleBtn.dataset.action;
-      const isPurge = action === "purge";
-      const ok = await showConfirmModal({
-        title: isPurge ? "确认彻底删除" : "确认恢复内容",
-        message: isPurge
-          ? `确定要永久彻底删除「${recycleBtn.dataset.label}」吗？此操作不可恢复！`
-          : `确定要恢复「${recycleBtn.dataset.label}」至前台可见状态吗？`,
-        confirmText: isPurge ? "彻底删除" : "确认恢复",
-        danger: isPurge,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch("/api/v1/admin/recycle", "POST", {
-          target_type: recycleBtn.dataset.type,
-          id: Number(recycleBtn.dataset.id),
-          action,
-        });
-        flashTip(isPurge ? "已彻底删除" : "内容已恢复至前台", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const saveLinkBtn = e.target.closest(".js-save-link");
-    if (saveLinkBtn) {
-      const row = saveLinkBtn.closest(".js-link-row");
-      try {
-        await apiFetch("/api/v1/admin/links", "POST", {
-          id: Number(row.dataset.id),
-          name: row.querySelector(".js-l-name").value.trim(),
-          url: row.querySelector(".js-l-url").value.trim(),
-          description: row.querySelector(".js-l-desc").value.trim(),
-          sort_order: Number(row.querySelector(".js-l-sort").value || 100),
-          is_active: row.querySelector(".js-l-active").checked,
-        });
-        flashTip("友情链接已更新", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
-    const delLinkBtn = e.target.closest(".js-delete-link");
-    if (delLinkBtn) {
-      const ok = await showConfirmModal({
-        title: "确认删除友情链接",
-        message: `确定要删除友情链接「${delLinkBtn.dataset.name}」吗？`,
-        confirmText: "确认删除",
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/admin/links/${delLinkBtn.dataset.id}`, "DELETE");
-        flashTip("友情链接已删除", "success");
-        window.location.reload();
-      } catch {}
-    }
   });
 
   document.getElementById("editReplyForm")?.addEventListener("submit", async (e) => {
@@ -2501,21 +1557,6 @@
     } catch {}
   });
 
-  document.getElementById("adminCreateLinkForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    try {
-      await apiFetch("/api/v1/admin/links", "POST", {
-        name: String(fd.get("name") || "").trim(),
-        url: String(fd.get("url") || "").trim(),
-        description: String(fd.get("description") || "").trim(),
-        sort_order: 100,
-        is_active: true,
-      });
-      flashTip("友情链接已新增", "success");
-      window.location.reload();
-    } catch {}
-  });
 
   // Custom avatar upload (coin-gated, immediate apply)
   const avatarBtn = document.getElementById("btnUploadCustomAvatar");
@@ -2528,8 +1569,9 @@
   avatarInput?.addEventListener("change", async () => {
     const file = avatarInput.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      showToast("头像图片不能超过 2MB", "warning");
+    const maxAvatarMB = Number(document.body.dataset.maxAvatarMb || 2);
+    if (file.size > maxAvatarMB * 1024 * 1024) {
+      showToast(`头像图片不能超过 ${maxAvatarMB}MB`, "warning");
       return;
     }
     const cost = Number(avatarBtn?.dataset.cost || 0);
@@ -2617,8 +1659,9 @@
     uploadInput?.addEventListener("change", async () => {
       const file = uploadInput.files?.[0];
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) {
-        showToast("封面图片不能超过 5MB", "warning");
+      const maxCoverMB = Number(document.body.dataset.maxCoverMb || 5);
+      if (file.size > maxCoverMB * 1024 * 1024) {
+        showToast(`封面图片不能超过 ${maxCoverMB}MB`, "warning");
         return;
       }
       const cost = Number(uploadBtn?.dataset.cost || 0);

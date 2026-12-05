@@ -1,16 +1,89 @@
 {{ define "admin_content" }}
+{{ if gt .Dash.PendingReports 0 }}
+<div class="admin-alert-banner mb-3">
+  <div class="d-flex align-items-center gap-2 small">
+    <i class="bi bi-exclamation-triangle-fill text-danger"></i>
+    <span>当前有 <strong class="forum-num text-danger">{{ .Dash.PendingReports }}</strong> 条社区内容举报等待版务核实处理。</span>
+  </div>
+  <a href="/admin/reports?status=pending" class="btn btn-sm btn-danger py-0 px-3" style="height:28px;line-height:26px;">立即前往审核</a>
+</div>
+{{ end }}
+
+<!-- 核心运营指标卡 -->
 <div class="row g-3 mb-3">
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">总注册用户</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalUsers }}</div></div></div>
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计主题</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalThreads }}</div></div></div>
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">今日新增主题</div><div class="h4 fw-bold forum-num text-primary mb-0 mt-1">{{ .Dash.TodayThreads }}</div></div></div>
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计回复</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.TotalReplies }}</div></div></div>
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">投放中广告位</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.ActiveAds }}</div></div></div>
-  <div class="col-6 col-md-4"><div class="forum-card p-3"><div class="small text-muted">累计审计日志</div><div class="h4 fw-bold forum-num mb-0 mt-1">{{ .Dash.AuditCount }}</div></div></div>
+  <div class="col-6 col-xl-3">
+    <a href="/admin/users" class="forum-card admin-kpi-card text-decoration-none">
+      <div class="d-flex justify-content-between align-items-start">
+        <span class="small text-muted">注册成员</span>
+        <span class="admin-kpi-icon tone-blue"><i class="bi bi-people-fill"></i></span>
+      </div>
+      <div class="admin-kpi-val forum-num">{{ .Dash.TotalUsers }}</div>
+      <div class="admin-kpi-sub">
+        <span class="text-success fw-medium">今日 +{{ .Dash.TodayUsers }}</span>
+        {{ if gt .Dash.MutedOrBannedUsers 0 }}<span>· 受限 {{ .Dash.MutedOrBannedUsers }}</span>{{ end }}
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a href="/admin/threads" class="forum-card admin-kpi-card text-decoration-none">
+      <div class="d-flex justify-content-between align-items-start">
+        <span class="small text-muted">有效主题</span>
+        <span class="admin-kpi-icon tone-teal"><i class="bi bi-chat-square-text-fill"></i></span>
+      </div>
+      <div class="admin-kpi-val forum-num">{{ .Dash.TotalThreads }}</div>
+      <div class="admin-kpi-sub">
+        <span class="text-primary fw-medium">今日 +{{ .Dash.TodayThreads }}</span>
+        <span>· 近7日 +{{ .Dash.WeekThreads }}</span>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a href="/admin/threads" class="forum-card admin-kpi-card text-decoration-none">
+      <div class="d-flex justify-content-between align-items-start">
+        <span class="small text-muted">楼层回复</span>
+        <span class="admin-kpi-icon tone-green"><i class="bi bi-chat-dots-fill"></i></span>
+      </div>
+      <div class="admin-kpi-val forum-num">{{ .Dash.TotalReplies }}</div>
+      <div class="admin-kpi-sub">
+        <span class="text-success fw-medium">今日 +{{ .Dash.TodayReplies }}</span>
+        <span>· 近7日 +{{ .Dash.WeekReplies }}</span>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a href="/admin/reports" class="forum-card admin-kpi-card text-decoration-none">
+      <div class="d-flex justify-content-between align-items-start">
+        <span class="small text-muted">版务与风控</span>
+        <span class="admin-kpi-icon {{ if gt .Dash.PendingReports 0 }}tone-rose{{ else }}tone-amber{{ end }}"><i class="bi bi-shield-exclamation"></i></span>
+      </div>
+      <div class="admin-kpi-val forum-num {{ if gt .Dash.PendingReports 0 }}text-danger{{ end }}">{{ .Dash.PendingReports }} <small class="fs-6 fw-normal text-muted">待审</small></div>
+      <div class="admin-kpi-sub">
+        <span>回收站 {{ .Dash.RecycleCount }}</span>
+        <span>· 广告 {{ .Dash.ActiveAds }} 位</span>
+      </div>
+    </a>
+  </div>
 </div>
 
+<!-- 常用管理快捷直达 -->
+<section class="forum-card p-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <span class="small text-muted fw-medium"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>常用操作直达</span>
+  <div class="d-flex flex-wrap gap-1">
+    <a href="/admin/boards" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:27px;line-height:25px;font-size:12px;"><i class="bi bi-grid me-1"></i>版块与版主</a>
+    <a href="/admin/announcements" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:27px;line-height:25px;font-size:12px;"><i class="bi bi-bell me-1"></i>发全站通知</a>
+    <a href="/admin/settings" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:27px;line-height:25px;font-size:12px;"><i class="bi bi-sliders me-1"></i>站点与积分规则</a>
+    <a href="/admin/security" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:27px;line-height:25px;font-size:12px;"><i class="bi bi-shield-check me-1"></i>注册与敏感词</a>
+    <a href="/admin/recycle" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:27px;line-height:25px;font-size:12px;"><i class="bi bi-trash3 me-1"></i>回收站 ({{ .Dash.RecycleCount }})</a>
+  </div>
+</section>
+
+<!-- 近 7 天活跃趋势 -->
 <section class="forum-card mb-3 p-3">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <span class="fw-semibold small"><i class="bi bi-bar-chart-line me-1"></i>近 7 天社区活跃趋势</span>
+    <div>
+      <span class="fw-semibold small"><i class="bi bi-bar-chart-line me-1 text-primary"></i>近 7 天社区新增趋势</span>
+      <span class="small text-muted ms-2 forum-num">（7日合计：{{ .Dash.WeekThreads }} 主题 / {{ .Dash.WeekReplies }} 回复 / {{ .Dash.WeekUsers }} 新用户）</span>
+    </div>
     <div class="d-flex align-items-center gap-3 small text-muted">
       <span><span class="forum-trend-dot dot-threads"></span>新增主题</span>
       <span><span class="forum-trend-dot dot-replies"></span>新增回复</span>
@@ -37,24 +110,30 @@
   </div>
 </section>
 
+<!-- 最近审计日志 -->
 <section class="forum-card">
   <div class="forum-card-header d-flex justify-content-between align-items-center">
-    <span class="fw-semibold">最近后台操作日志</span>
-    <a href="/admin/logs" class="small text-muted">查看全部 &raquo;</a>
+    <span class="fw-semibold"><i class="bi bi-journal-text me-1 text-primary"></i>最近管理审计记录</span>
+    <a href="/admin/logs" class="small text-muted">全部 {{ .Dash.AuditCount }} 条日志 &raquo;</a>
   </div>
   <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0 small">
-      <thead><tr><th class="ps-3">操作人</th><th>权限节点</th><th>详情</th><th class="pe-3 text-end">时间</th></tr></thead>
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr><th class="ps-3">操作人</th><th>动作标识</th><th>操作摘要</th><th class="pe-3 text-end">时间 / IP</th></tr>
+      </thead>
       <tbody>
         {{ range .Dash.RecentLogs }}
         <tr>
-          <td class="ps-3 fw-medium">{{ .OperatorName }}</td>
-          <td><code class="small">{{ .PermissionCode }}</code></td>
+          <td class="ps-3 fw-semibold text-nowrap">{{ .OperatorName }}</td>
+          <td class="text-nowrap"><code style="font-size:11px;">{{ .Action }}</code></td>
           <td>{{ .Detail }}</td>
-          <td class="pe-3 text-end text-muted forum-num">{{ formatTime .CreatedAt }}</td>
+          <td class="pe-3 text-end text-muted forum-num text-nowrap">
+            <div>{{ formatTime .CreatedAt }}</div>
+            <div style="font-size:10.5px;">{{ .IP }}</div>
+          </td>
         </tr>
         {{ else }}
-        <tr><td colspan="4" class="text-center py-4 text-muted">暂无操作记录</td></tr>
+        <tr><td colspan="4" class="text-center py-4 text-muted">暂无后台管理操作记录</td></tr>
         {{ end }}
       </tbody>
     </table>

@@ -121,7 +121,7 @@ func (h *Handler) Profile(c *gin.Context) {
 	c.HTML(http.StatusOK, "front/profile.html", data)
 }
 
-// Settings 渲染当前登录用户的账号设置页面。
+// Settings 渲染当前登录用户的账号设置页面（含个人资料、头衔/等级/勋章成就管理、装扮及登录安全）。
 func (h *Handler) Settings(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	if user == nil {
@@ -134,10 +134,34 @@ func (h *Handler) Settings(c *gin.Context) {
 
 	data := h.BaseData(c, "账号设置", "settings")
 	data["ProfileUser"] = user
+	data["LevelProgress"] = user.LevelProgress()
 	data["DefaultAvatars"] = model.DefaultAvatars
 	data["DefaultCovers"] = model.DefaultCovers
 	data["AvatarEffectiveCost"] = model.EffectiveUploadCost(siteCfg.AvatarUploadCoins, lvInfo.AvatarDiscount)
 	data["CoverEffectiveCost"] = model.EffectiveUploadCost(siteCfg.CoverUploadCoins, lvInfo.CoverDiscount)
+
+	if h.engagementSvc != nil {
+		achs := h.engagementSvc.SyncAndListAchievements(ctx, user)
+		unlockedCnt := 0
+		for _, a := range achs {
+			if a.Unlocked {
+				unlockedCnt++
+			}
+		}
+		data["Achievements"] = achs
+		data["UnlockedAchievementCount"] = unlockedCnt
+	}
+	if h.coinSvc != nil {
+		for _, item := range h.coinSvc.ListActiveShopItems(ctx) {
+			if item.Code == "custom_role" {
+				cp := item
+				data["CustomRoleItem"] = &cp
+				data["CustomRoleMinLen"] = cp.ConfigInt("min_len", 2)
+				data["CustomRoleMaxLen"] = cp.ConfigInt("max_len", 8)
+				break
+			}
+		}
+	}
 	c.HTML(http.StatusOK, "front/settings.html", data)
 }
 

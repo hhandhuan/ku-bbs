@@ -8,12 +8,9 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/redis/go-redis/v9"
 )
-
-const captchaTTL = 5 * time.Minute
 
 type CaptchaChallenge struct {
 	ID         string `json:"id"`
@@ -45,7 +42,7 @@ func cryptoInt(max int) int {
 func (s *CaptchaService) Generate(ctx context.Context) (*CaptchaChallenge, error) {
 	expr, answer := generateArithmeticExpr()
 	id := generateToken(16)
-	if err := s.rdb.Set(ctx, "kubbs:captcha:"+id, strconv.Itoa(answer), captchaTTL).Err(); err != nil {
+	if err := s.rdb.Set(ctx, "kubbs:captcha:"+id, strconv.Itoa(answer), CaptchaTTL).Err(); err != nil {
 		return nil, err
 	}
 	svg := renderArithmeticSVG(expr)

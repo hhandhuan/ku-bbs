@@ -41,14 +41,18 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 	username = strings.TrimSpace(username)
 	email = strings.TrimSpace(strings.ToLower(email))
 	inviteCode = strings.TrimSpace(strings.ToUpper(inviteCode))
-	if len([]rune(username)) < 2 || len([]rune(username)) > 16 || len(password) < 6 {
-		return nil, "", fmt.Errorf("%w: 用户名需 2~16 字，密码至少 6 位", ErrInvalidInput)
+	if len([]rune(username)) < model.UsernameMinRunes || len([]rune(username)) > model.UsernameMaxRunes || len(password) < model.PasswordMinLen {
+		return nil, "", fmt.Errorf("%w: 用户名需 %d~%d 字，密码至少 %d 位", ErrInvalidInput, model.UsernameMinRunes, model.UsernameMaxRunes, model.PasswordMinLen)
 	}
 
-	if s.siteSvc != nil && !s.siteSvc.GetConfig(ctx).AllowRegister {
+	siteCfg := DefaultSiteConfig("")
+	if s.siteSvc != nil {
+		siteCfg = s.siteSvc.GetConfig(ctx)
+	}
+	if !siteCfg.AllowRegister {
 		return nil, "", fmt.Errorf("%w: 当前社区已暂停新用户注册", ErrForbidden)
 	}
-	requireInvite := s.siteSvc != nil && s.siteSvc.GetConfig(ctx).RequireInviteCode
+	requireInvite := siteCfg.RequireInviteCode
 	if requireInvite && inviteCode == "" {
 		return nil, "", fmt.Errorf("%w: 当前社区已开启邀请码注册，请填写有效邀请码", ErrInvalidInput)
 	}
@@ -70,19 +74,26 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 	now := time.Now()
 	defaultAvatar := model.DefaultAvatars[int(now.UnixNano()%int64(len(model.DefaultAvatars)))].Path
 	defaultCover := model.DefaultCovers[int(now.UnixNano()%int64(len(model.DefaultCovers)))].Path
+	roleTitle := strings.TrimSpace(siteCfg.DefaultRoleTitle)
+	if roleTitle == "" {
+		roleTitle = "注册会员"
+	}
+	initCoins := uint(max(0, siteCfg.RegisterCoins))
+	initRep := uint(max(0, siteCfg.RegisterReputation))
+
 	user := model.User{
 		Username:     username,
 		Email:        email,
 		PasswordHash: string(hash),
 		Avatar:       defaultAvatar,
 		Cover:        defaultCover,
-		CoverPosY:    50,
-		RoleTitle:    "注册会员",
-		Bio:          "这位坛友很低调，还没有填写个人简介。",
-		Signature:    "Sent from KuBBS v2.0",
-		Coins:        80,
-		Reputation:   5,
-		Status:       1,
+		CoverPosY:    model.DefaultCoverPosY,
+		RoleTitle:    roleTitle,
+		Bio:          siteCfg.DefaultUserBio,
+		Signature:    siteCfg.DefaultUserSignature,
+		Coins:        initCoins,
+		Reputation:   initRep,
+		Status:       model.UserStatusNormal,
 		LastLoginAt:  &now,
 		CreatedAt:    now,
 		UpdatedAt:    now,
@@ -110,14 +121,17 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 				return fmt.Errorf("%w: 邀请码已被他人抢先使用", ErrConflict)
 			}
 		}
-		return tx.Create(&model.CoinLog{
-			UserID:       user.ID,
-			Delta:        80,
-			BalanceAfter: 80,
-			BizType:      "register",
-			Reason:       "新会员注册赠送铜币",
-			CreatedAt:    now,
-		}).Error
+		if initCoins > 0 {
+			return tx.Create(&model.CoinLog{
+				UserID:       user.ID,
+				Delta:        int(initCoins),
+				BalanceAfter: initCoins,
+				BizType:      "register",
+				Reason:       "新会员注册赠送铜币",
+				CreatedAt:    now,
+			}).Error
+		}
+		return nil
 	}); err != nil {
 		return nil, "", err
 	}
@@ -143,7 +157,7 @@ func (s *AuthService) Login(ctx context.Context, account, password string) (*mod
 	if err != nil {
 		return nil, "", err
 	}
-	if user.Status == 3 {
+	if user.IsBanned() {
 		return nil, "", fmt.Errorf("%w: 账号已被封禁", ErrForbidden)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
@@ -166,14 +180,23 @@ func (s *AuthService) Login(ctx context.Context, account, password string) (*mod
 
 // Logout 从 Redis 中删除指定会话以注销用户登录状态。
 func (s *AuthService) Logout(ctx context.Context, sid string) error {
-	if sid == "" {
+	if sid == "" || s.rdb == nil {
 		return nil
+	}
+	if raw, err := s.rdb.Get(ctx, "kubbs:sess:"+sid).Bytes(); err == nil {
+		var payload sessionPayload
+		if json.Unmarshal(raw, &payload) == nil && payload.UserID > 0 {
+			_ = s.rdb.SRem(ctx, userSessionsKey(payload.UserID), sid).Err()
+		}
 	}
 	return s.rdb.Del(ctx, "kubbs:sess:"+sid).Err()
 }
 
-// GetUserBySession 根据 Redis 会话 ID 查询并加载当前登录用户信息及其佩戴勋章。
+// GetUserBySession 根据 Redis 会话 ID 查询并加载当前登录用户信息，若账号已被封禁则立即销毁会话。
 func (s *AuthService) GetUserBySession(ctx context.Context, sid string) (*model.User, error) {
+	if s.rdb == nil || sid == "" {
+		return nil, ErrNotFound
+	}
 	raw, err := s.rdb.Get(ctx, "kubbs:sess:"+sid).Bytes()
 	if err != nil {
 		return nil, err
@@ -185,6 +208,10 @@ func (s *AuthService) GetUserBySession(ctx context.Context, sid string) (*model.
 	var user model.User
 	if err := s.db.WithContext(ctx).First(&user, payload.UserID).Error; err != nil {
 		return nil, err
+	}
+	if user.IsBanned() {
+		_ = s.Logout(ctx, sid)
+		return nil, fmt.Errorf("%w: 账号已被封禁", ErrForbidden)
 	}
 	return &user, nil
 }
@@ -266,8 +293,8 @@ func (s *AuthService) UpdateCover(ctx context.Context, userID uint64, cover stri
 
 // ChangePassword 验证原密码后将用户登录密码更新为新的 bcrypt 哈希值。
 func (s *AuthService) ChangePassword(ctx context.Context, userID uint64, oldPwd, newPwd string) error {
-	if len(newPwd) < 6 {
-		return fmt.Errorf("%w: 新密码长度不能少于 6 位", ErrInvalidInput)
+	if len(newPwd) < model.PasswordMinLen {
+		return fmt.Errorf("%w: 新密码长度不能少于 %d 位", ErrInvalidInput, model.PasswordMinLen)
 	}
 	if oldPwd == newPwd {
 		return fmt.Errorf("%w: 新密码不能与原密码相同", ErrInvalidInput)
@@ -345,11 +372,117 @@ func (s *AuthService) GetActiveUsers(ctx context.Context, limit int) ([]model.Us
 	return users, err
 }
 
-// createSession 生成随机令牌并将用户会话信息写入 Redis。
+// UserSuggestion 表示编辑器 @ 提及补全返回的单条候选用户信息。
+type UserSuggestion struct {
+	Username  string `json:"username"`
+	Avatar    string `json:"avatar"`
+	RoleTitle string `json:"role_title"`
+	Tag       string `json:"tag,omitempty"`
+}
+
+// SuggestUsers 按前缀或关键字检索可被 @ 提及的活跃用户，并优先推荐同帖作者与近期参与回复的坛友。
+func (s *AuthService) SuggestUsers(ctx context.Context, keyword string, threadID, excludeUserID uint64, limit int) []UserSuggestion {
+	if limit <= 0 || limit > 12 {
+		limit = 8
+	}
+	kw := strings.TrimSpace(keyword)
+	kwLower := strings.ToLower(kw)
+
+	seen := make(map[uint64]struct{}, limit+2)
+	if excludeUserID > 0 {
+		seen[excludeUserID] = struct{}{}
+	}
+	out := make([]UserSuggestion, 0, limit)
+
+	appendUser := func(u model.User, tag string) {
+		if len(out) >= limit || u.ID == 0 || u.IsBanned() {
+			return
+		}
+		if _, ok := seen[u.ID]; ok {
+			return
+		}
+		if kwLower != "" && !strings.Contains(strings.ToLower(u.Username), kwLower) {
+			return
+		}
+		seen[u.ID] = struct{}{}
+		out = append(out, UserSuggestion{
+			Username:  u.Username,
+			Avatar:    u.AvatarURL(),
+			RoleTitle: u.RoleTitle,
+			Tag:       tag,
+		})
+	}
+
+	if threadID > 0 {
+		var thread model.Thread
+		if err := s.db.WithContext(ctx).Select("id, user_id").Where("id = ? AND deleted_at IS NULL", threadID).First(&thread).Error; err == nil {
+			priorityIDs := []uint64{thread.UserID}
+			var replyUserIDs []uint64
+			_ = s.db.WithContext(ctx).Model(&model.Reply{}).
+				Where("thread_id = ? AND deleted_at IS NULL", threadID).
+				Order("id DESC").Limit(30).Pluck("user_id", &replyUserIDs).Error
+			priorityIDs = append(priorityIDs, replyUserIDs...)
+
+			var pUsers []model.User
+			if err := s.db.WithContext(ctx).
+				Select("id, username, avatar, role_title, status").
+				Where("id IN ? AND status != ?", priorityIDs, model.UserStatusBanned).
+				Find(&pUsers).Error; err == nil {
+				uMap := make(map[uint64]model.User, len(pUsers))
+				for _, u := range pUsers {
+					uMap[u.ID] = u
+				}
+				for _, uid := range priorityIDs {
+					if u, ok := uMap[uid]; ok {
+						tag := "本帖坛友"
+						if uid == thread.UserID {
+							tag = "楼主"
+						}
+						appendUser(u, tag)
+					}
+				}
+			}
+		}
+	}
+
+	if len(out) < limit {
+		q := s.db.WithContext(ctx).Model(&model.User{}).
+			Select("id, username, avatar, role_title, status").
+			Where("status != ?", model.UserStatusBanned)
+		if len(seen) > 0 {
+			exclude := make([]uint64, 0, len(seen))
+			for id := range seen {
+				exclude = append(exclude, id)
+			}
+			q = q.Where("id NOT IN ?", exclude)
+		}
+		if kw != "" {
+			escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(kw)
+			q = q.Where("username LIKE ?", escaped+"%")
+		}
+		var more []model.User
+		if err := q.Order("reputation DESC, id ASC").Limit(limit - len(out)).Find(&more).Error; err == nil {
+			for _, u := range more {
+				appendUser(u, "")
+			}
+		}
+	}
+	return out
+}
+
+// createSession 生成随机令牌并将用户会话信息写入 Redis，同时记录到用户会话集合以便封禁时批量吊销。
 func (s *AuthService) createSession(ctx context.Context, userID uint64) (string, error) {
 	sid := generateToken(24)
+	if s.rdb == nil {
+		return sid, nil
+	}
 	data, _ := json.Marshal(sessionPayload{UserID: userID})
-	if err := s.rdb.Set(ctx, "kubbs:sess:"+sid, data, s.sessionTTL).Err(); err != nil {
+	pipe := s.rdb.Pipeline()
+	pipe.Set(ctx, "kubbs:sess:"+sid, data, s.sessionTTL)
+	uKey := userSessionsKey(userID)
+	pipe.SAdd(ctx, uKey, sid)
+	pipe.Expire(ctx, uKey, s.sessionTTL)
+	if _, err := pipe.Exec(ctx); err != nil {
 		return "", err
 	}
 	return sid, nil

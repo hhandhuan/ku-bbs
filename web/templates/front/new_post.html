@@ -58,8 +58,8 @@
                 {{ end }}
               </div>
             </div>
-            {{ template "md_toolbar.html" (dict "Target" "editorContent" "Preview" "editorPreviewBox" "ShowClearDraft" (not .IsEdit)) }}
-            <textarea id="editorContent" class="form-control forum-editor-textarea js-md-editor" rows="12" placeholder="写下你的详细内容、代码片段或问题背景..." required>{{ if .IsEdit }}{{ .Thread.ContentMD }}{{ end }}</textarea>
+            {{ template "md_toolbar.html" (dict "Target" "editorContent" "Preview" "editorPreviewBox" "ShowClearDraft" (not .IsEdit) "AllowHidden" true "HintID" "editorPasteHint" "HintText" "支持粘贴截图 / 拖拽传图 / @提及") }}
+            <textarea id="editorContent" class="form-control forum-editor-textarea js-md-editor" {{ if .IsEdit }}data-thread-id="{{ .Thread.ID }}"{{ end }} rows="12" placeholder="写下你的详细内容、代码片段或问题背景（可直接粘贴截图或拖拽图片至此处）..." required>{{ if .IsEdit }}{{ .Thread.ContentMD }}{{ end }}</textarea>
             <div id="editorPreviewBox" class="forum-md-preview forum-post-content d-none"></div>
           </div>
 

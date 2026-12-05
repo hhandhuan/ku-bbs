@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -60,13 +61,18 @@ func (h *Handler) APISaveSecurity(c *gin.Context) {
 
 // APIUploadBrandAsset 处理上传站点品牌图标资源的后台接口请求。
 func (h *Handler) APIUploadBrandAsset(c *gin.Context) {
+	maxKB := h.uploadCfg.MaxBrandKB
+	if maxKB <= 0 {
+		maxKB = 1024
+	}
 	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
-		MaxBytes:      1 << 20, // 1MB
+		UploadDir:     h.uploadCfg.Dir,
+		MaxBytes:      maxKB << 10,
 		SubDirs:       []string{"site"},
 		AllowSVG:      true,
 		AllowICO:      true,
-		MissingErrMsg: "请选择要上传的图标文件（不超过 1MB）",
-		SizeErrMsg:    "图标文件不能超过 1MB",
+		MissingErrMsg: fmt.Sprintf("请选择要上传的图标文件（不超过 %dKB）", maxKB),
+		SizeErrMsg:    fmt.Sprintf("图标文件不能超过 %dKB", maxKB),
 		TypeErrMsg:    "仅支持 PNG / SVG / ICO / WebP / JPG 格式图标",
 	})
 	if err != nil {

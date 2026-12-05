@@ -256,3 +256,42 @@ func (h *Handler) PreviewMarkdown(c *gin.Context) {
 	}
 	handler.JSONOk(c, gin.H{"html": h.forumSvc.RenderPreviewHTML(req.Content)})
 }
+
+// ModerateThread 处理帖子详情页版主或管理员发起的快捷版务管理请求（置顶/加精/锁定/移动版块/删除）。
+func (h *Handler) ModerateThread(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	var req struct {
+		Action          string `json:"action" binding:"required"`
+		TargetBoardSlug string `json:"target_board_slug"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	boardSlug, err := h.forumSvc.ModerateThreadFront(c.Request.Context(), h.rbacSvc, user, id, req.Action, req.TargetBoardSlug, c.ClientIP())
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"ok": true, "board_slug": boardSlug})
+}
+
+// ModerateReply 处理版主或管理员在帖子详情页快捷移除违规楼层的请求。
+func (h *Handler) ModerateReply(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	if err := h.forumSvc.ModerateReplyFront(c.Request.Context(), h.rbacSvc, user, id, c.ClientIP()); err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"ok": true})
+}

@@ -1,52 +1,82 @@
 {{ define "admin_content" }}
-<section class="forum-card mb-3">
-  <div class="forum-card-header fw-semibold">回收站 - 已软删除的主题（最近 50 条）</div>
+<section class="forum-card">
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs">
+      <li class="nav-item">
+        <a class="nav-link {{ if ne .RecycleTab "replies" }}active{{ end }}" href="/admin/recycle?tab=threads">
+          已删主题 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ len .DeletedThreads }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ if eq .RecycleTab "replies" }}active{{ end }}" href="/admin/recycle?tab=replies">
+          已删回复 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ len .DeletedReplies }}</span>
+        </a>
+      </li>
+    </ul>
+    <div class="pe-2 pb-1">
+      <input type="search" id="adminRecycleSearch" class="form-control form-control-sm" placeholder="筛选标题 / 内容 / 作者..." style="width:200px;">
+    </div>
+  </div>
+
+  <div class="px-3 py-2 border-bottom small text-muted" style="background:var(--f-surface-subtle);">
+    <i class="bi bi-info-circle me-1 text-primary"></i>「恢复」会将内容重新上架并自动回补版块/主题计数；「彻底删除」将物理清除该记录及其点赞、投票、收藏等关联数据，不可恢复。
+  </div>
+
+  {{ if ne .RecycleTab "replies" }}
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">主题</th><th>版块 / 作者</th><th>删除时间</th><th class="pe-3 text-end">操作</th></tr></thead>
-      <tbody>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr><th class="ps-3">已删主题</th><th>原属版块 / 作者</th><th>删除时间</th><th class="pe-3 text-end">操作</th></tr>
+      </thead>
+      <tbody id="adminRecycleTbody">
         {{ range .DeletedThreads }}
-        <tr>
-          <td class="ps-3 fw-medium">#{{ .ID }} {{ .Title }}</td>
-          <td>{{ .Board.Name }} · <span class="text-muted">{{ .Author.Username }}</span></td>
+        <tr class="js-recycle-row" data-search="{{ .ID }} {{ .Title }} {{ .Board.Name }} {{ .Author.Username }}">
+          <td class="ps-3">
+            <div class="fw-semibold">#{{ .ID }} {{ .Title }}</div>
+            <div class="text-muted forum-num" style="font-size:11px;">发布于 {{ formatTime .CreatedAt }} · {{ .RepliesCount }} 回复</div>
+          </td>
+          <td class="text-nowrap">
+            <div>{{ .Board.Name }}</div>
+            <div class="text-muted" style="font-size:11.5px;">@{{ .Author.Username }}</div>
+          </td>
           <td class="text-muted forum-num text-nowrap">{{ formatTime .DeletedAt }}</td>
           <td class="pe-3 text-end text-nowrap">
-            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-recycle-action" data-type="thread" data-id="{{ .ID }}" data-action="restore" data-label="{{ .Title }}">恢复</button>
+            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-recycle-action" data-type="thread" data-id="{{ .ID }}" data-action="restore" data-label="{{ .Title }}">恢复上架</button>
             <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-recycle-action" data-type="thread" data-id="{{ .ID }}" data-action="purge" data-label="{{ .Title }}">彻底删除</button>
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="4" class="text-center py-4 text-muted">回收站中暂无已删除主题</td></tr>
+        <tr><td colspan="4" class="text-center py-5 text-muted">回收站中暂无已删除主题</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
-</section>
-
-<section class="forum-card">
-  <div class="forum-card-header fw-semibold">回收站 - 已软删除的回复（最近 50 条）</div>
+  {{ else }}
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">回复摘要 / 所属主题</th><th>作者</th><th>删除时间</th><th class="pe-3 text-end">操作</th></tr></thead>
-      <tbody>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr><th class="ps-3">已删回复摘要 / 所属主题</th><th>发言作者</th><th>删除时间</th><th class="pe-3 text-end">操作</th></tr>
+      </thead>
+      <tbody id="adminRecycleTbody">
         {{ range .DeletedReplies }}
-        <tr>
-          <td class="ps-3">
-            <div>#{{ .FloorNum }}楼：{{ truncate .ContentMD 80 }}</div>
-            <div class="text-muted" style="font-size:11px;">所属主题：{{ .Thread.Title }}</div>
+        <tr class="js-recycle-row" data-search="{{ .ID }} {{ .ContentMD }} {{ .Thread.Title }} {{ .Author.Username }}">
+          <td class="ps-3" style="max-width:400px;">
+            <div class="fw-medium">#{{ .FloorNum }}楼：{{ truncate .ContentMD 90 }}</div>
+            <div class="text-muted text-truncate mt-1" style="font-size:11.5px;">所属主题：<a href="/t/{{ .ThreadID }}" target="_blank" class="text-muted">{{ .Thread.Title }}</a></div>
           </td>
-          <td class="text-nowrap">{{ .Author.Username }}</td>
+          <td class="text-nowrap">@{{ .Author.Username }}</td>
           <td class="text-muted forum-num text-nowrap">{{ formatTime .DeletedAt }}</td>
           <td class="pe-3 text-end text-nowrap">
-            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-recycle-action" data-type="reply" data-id="{{ .ID }}" data-action="restore" data-label="#{{ .FloorNum }}楼回复">恢复</button>
+            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 js-recycle-action" data-type="reply" data-id="{{ .ID }}" data-action="restore" data-label="#{{ .FloorNum }}楼回复">恢复楼层</button>
             <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-recycle-action" data-type="reply" data-id="{{ .ID }}" data-action="purge" data-label="#{{ .FloorNum }}楼回复">彻底删除</button>
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="4" class="text-center py-4 text-muted">回收站中暂无已删除回复</td></tr>
+        <tr><td colspan="4" class="text-center py-5 text-muted">回收站中暂无已删除回复</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
+  {{ end }}
 </section>
 {{ end }}

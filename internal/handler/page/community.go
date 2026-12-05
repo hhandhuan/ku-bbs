@@ -22,7 +22,7 @@ func (h *Handler) Leaderboard(c *gin.Context) {
 	data := h.BaseData(c, "社区荣誉排行榜", "leaderboard")
 	data["ActiveTab"] = tab
 	if h.engagementSvc != nil {
-		data["Entries"] = h.engagementSvc.GetLeaderboard(ctx, tab, 30)
+		data["Entries"] = h.engagementSvc.GetLeaderboard(ctx, tab, model.LeaderboardDefaultLimit)
 		data["WeeklyTopRanks"] = h.engagementSvc.GetWeeklyTopRanks(ctx)
 	}
 	c.HTML(http.StatusOK, "front/leaderboard.html", data)

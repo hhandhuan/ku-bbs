@@ -1,7 +1,17 @@
 server:
   addr: ":8080"
   mode: "debug" # debug | release
+  log_level: "" # debug | info | warn | error（留空随 mode 自动切换）
   site_name: "KuBBS 社区"
+  trusted_proxies:
+    - "127.0.0.1"
+    - "::1"
+  read_header_timeout_sec: 10
+  shutdown_timeout_sec: 10
+  flush_views_sec: 60
+  clean_online_sec: 300
+  online_window_minutes: 15
+  view_dedup_minutes: 30
 
 mysql:
   dsn: "root:@tcp(127.0.0.1:3306)/kubbsv2?charset=utf8mb4&parseTime=true&loc=Local"
@@ -21,3 +31,22 @@ session:
   cookie_name: "kubbs_sid"
   ttl_hours: 168 # 7 days
   secure_cookie: false
+
+upload:
+  dir: "web/static/uploads"
+  max_post_image_mb: 5
+  max_avatar_mb: 2
+  max_cover_mb: 5
+  max_brand_kb: 1024
+  max_achievement_kb: 512
+
+rate_limit:
+  captcha:  { max: 30, window_sec: 60 }
+  register: { max: 5,  window_sec: 60 }
+  login:    { max: 10, window_sec: 60 }
+  post:     { max: 3,  window_sec: 300 }
+  reply:    { max: 10, window_sec: 60 }
+  upload:   { max: 20, window_sec: 300 }
+  avatar:   { max: 5,  window_sec: 300 }
+  cover:    { max: 5,  window_sec: 300 }
+  report:   { max: 10, window_sec: 300 }

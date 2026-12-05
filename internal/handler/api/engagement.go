@@ -7,6 +7,7 @@ import (
 
 	"kubbsv2/internal/handler"
 	"kubbsv2/internal/middleware"
+	"kubbsv2/internal/model"
 	"kubbsv2/internal/service"
 )
 
@@ -69,6 +70,22 @@ func (h *Handler) ClaimDailyTask(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"reward_coins": coins, "reward_rep": rep, "balance": balance})
 }
 
+// UnlockThreadContent 处理使用铜币解锁主题隐藏内容的 JSON API 请求。
+func (h *Handler) UnlockThreadContent(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	balance, spent, err := h.coinSvc.UnlockThreadContent(c.Request.Context(), user.ID, id)
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"balance": balance, "spent": spent})
+}
+
 // TipThread 处理使用金币打赏主题的 JSON API 请求。
 func (h *Handler) TipThread(c *gin.Context) {
 	user := middleware.CurrentUser(c)
@@ -92,7 +109,7 @@ func (h *Handler) TipThread(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"tips_total": totalTips, "balance": balance})
 }
 
-// TipReply 处理使用金币打赏回复的 JSON API 请求。
+// TipReply 处理使用铜币打赏回复的 JSON API 请求，未指定金额时使用默认打赏额度。
 func (h *Handler) TipReply(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
@@ -100,7 +117,14 @@ func (h *Handler) TipReply(c *gin.Context) {
 		handler.JSONErr(c, service.ErrInvalidInput)
 		return
 	}
-	totalTips, balance, err := h.coinSvc.TipReply(c.Request.Context(), user.ID, id, 5)
+	var req struct {
+		Amount int `json:"amount"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if req.Amount == 0 {
+		req.Amount = model.DefaultReplyTipCoins
+	}
+	totalTips, balance, err := h.coinSvc.TipReply(c.Request.Context(), user.ID, id, req.Amount)
 	if err != nil {
 		handler.JSONErr(c, err)
 		return

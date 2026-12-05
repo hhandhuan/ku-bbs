@@ -1,45 +1,122 @@
 {{ define "admin_content" }}
 <section class="forum-card">
-  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span class="fw-semibold">主题内容审核与管理</span>
-    <form action="/admin/threads" method="get" class="d-flex gap-1">
-      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索主题标题..." style="width:180px;">
-      <button type="submit" class="btn btn-sm forum-btn-ghost">搜索</button>
-    </form>
+  <!-- 顶部状态 Tab 与检索栏 -->
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs">
+      <li class="nav-item"><a class="nav-link {{ if or (eq .ThreadState "") (eq .ThreadState "all") }}active{{ end }}" href="/admin/threads?state=all&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}">全部主题</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .ThreadState "pinned" }}active{{ end }}" href="/admin/threads?state=pinned&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}">已置顶</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .ThreadState "digest" }}active{{ end }}" href="/admin/threads?state=digest&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}">精华帖</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .ThreadState "locked" }}active{{ end }}" href="/admin/threads?state=locked&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}">已锁定</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .ThreadState "bounty" }}active{{ end }}" href="/admin/threads?state=bounty&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}">悬赏帖</a></li>
+    </ul>
+    <span class="small text-muted pe-3 pb-1 forum-num">匹配共 <strong>{{ .TotalThreads }}</strong> 篇</span>
   </div>
+
+  <form action="/admin/threads" method="get" class="admin-filter-bar d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <input type="hidden" name="state" value="{{ .ThreadState }}">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <select name="board_id" class="form-select form-select-sm" style="width:170px;" onchange="this.form.submit()">
+        <option value="0">全部版块</option>
+        {{ range .AllBoards }}
+        <option value="{{ .ID }}" {{ if eq .ID $.BoardFilterID }}selected{{ end }}>{{ .Name }}{{ if .IsHidden }} (隐){{ end }}</option>
+        {{ end }}
+      </select>
+      <div class="d-flex gap-1">
+        <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索主题标题或作者昵称..." style="width:210px;">
+        <button type="submit" class="btn btn-sm forum-btn-primary">查询</button>
+      </div>
+      {{ if or .AdminQuery (gt .BoardFilterID 0) (and (ne .ThreadState "") (ne .ThreadState "all")) }}
+      <a href="/admin/threads" class="btn btn-sm forum-btn-ghost">重置筛选</a>
+      {{ end }}
+    </div>
+  </form>
+
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">主题</th><th>版块 / 作者</th><th>状态</th><th class="pe-3 text-end">审核操作</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr>
+          <th class="ps-3">主题与互动数据</th>
+          <th>版块 / 作者</th>
+          <th>当前标记</th>
+          <th class="pe-3 text-end">审核操作</th>
+        </tr>
+      </thead>
       <tbody>
         {{ range .Threads }}
         <tr>
-          <td class="ps-3">
-            <a href="/t/{{ .ID }}" target="_blank" class="fw-medium">{{ .Title }}</a>
-            <div class="text-muted forum-num" style="font-size:11px;">#{{ .ID }} · {{ formatTime .CreatedAt }} · {{ .RepliesCount }}回 / {{ .ViewsCount }}阅</div>
+          <td class="ps-3" style="max-width:360px;">
+            <a href="/t/{{ .ID }}" target="_blank" class="fw-semibold d-block text-truncate" title="{{ .Title }}">{{ .Title }}</a>
+            <div class="text-muted forum-num mt-1" style="font-size:11.5px;">
+              #{{ .ID }} · {{ formatTime .CreatedAt }} · {{ .RepliesCount }} 回复 / {{ .ViewsCount }} 浏览 / {{ .LikesCount }} 赞
+            </div>
           </td>
-          <td>
-            <div>{{ .Board.Name }}</div>
-            <div class="text-muted" style="font-size:11px;">{{ .Author.Username }}</div>
+          <td class="text-nowrap">
+            <a href="/b/{{ .Board.Slug }}" target="_blank" class="fw-medium text-decoration-none">{{ .Board.Name }}</a>
+            <div class="text-muted" style="font-size:11.5px;">
+              <a href="/u/{{ .Author.Username }}" target="_blank" class="text-muted text-decoration-none">@{{ .Author.Username }}</a>
+            </div>
           </td>
-          <td>
-            {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
-            {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
-            {{ if .IsLocked }}<span class="f-badge f-badge-hot">锁定</span>{{ end }}
+          <td class="text-nowrap">
+            {{ if and (not .IsPinned) (not .IsDigest) (not .IsLocked) (eq .BountyCoins 0) }}
+            <span class="text-muted">普通</span>
+            {{ else }}
+              {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
+              {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
+              {{ if .IsLocked }}<span class="f-badge f-badge-hot">锁定</span>{{ end }}
+              {{ if gt .BountyCoins 0 }}
+              <span class="f-badge {{ if .BountyPaid }}f-badge-accepted{{ else }}f-badge-bounty{{ end }}">悬赏 {{ .BountyCoins }}</span>
+              {{ end }}
+            {{ end }}
           </td>
           <td class="pe-3 text-end">
-            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
-              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_pin">{{ if .IsPinned }}取消置顶{{ else }}置顶{{ end }}</button>
-              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_digest">{{ if .IsDigest }}取消精华{{ else }}精华{{ end }}</button>
-              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_lock">{{ if .IsLocked }}解锁{{ else }}锁定{{ end }}</button>
+            <div class="d-inline-flex gap-1 align-items-center justify-content-end">
+              <button type="button" class="btn btn-sm {{ if .IsPinned }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_pin">{{ if .IsPinned }}撤顶{{ else }}置顶{{ end }}</button>
+              <button type="button" class="btn btn-sm {{ if .IsDigest }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_digest">{{ if .IsDigest }}撤精{{ else }}精华{{ end }}</button>
+              <button type="button" class="btn btn-sm {{ if .IsLocked }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-action="toggle_lock">{{ if .IsLocked }}解锁{{ else }}锁定{{ end }}</button>
+              <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">移版</button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm small" style="max-height:280px;overflow-y:auto;">
+                  {{ $curBoardID := .BoardID }}
+                  {{ $curThreadID := .ID }}
+                  {{ range $.AllBoards }}
+                  {{ if and (ne .ID $curBoardID) (not .IsHidden) }}
+                  <li>
+                    <button type="button" class="dropdown-item js-mod-thread" data-id="{{ $curThreadID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
+                      移至「{{ .Name }}」
+                    </button>
+                  </li>
+                  {{ end }}
+                  {{ end }}
+                </ul>
+              </div>
               <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-mod-thread" data-id="{{ .ID }}" data-title="{{ .Title }}" data-action="delete">删除</button>
             </div>
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="4" class="text-center py-4 text-muted">暂无主题</td></tr>
+        <tr><td colspan="4" class="text-center py-5 text-muted">没有找到符合筛选条件的主题</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
+
+  {{ if gt .TotalPages 1 }}
+  <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="text-muted small">第 {{ .Page }} / {{ .TotalPages }} 页（共 {{ .TotalThreads }} 篇）</span>
+    <nav aria-label="后台主题分页">
+      <ul class="pagination pagination-sm forum-pagination mb-0">
+        <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/admin/threads?state={{ .ThreadState }}&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}&page={{ sub .Page 1 }}">上一页</a></li>
+        {{ range pageNumbers .Page .TotalPages }}
+          {{ if eq . 0 }}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+          {{ else }}
+          <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/admin/threads?state={{ $.ThreadState }}&board_id={{ $.BoardFilterID }}&q={{ $.AdminQuery }}&page={{ . }}">{{ . }}</a></li>
+          {{ end }}
+        {{ end }}
+        <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/admin/threads?state={{ .ThreadState }}&board_id={{ .BoardFilterID }}&q={{ .AdminQuery }}&page={{ add .Page 1 }}">下一页</a></li>
+      </ul>
+    </nav>
+  </div>
+  {{ end }}
 </section>
 {{ end }}

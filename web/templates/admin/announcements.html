@@ -1,59 +1,43 @@
 {{ define "admin_content" }}
-<section class="forum-card mb-3 p-3">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-    <span class="fw-semibold small"><i class="bi bi-send me-1"></i>发送系统消息</span>
-    <span class="small text-muted">全站广播采用「读扩散」模式，仅写入 1 条公告记录，不批量写表</span>
-  </div>
-  <form id="adminSendSysMsgForm" class="row g-2">
-    <div class="col-md-6">
-      <label for="sysMsgScope" class="form-label small text-muted mb-1">发送范围</label>
-      <select name="scope" id="sysMsgScope" class="form-select form-select-sm">
-        <option value="all" selected>全站广播（所有老用户可见，仅写 1 条记录）</option>
-        <option value="user">定向单发（指定单个用户）</option>
-      </select>
-    </div>
-    <div class="col-md-6 d-none" id="sysMsgTargetWrap">
-      <label for="sysMsgTargetUser" class="form-label small text-muted mb-1">目标用户名</label>
-      <input type="text" name="target_username" id="sysMsgTargetUser" class="form-control form-control-sm" placeholder="输入精确用户名，如 linus">
-    </div>
-    <div class="col-12">
-      <label for="sysMsgLink" class="form-label small text-muted mb-1">点击跳转路径（选填，留空则不显示「查看」按钮）</label>
-      <input type="text" name="link" id="sysMsgLink" class="form-control form-control-sm" value="" placeholder="如 /t/1 或 /shop，留空仅展示文案">
-    </div>
-    <div class="col-12">
-      <label for="sysMsgTitle" class="form-label small text-muted mb-1">消息标题</label>
-      <input type="text" name="title" id="sysMsgTitle" class="form-control form-control-sm" placeholder="如：社区升级维护通知 / 恭喜获得活动奖励" maxlength="160" required>
-    </div>
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <label for="sysMsgContent" class="form-label small text-muted mb-0">消息正文补充（选填，支持多行换行）</label>
-        <span class="small text-muted forum-num" id="sysMsgContentCount">0 / 500</span>
-      </div>
-      <textarea name="content" id="sysMsgContent" class="form-control form-control-sm" rows="4" maxlength="500" placeholder="选填补充说明文案，回车换行将在用户消息中心原样保留..."></textarea>
-    </div>
-    <div class="col-12 d-flex justify-content-end">
-      <button type="submit" class="btn btn-sm forum-btn-primary px-4">推送</button>
-    </div>
-  </form>
-</section>
-
 <section class="forum-card">
-  <div class="forum-card-header d-flex justify-content-between align-items-center">
-    <span class="fw-semibold">历史全站系统广播（最近 50 条）</span>
-    <span class="small text-muted">撤回后前台通知列表与未读红点将实时同步</span>
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs" id="adminAnnFilterTabs">
+      <li class="nav-item"><button type="button" class="nav-link active js-ann-filter" data-filter="all">全部广播 <span class="badge rounded-pill text-bg-secondary ms-1 forum-num">{{ len .Announcements }}</span></button></li>
+      <li class="nav-item"><button type="button" class="nav-link js-ann-filter" data-filter="active">生效中</button></li>
+      <li class="nav-item"><button type="button" class="nav-link js-ann-filter" data-filter="withdrawn">已撤回</button></li>
+    </ul>
+    <div class="pe-2 pb-1">
+      <button type="button" class="btn btn-sm forum-btn-primary" data-bs-toggle="modal" data-bs-target="#adminSysMsgModal">
+        <i class="bi bi-send me-1"></i>发送系统消息
+      </button>
+    </div>
   </div>
+
+  <div class="px-3 py-2 border-bottom small text-muted" style="background:var(--f-surface-subtle);">
+    <i class="bi bi-info-circle me-1 text-primary"></i>全站系统广播采用「读扩散」机制（仅写入 1 条公告记录，零写放大）；撤回后所有用户的消息中心与未读红点即时同步移除。
+  </div>
+
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">标题与内容</th><th>跳转链接</th><th>发布人</th><th>状态</th><th>发布时间</th><th class="pe-3 text-end">操作</th></tr></thead>
-      <tbody>
-        {{ range .Announcements }}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
         <tr>
-          <td class="ps-3">
-            <div class="fw-medium">{{ .Title }}</div>
-            {{ if .Content }}<div class="text-muted forum-preline-text mt-1" style="font-size:12px;">{{ .Content }}</div>{{ end }}
+          <th class="ps-3">广播标题与正文</th>
+          <th>附带跳转</th>
+          <th>发送人</th>
+          <th>状态</th>
+          <th>发送时间</th>
+          <th class="pe-3 text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="adminAnnTbody">
+        {{ range .Announcements }}
+        <tr class="js-ann-row" data-state="{{ if .IsActive }}active{{ else }}withdrawn{{ end }}">
+          <td class="ps-3" style="max-width:360px;">
+            <div class="fw-semibold">{{ .Title }}</div>
+            {{ if .Content }}<div class="text-muted forum-preline-text mt-1" style="font-size:11.5px;">{{ .Content }}</div>{{ end }}
           </td>
           <td class="text-nowrap">
-            {{ if and (ne .Link "") (ne .Link "/") }}<code style="font-size:11px;">{{ .Link }}</code>{{ else }}<span class="text-muted">无跳转</span>{{ end }}
+            {{ if and (ne .Link "") (ne .Link "/") }}<a href="{{ .Link }}" target="_blank" class="font-monospace" style="font-size:11.5px;">{{ .Link }}</a>{{ else }}<span class="text-muted">无跳转</span>{{ end }}
           </td>
           <td class="text-nowrap">{{ .SenderName }}</td>
           <td class="text-nowrap">
@@ -62,17 +46,70 @@
           <td class="text-muted forum-num text-nowrap">{{ formatTime .CreatedAt }}</td>
           <td class="pe-3 text-end">
             {{ if .IsActive }}
-            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-withdraw-ann" data-id="{{ .ID }}" data-title="{{ .Title }}">撤回</button>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-withdraw-ann" data-id="{{ .ID }}" data-title="{{ .Title }}">撤回广播</button>
             {{ else }}
             <span class="text-muted">—</span>
             {{ end }}
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="6" class="text-center py-4 text-muted">暂无全站系统广播记录</td></tr>
+        <tr><td colspan="6" class="text-center py-5 text-muted">暂无全站系统广播记录，点击右上角「发送系统消息」发起推送</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
 </section>
+
+<!-- 发送系统消息（全站广播 / 定向单发）Modal -->
+<div class="modal fade" id="adminSysMsgModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-bell-fill text-primary me-1"></i>发送系统消息</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminSendSysMsgForm">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="sysMsgScope" class="form-label small fw-medium mb-1">推送范围</label>
+              <select name="scope" id="sysMsgScope" class="form-select form-select-sm">
+                <option value="all" selected>全站系统广播（所有成员消息中心可见）</option>
+                <option value="user">定向单发（指定单个成员昵称）</option>
+              </select>
+            </div>
+            <div class="col-md-6 d-none" id="sysMsgTargetWrap">
+              <label for="sysMsgTargetUser" class="form-label small fw-medium mb-1">接收成员昵称 <span class="text-danger">*</span></label>
+              <input type="text" name="target_username" id="sysMsgTargetUser" class="form-control form-control-sm" placeholder="输入精确用户名，如 arvin">
+            </div>
+            <div class="col-12">
+              <label for="sysMsgTitle" class="form-label small fw-medium mb-1">消息标题 <span class="text-danger">*</span></label>
+              <input type="text" name="title" id="sysMsgTitle" class="form-control form-control-sm" placeholder="如：社区周末活动开启 / 重要维护提醒" maxlength="160" required>
+            </div>
+            <div class="col-12">
+              <label for="sysMsgLink" class="form-label small fw-medium mb-1">站内跳转路径（选填，留空则不显示跳转按钮）</label>
+              <input type="text" name="link" id="sysMsgLink" class="form-control form-control-sm font-monospace mb-1" placeholder="如 /t/1 或 /shop">
+              <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/shop">积分商城 (/shop)</button>
+                <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/leaderboard">排行榜 (/leaderboard)</button>
+                <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/boards">全部版块 (/boards)</button>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sysMsgContent" class="form-label small fw-medium mb-0">补充正文说明（选填，支持多行换行）</label>
+                <span class="small text-muted forum-num" id="sysMsgContentCount">0 / 500</span>
+              </div>
+              <textarea name="content" id="sysMsgContent" class="form-control form-control-sm" rows="4" maxlength="500" placeholder="填写详细活动规则或说明内容..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-send me-1"></i>确认推送</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {{ end }}

@@ -5,22 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
 )
 
 type ForumService struct {
-	db      *gorm.DB
-	rdb     *redis.Client
-	md      *MarkdownRenderer
-	siteSvc *SiteService
+	db              *gorm.DB
+	rdb             *redis.Client
+	md              *MarkdownRenderer
+	siteSvc         *SiteService
+	onlineWindow    time.Duration
+	viewDedupWindow time.Duration
 }
 
 type ThreadListFilter struct {
@@ -36,28 +37,39 @@ type ThreadListFilter struct {
 	PageSize        int
 }
 
-type CommunityStats struct {
-	TodayPosts  int64 `json:"today_posts"`
-	OnlineUsers int64 `json:"online_users"`
-	TotalPosts  int64 `json:"total_posts"`
-	TotalUsers  int64 `json:"total_users"`
-}
-
-type PollInput struct {
-	Title      string   `json:"title"`
-	IsMultiple bool     `json:"is_multiple"`
-	ExpireDays int      `json:"expire_days"`
-	Options    []string `json:"options"`
-}
-
 // NewForumService 创建论坛核心业务服务实例，整合数据库、Redis、Markdown 渲染与站点配置服务。
 func NewForumService(db *gorm.DB, rdb *redis.Client, md *MarkdownRenderer, siteSvc *SiteService) *ForumService {
-	return &ForumService{db: db, rdb: rdb, md: md, siteSvc: siteSvc}
+	return &ForumService{
+		db:              db,
+		rdb:             rdb,
+		md:              md,
+		siteSvc:         siteSvc,
+		onlineWindow:    DefaultOnlineWindow,
+		viewDedupWindow: DefaultViewDedupWindow,
+	}
 }
 
-// RenderPreviewHTML 将发帖或回复的 Markdown 原文渲染为安全过滤后的预览 HTML。
+// SetRuntimeWindows 配置在线活跃判定窗口与浏览去重窗口（分钟），小于等于 0 时保持默认值。
+func (s *ForumService) SetRuntimeWindows(onlineMin, dedupMin int) {
+	if onlineMin > 0 {
+		s.onlineWindow = time.Duration(onlineMin) * time.Minute
+	}
+	if dedupMin > 0 {
+		s.viewDedupWindow = time.Duration(dedupMin) * time.Minute
+	}
+}
+
+// siteCfg 读取当前站点配置，未注入 SiteService 时返回默认配置。
+func (s *ForumService) siteCfg(ctx context.Context) SiteConfig {
+	if s.siteSvc != nil {
+		return s.siteSvc.GetConfig(ctx)
+	}
+	return DefaultSiteConfig("")
+}
+
+// RenderPreviewHTML 将发帖或回复的 Markdown 原文渲染为安全过滤后的预览 HTML（含隐藏内容块预览卡片）。
 func (s *ForumService) RenderPreviewHTML(contentMD string) string {
-	return s.md.RenderSafeHTML(contentMD)
+	return RenderThreadContentForViewer(s.md, 0, contentMD, HiddenViewState{IsPreview: true})
 }
 
 // ListHomeCategories 按排序权重查询已启用且在首页展示的版块分类列表。
@@ -88,7 +100,7 @@ func (s *ForumService) ListBoards(ctx context.Context, userID uint64) ([]model.B
 	}
 
 	// Count today's threads per board
-	todayStart := time.Now().Truncate(24 * time.Hour)
+	todayStart := startOfLocalDay(time.Now())
 	type boardCount struct {
 		BoardID uint64
 		Cnt     int64
@@ -134,10 +146,13 @@ func (s *ForumService) GetBoardBySlug(ctx context.Context, slug string, userID u
 		_ = s.db.WithContext(ctx).Model(&model.BoardFollow{}).Where("user_id = ? AND board_id = ?", userID, b.ID).Count(&cnt).Error
 		b.Followed = cnt > 0
 	}
-	todayStart := time.Now().Truncate(24 * time.Hour)
+	todayStart := startOfLocalDay(time.Now())
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 		Where("board_id = ? AND deleted_at IS NULL AND created_at >= ?", b.ID, todayStart).
 		Count(&b.TodayCount).Error
+	tmp := []model.Board{b}
+	attachBoardModerators(ctx, s.db, tmp)
+	b.Moderators = tmp[0].Moderators
 	return &b, nil
 }
 
@@ -164,7 +179,7 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 	if f.Page < 1 {
 		f.Page = 1
 	}
-	if f.PageSize <= 0 || f.PageSize > 50 {
+	if f.PageSize <= 0 || f.PageSize > model.MaxListPageSize {
 		f.PageSize = 20
 	}
 
@@ -188,12 +203,13 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 		q = q.Where("threads.is_digest = 1")
 	}
 	if f.Hot {
-		q = q.Where("threads.replies_count >= 10 OR threads.views_count >= 100")
+		cfg := s.siteCfg(ctx)
+		q = q.Where("threads.replies_count >= ? OR threads.views_count >= ?", cfg.HotRepliesThreshold, cfg.HotViewsThreshold)
 	}
 	if kw := strings.TrimSpace(f.Keyword); kw != "" {
-		like := "%" + kw + "%"
+		like := "%" + escapeLikeKeyword(kw) + "%"
 		q = q.Joins("LEFT JOIN users u_search ON u_search.id = threads.user_id").
-			Where("threads.title LIKE ? OR threads.content_md LIKE ? OR u_search.username LIKE ?", like, like, like)
+			Where("threads.title LIKE ? OR threads.content_html LIKE ? OR u_search.username LIKE ?", like, like, like)
 	}
 
 	var total int64
@@ -210,7 +226,8 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 	}
 
 	var threads []model.Thread
-	err := q.Preload("Board").
+	err := q.Omit("ContentMD", "ContentHTML").
+		Preload("Board").
 		Preload("Author").
 		Preload("LastReplyUser").
 		Order(orderClause).
@@ -227,37 +244,12 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 	return threads, total, nil
 }
 
-// attachPollFlags 批量查询并回填主题列表是否包含投票的标记位。
-func (s *ForumService) attachPollFlags(ctx context.Context, threads []model.Thread) {
-	if len(threads) == 0 {
-		return
-	}
-	ids := make([]uint64, len(threads))
-	for i, t := range threads {
-		ids[i] = t.ID
-	}
-	var pollThreadIDs []uint64
-	_ = s.db.WithContext(ctx).Model(&model.Poll{}).
-		Where("thread_id IN ?", ids).
-		Pluck("thread_id", &pollThreadIDs).Error
-	if len(pollThreadIDs) == 0 {
-		return
-	}
-	pollSet := make(map[uint64]bool, len(pollThreadIDs))
-	for _, tid := range pollThreadIDs {
-		pollSet[tid] = true
-	}
-	for i := range threads {
-		threads[i].HasPoll = pollSet[threads[i].ID]
-	}
-}
-
 // GetThreadDetail 查询主题详情与分页回复列表，并附带当前浏览者的点赞与收藏状态。
 func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, viewerID uint64, sort string, page, pageSize int) (*model.Thread, []model.Reply, int64, int, bool, bool, error) {
 	if page < 1 {
 		page = 1
 	}
-	if pageSize <= 0 || pageSize > 100 {
+	if pageSize <= 0 || pageSize > model.MaxReplyPageSize {
 		pageSize = 20
 	}
 
@@ -352,18 +344,52 @@ func (s *ForumService) FindReplyPage(ctx context.Context, threadID uint64, floor
 	return int(before/int64(pageSize)) + 1
 }
 
-// CreateThread 校验输入与敏感词后在事务内创建主题、托管悬赏、创建投票、发放奖励并通知 @ 提及用户。
-func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlug, title, contentMD string, tags []string, pollIn *PollInput, bountyCoins uint) (*model.Thread, error) {
-	if bountyCoins != 0 && bountyCoins != 20 && bountyCoins != 50 && bountyCoins != 100 {
-		return nil, fmt.Errorf("%w: 悬赏金额仅支持 0 / 20 / 50 / 100 铜币", ErrInvalidInput)
-	}
+// validateThreadInput 统一校验并清洗主题标题与 Markdown 正文长度。
+func validateThreadInput(title, contentMD string) (string, string, error) {
 	title = strings.TrimSpace(title)
 	contentMD = strings.TrimSpace(contentMD)
-	if len([]rune(title)) < 4 || len([]rune(title)) > 60 || len([]rune(contentMD)) < 5 {
-		return nil, fmt.Errorf("%w: 标题需 4~60 字，正文不少于 5 字", ErrInvalidInput)
+	if len([]rune(title)) < model.ThreadTitleMinRunes || len([]rune(title)) > model.ThreadTitleMaxRunes || len([]rune(contentMD)) < model.ThreadContentMinRunes {
+		return "", "", fmt.Errorf("%w: 标题需 %d~%d 字，正文不少于 %d 字", ErrInvalidInput, model.ThreadTitleMinRunes, model.ThreadTitleMaxRunes, model.ThreadContentMinRunes)
+	}
+	return title, contentMD, nil
+}
+
+// sanitizeThreadTags 清洗主题标签列表，去重并限制最多保留 MaxThreadTags 个非空标签。
+func sanitizeThreadTags(tags []string) []string {
+	cleanTags := make([]string, 0, model.MaxThreadTags)
+	seen := make(map[string]bool, model.MaxThreadTags)
+	for _, tg := range tags {
+		tg = strings.TrimSpace(tg)
+		if tg == "" || seen[tg] {
+			continue
+		}
+		runes := []rune(tg)
+		if len(runes) > model.MaxTagRunes {
+			tg = string(runes[:model.MaxTagRunes])
+		}
+		seen[tg] = true
+		cleanTags = append(cleanTags, tg)
+		if len(cleanTags) >= model.MaxThreadTags {
+			break
+		}
+	}
+	return cleanTags
+}
+
+// CreateThread 校验输入与敏感词后在事务内创建主题、托管悬赏、创建投票、发放奖励并通知 @ 提及用户。
+func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlug, title, contentMD string, tags []string, pollIn *PollInput, bountyCoins uint) (*model.Thread, error) {
+	if err := ensureUserCanSpeak(ctx, s.db, userID); err != nil {
+		return nil, err
+	}
+	if !model.IsValidBountyTier(bountyCoins) {
+		return nil, fmt.Errorf("%w: 悬赏金额仅支持 0 / 20 / 50 / 100 铜币", ErrInvalidInput)
+	}
+	var err error
+	title, contentMD, err = validateThreadInput(title, contentMD)
+	if err != nil {
+		return nil, err
 	}
 	if s.siteSvc != nil {
-		var err error
 		if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
 			return nil, err
 		}
@@ -376,33 +402,25 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	if pollIn != nil && strings.TrimSpace(pollIn.Title) != "" {
 		for _, opt := range pollIn.Options {
 			opt = strings.TrimSpace(opt)
-			if opt != "" && len(cleanPollOpts) < 6 {
+			if opt != "" && len(cleanPollOpts) < model.MaxPollOptions {
 				cleanPollOpts = append(cleanPollOpts, opt)
 			}
 		}
-		if len(cleanPollOpts) < 2 {
-			return nil, fmt.Errorf("%w: 投票至少需要 2 个有效选项", ErrInvalidInput)
+		if len(cleanPollOpts) < model.MinPollOptions {
+			return nil, fmt.Errorf("%w: 投票至少需要 %d 个有效选项", ErrInvalidInput, model.MinPollOptions)
 		}
 	}
 
 	var board model.Board
-	if err := s.db.WithContext(ctx).Where("slug = ?", boardSlug).First(&board).Error; err != nil {
+	if err := s.db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", boardSlug).First(&board).Error; err != nil {
 		return nil, ErrNotFound
 	}
 
-	cleanTags := make([]string, 0, 4)
-	for _, tg := range tags {
-		tg = strings.TrimSpace(tg)
-		if tg != "" && len(cleanTags) < 4 {
-			cleanTags = append(cleanTags, tg)
-		}
-	}
+	cleanTags := sanitizeThreadTags(tags)
 	tagsBytes, _ := json.Marshal(cleanTags)
 
-	postCoins := 10
-	if s.siteSvc != nil {
-		postCoins = s.siteSvc.GetConfig(ctx).PostCoins
-	}
+	cfg := s.siteCfg(ctx)
+	postCoins := cfg.PostCoins
 
 	now := time.Now()
 	t := model.Thread{
@@ -410,7 +428,7 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 		UserID:      userID,
 		Title:       title,
 		ContentMD:   contentMD,
-		ContentHTML: s.md.RenderSafeHTML(contentMD),
+		ContentHTML: s.md.RenderSafeHTML(StripHiddenBlocks(contentMD)),
 		TagsJSON:    tagsBytes,
 		BountyCoins: bountyCoins,
 		BountyPaid:  false,
@@ -420,7 +438,7 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	}
 
 	var mentionedIDs []uint64
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&t).Error; err != nil {
 			return err
 		}
@@ -468,11 +486,11 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 				return err
 			}
 		}
-		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, 3, true, now); up {
+		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, cfg.PostRep, cfg.DailyRepCap, now); up {
 			mentionedIDs = append(mentionedIDs, userID)
 		}
 
-		mentionedIDs = append(mentionedIDs, notifyMentionsTx(tx, userID, nil, contentMD, fmt.Sprintf("在主题《%s》中提到了你", t.Title), fmt.Sprintf("/t/%d", t.ID), now)...)
+		mentionedIDs = append(mentionedIDs, notifyMentionsTx(tx, userID, nil, StripHiddenBlocks(contentMD), fmt.Sprintf("在主题《%s》中提到了你", t.Title), fmt.Sprintf("/t/%d", t.ID), now)...)
 		return nil
 	})
 	if err != nil {
@@ -481,133 +499,21 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	for _, uid := range mentionedIDs {
 		invalidateUnreadCache(ctx, s.rdb, uid)
 	}
-	_ = s.rdb.Del(ctx, "kubbs:cache:stats", hotTagsCacheKey).Err()
+	invalidateForumMetaCaches(ctx, s.rdb)
 	return &t, nil
 }
 
-// GetThreadPoll 查询主题关联的投票详情、各选项得票占比及指定用户的投票状态。
-func (s *ForumService) GetThreadPoll(ctx context.Context, threadID, viewerID uint64) *model.Poll {
-	var poll model.Poll
-	err := s.db.WithContext(ctx).
-		Preload("Options", func(db *gorm.DB) *gorm.DB {
-			return db.Order("sort_order ASC, id ASC")
-		}).
-		Where("thread_id = ?", threadID).
-		First(&poll).Error
-	if err != nil {
-		return nil
+// UpdateThread 校验作者权限、输入规范与敏感词后在事务内更新主题内容及可见版块归属，并同步版块计数与热标签缓存。
+func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID uint64, boardSlug, title, contentMD string, tags []string) (*model.Thread, error) {
+	if err := ensureUserCanSpeak(ctx, s.db, userID); err != nil {
+		return nil, err
 	}
-
-	if poll.ExpiresAt != nil && time.Now().After(*poll.ExpiresAt) {
-		poll.IsExpired = true
-	}
-
-	var totalVotes uint
-	for _, opt := range poll.Options {
-		totalVotes += opt.VotesCount
-	}
-	poll.TotalVotes = totalVotes
-
-	selectedMap := make(map[uint64]bool)
-	if viewerID > 0 {
-		var votes []model.PollVote
-		_ = s.db.WithContext(ctx).Where("poll_id = ? AND user_id = ?", poll.ID, viewerID).Find(&votes).Error
-		if len(votes) > 0 {
-			poll.UserVoted = true
-			for _, v := range votes {
-				selectedMap[v.OptionID] = true
-			}
-		}
-	}
-
-	for i := range poll.Options {
-		poll.Options[i].Selected = selectedMap[poll.Options[i].ID]
-		if totalVotes > 0 {
-			poll.Options[i].Percent = int(poll.Options[i].VotesCount * 100 / totalVotes)
-		}
-	}
-	return &poll
-}
-
-// VotePoll 在事务内校验投票截止时间、单多选规则及防重限制后提交投票并累加票数。
-func (s *ForumService) VotePoll(ctx context.Context, userID, pollID uint64, optionIDs []uint64) (*model.Poll, error) {
-	if len(optionIDs) == 0 {
-		return nil, fmt.Errorf("%w: 请至少选择一个投票选项", ErrInvalidInput)
-	}
-
-	// Deduplicate option IDs
-	uniqueIDs := make([]uint64, 0, len(optionIDs))
-	seen := make(map[uint64]bool, len(optionIDs))
-	for _, id := range optionIDs {
-		if id > 0 && !seen[id] {
-			seen[id] = true
-			uniqueIDs = append(uniqueIDs, id)
-		}
-	}
-
-	now := time.Now()
-	var threadID uint64
-
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var poll model.Poll
-		if err := tx.First(&poll, pollID).Error; err != nil {
-			return ErrNotFound
-		}
-		threadID = poll.ThreadID
-
-		if poll.ExpiresAt != nil && now.After(*poll.ExpiresAt) {
-			return fmt.Errorf("%w: 该投票已截止", ErrForbidden)
-		}
-		if !poll.IsMultiple && len(uniqueIDs) > 1 {
-			return fmt.Errorf("%w: 该投票仅限单选", ErrInvalidInput)
-		}
-
-		var already int64
-		if err := tx.Model(&model.PollVote{}).Where("poll_id = ? AND user_id = ?", pollID, userID).Count(&already).Error; err != nil {
-			return err
-		}
-		if already > 0 {
-			return fmt.Errorf("%w: 你已经参与过该投票", ErrConflict)
-		}
-
-		var validCount int64
-		if err := tx.Model(&model.PollOption{}).Where("poll_id = ? AND id IN ?", pollID, uniqueIDs).Count(&validCount).Error; err != nil {
-			return err
-		}
-		if int(validCount) != len(uniqueIDs) {
-			return fmt.Errorf("%w: 包含无效的投票选项", ErrInvalidInput)
-		}
-
-		for _, optID := range uniqueIDs {
-			if err := tx.Create(&model.PollVote{
-				PollID:    pollID,
-				OptionID:  optID,
-				UserID:    userID,
-				CreatedAt: now,
-			}).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&model.PollOption{}).Where("id = ?", optID).
-				UpdateColumn("votes_count", gorm.Expr("votes_count + 1")).Error; err != nil {
-				return err
-			}
-		}
-
-		return tx.Model(&model.Poll{}).Where("id = ?", pollID).
-			UpdateColumn("total_voters", gorm.Expr("total_voters + 1")).Error
-	})
+	var err error
+	title, contentMD, err = validateThreadInput(title, contentMD)
 	if err != nil {
 		return nil, err
 	}
-	return s.GetThreadPoll(ctx, threadID, userID), nil
-}
-
-// UpdateThread 校验作者权限与敏感词后在事务内更新主题内容及版块归属，并同步版块主题计数与热标签缓存。
-func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID uint64, boardSlug, title, contentMD string, tags []string) (*model.Thread, error) {
-	title = strings.TrimSpace(title)
-	contentMD = strings.TrimSpace(contentMD)
 	if s.siteSvc != nil {
-		var err error
 		if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
 			return nil, err
 		}
@@ -624,18 +530,18 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 	}
 
 	var board model.Board
-	if err := s.db.WithContext(ctx).Where("slug = ?", boardSlug).First(&board).Error; err != nil {
+	if err := s.db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", boardSlug).First(&board).Error; err != nil {
 		return nil, ErrNotFound
 	}
 
-	tagsBytes, _ := json.Marshal(tags)
+	tagsBytes, _ := json.Marshal(sanitizeThreadTags(tags))
 	now := time.Now()
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&model.Thread{}).Where("id = ?", threadID).Updates(map[string]any{
 			"board_id":     board.ID,
 			"title":        title,
 			"content_md":   contentMD,
-			"content_html": s.md.RenderSafeHTML(contentMD),
+			"content_html": s.md.RenderSafeHTML(StripHiddenBlocks(contentMD)),
 			"tags_json":    tagsBytes,
 			"updated_at":   now,
 		}).Error; err != nil {
@@ -656,15 +562,20 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 	if err != nil {
 		return nil, err
 	}
-	_ = s.rdb.Del(ctx, hotTagsCacheKey).Err()
+	if s.rdb != nil {
+		_ = s.rdb.Del(ctx, hotTagsCacheKey).Err()
+	}
 	return &t, nil
 }
 
 // CreateReply 校验输入与锁定状态后在事务内发表回复、更新主题活跃信息、发放奖励并通知相关用户。
 func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID uint64, quoteReplyID *uint64, contentMD string) (*model.Reply, error) {
+	if err := ensureUserCanSpeak(ctx, s.db, userID); err != nil {
+		return nil, err
+	}
 	contentMD = strings.TrimSpace(contentMD)
-	if len([]rune(contentMD)) < 2 {
-		return nil, fmt.Errorf("%w: 回复内容不能少于 2 个字", ErrInvalidInput)
+	if len([]rune(contentMD)) < model.ReplyContentMinRunes {
+		return nil, fmt.Errorf("%w: 回复内容不能少于 %d 个字", ErrInvalidInput, model.ReplyContentMinRunes)
 	}
 	if s.siteSvc != nil {
 		var err error
@@ -673,10 +584,8 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 		}
 	}
 
-	replyCoins := 2
-	if s.siteSvc != nil {
-		replyCoins = s.siteSvc.GetConfig(ctx).ReplyCoins
-	}
+	cfg := s.siteCfg(ctx)
+	replyCoins := cfg.ReplyCoins
 
 	now := time.Now()
 	var reply model.Reply
@@ -687,7 +596,8 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var t model.Thread
-		if err := tx.Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
 			return ErrNotFound
 		}
 		if t.IsLocked {
@@ -738,7 +648,7 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 				return err
 			}
 		}
-		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, 1, true, now); up {
+		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, cfg.ReplyRep, cfg.DailyRepCap, now); up {
 			mentionedIDs = append(mentionedIDs, userID)
 		}
 
@@ -822,6 +732,8 @@ func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, con
 // ToggleLikeThread 在事务内切换用户对主题的点赞状态，同步更新点赞数与作者威望值。
 func (s *ForumService) ToggleLikeThread(ctx context.Context, userID, threadID uint64) (bool, uint, error) {
 	now := time.Now()
+	cfg := s.siteCfg(ctx)
+	likeRep := uint(max(0, cfg.LikeRep))
 	var liked bool
 	var count uint
 
@@ -856,13 +768,14 @@ func (s *ForumService) ToggleLikeThread(ctx context.Context, userID, threadID ui
 		var t model.Thread
 		_ = tx.Select("likes_count, user_id").First(&t, threadID).Error
 		count = t.LikesCount
-		if t.UserID > 0 && t.UserID != userID {
+		if t.UserID > 0 && t.UserID != userID && likeRep > 0 {
 			if liked {
-				if up, _ := grantReputationTx(ctx, tx, s.rdb, t.UserID, 2, true, now); up {
+				if up, _ := grantReputationTx(ctx, tx, s.rdb, t.UserID, int(likeRep), cfg.DailyRepCap, now); up {
 					invalidateUnreadCache(ctx, s.rdb, t.UserID)
 				}
 			} else {
-				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= 2", t.UserID).UpdateColumn("reputation", gorm.Expr("reputation - 2")).Error
+				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= ?", t.UserID, likeRep).
+					UpdateColumn("reputation", gorm.Expr("reputation - ?", likeRep)).Error
 			}
 		}
 		return nil
@@ -873,6 +786,8 @@ func (s *ForumService) ToggleLikeThread(ctx context.Context, userID, threadID ui
 // ToggleLikeReply 在事务内切换用户对回复的点赞状态，同步更新点赞数与回复作者威望值。
 func (s *ForumService) ToggleLikeReply(ctx context.Context, userID, replyID uint64) (bool, uint, error) {
 	now := time.Now()
+	cfg := s.siteCfg(ctx)
+	likeRep := uint(max(0, cfg.LikeRep))
 	var liked bool
 	var count uint
 
@@ -901,13 +816,14 @@ func (s *ForumService) ToggleLikeReply(ctx context.Context, userID, replyID uint
 		var r model.Reply
 		_ = tx.Select("likes_count, user_id").First(&r, replyID).Error
 		count = r.LikesCount
-		if r.UserID > 0 && r.UserID != userID {
+		if r.UserID > 0 && r.UserID != userID && likeRep > 0 {
 			if liked {
-				if up, _ := grantReputationTx(ctx, tx, s.rdb, r.UserID, 2, true, now); up {
+				if up, _ := grantReputationTx(ctx, tx, s.rdb, r.UserID, int(likeRep), cfg.DailyRepCap, now); up {
 					invalidateUnreadCache(ctx, s.rdb, r.UserID)
 				}
 			} else {
-				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= 2", r.UserID).UpdateColumn("reputation", gorm.Expr("reputation - 2")).Error
+				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= ?", r.UserID, likeRep).
+					UpdateColumn("reputation", gorm.Expr("reputation - ?", likeRep)).Error
 			}
 		}
 		return nil
@@ -930,142 +846,6 @@ func (s *ForumService) ToggleBookmark(ctx context.Context, userID, threadID uint
 		return false, err
 	}
 	return false, s.db.WithContext(ctx).Delete(&existing).Error
-}
-
-// RecordView 基于 IP 在 Redis 中做 30 分钟浏览去重，并将主题浏览增量暂存至 Redis Hash 缓冲。
-func (s *ForumService) RecordView(ctx context.Context, threadID uint64, ip string) {
-	uvKey := fmt.Sprintf("kubbs:uv:t:%d:%s", threadID, ip)
-	ok, err := s.rdb.SetNX(ctx, uvKey, 1, 30*time.Minute).Result()
-	if err == nil && ok {
-		_ = s.rdb.HIncrBy(ctx, "kubbs:views:buffer", strconv.FormatUint(threadID, 10), 1).Err()
-	}
-}
-
-// FlushViewsToDB 将 Redis 缓冲中的主题浏览量增量批量回写到数据库并扣减已落库计数。
-func (s *ForumService) FlushViewsToDB(ctx context.Context) {
-	all, err := s.rdb.HGetAll(ctx, "kubbs:views:buffer").Result()
-	if err != nil || len(all) == 0 {
-		return
-	}
-	for tidStr, valStr := range all {
-		tid, err1 := strconv.ParseUint(tidStr, 10, 64)
-		delta, err2 := strconv.ParseInt(valStr, 10, 64)
-		if err1 != nil || err2 != nil || delta <= 0 {
-			continue
-		}
-		if err := s.db.WithContext(ctx).Model(&model.Thread{}).
-			Where("id = ?", tid).
-			UpdateColumn("views_count", gorm.Expr("views_count + ?", delta)).Error; err == nil {
-			_ = s.rdb.HIncrBy(ctx, "kubbs:views:buffer", tidStr, -delta).Err()
-		}
-	}
-}
-
-// CleanupOnlineUsers 从 Redis 在线用户有序集合中清理超过 15 分钟未活跃的记录。
-func (s *ForumService) CleanupOnlineUsers(ctx context.Context) {
-	cutoff := fmt.Sprintf("%d", time.Now().Add(-15*time.Minute).Unix())
-	_ = s.rdb.ZRemRangeByScore(ctx, "kubbs:online:users", "-inf", cutoff).Err()
-}
-
-// GetCommunityStats 获取社区今日发帖数、总帖数、总用户数及在线人数统计，优先读取 Redis 缓存。
-func (s *ForumService) GetCommunityStats(ctx context.Context) CommunityStats {
-	var stats CommunityStats
-	if raw, err := s.rdb.Get(ctx, "kubbs:cache:stats").Bytes(); err == nil {
-		if json.Unmarshal(raw, &stats) == nil {
-			return stats
-		}
-	}
-
-	todayStart := time.Now().Truncate(24 * time.Hour)
-	_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("deleted_at IS NULL AND created_at >= ?", todayStart).Count(&stats.TodayPosts).Error
-	_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("deleted_at IS NULL").Count(&stats.TotalPosts).Error
-	_ = s.db.WithContext(ctx).Model(&model.User{}).Count(&stats.TotalUsers).Error
-
-	cutoff := fmt.Sprintf("%d", time.Now().Add(-15*time.Minute).Unix())
-	stats.OnlineUsers, _ = s.rdb.ZCount(ctx, "kubbs:online:users", cutoff, "+inf").Result()
-	if stats.OnlineUsers < 1 {
-		stats.OnlineUsers = 1
-	}
-
-	if data, err := json.Marshal(stats); err == nil {
-		_ = s.rdb.Set(ctx, "kubbs:cache:stats", data, 3*time.Minute).Err()
-	}
-	return stats
-}
-
-type HotTag struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
-}
-
-const hotTagsCacheKey = "kubbs:cache:hot_tags"
-
-// GetHotTags 统计近期主题中出现频次最高的热门标签列表，优先读取并回填 Redis 缓存。
-func (s *ForumService) GetHotTags(ctx context.Context, limit int) []HotTag {
-	if limit <= 0 {
-		limit = 12
-	}
-	if s.rdb != nil {
-		if raw, err := s.rdb.Get(ctx, hotTagsCacheKey).Bytes(); err == nil {
-			var cached []HotTag
-			if json.Unmarshal(raw, &cached) == nil {
-				if len(cached) > limit {
-					return cached[:limit]
-				}
-				return cached
-			}
-		}
-	}
-
-	var rows []json.RawMessage
-	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
-		Where("deleted_at IS NULL AND tags_json IS NOT NULL").
-		Order("id DESC").
-		Limit(1000).
-		Pluck("tags_json", &rows).Error
-
-	counts := make(map[string]int)
-	for _, raw := range rows {
-		var tags []string
-		if json.Unmarshal(raw, &tags) != nil {
-			continue
-		}
-		for _, tg := range tags {
-			tg = strings.TrimSpace(tg)
-			if tg != "" {
-				counts[tg]++
-			}
-		}
-	}
-
-	list := make([]HotTag, 0, len(counts))
-	for name, cnt := range counts {
-		list = append(list, HotTag{Name: name, Count: cnt})
-	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].Count != list[j].Count {
-			return list[i].Count > list[j].Count
-		}
-		return list[i].Name < list[j].Name
-	})
-
-	if len(list) > limit {
-		list = list[:limit]
-	}
-	if s.rdb != nil {
-		if data, err := json.Marshal(list); err == nil {
-			_ = s.rdb.Set(ctx, hotTagsCacheKey, data, 5*time.Minute).Err()
-		}
-	}
-	return list
-}
-
-// GetHotThreads 按回复数与浏览量倒序查询热门主题列表。
-func (s *ForumService) GetHotThreads(ctx context.Context, limit int) []model.Thread {
-	var list []model.Thread
-	_ = s.db.WithContext(ctx).Where("deleted_at IS NULL").
-		Order("replies_count DESC, views_count DESC").Limit(limit).Find(&list).Error
-	return list
 }
 
 // GetAcceptedReply 根据被采纳回复 ID 查询最佳答案详情并预加载作者及佩戴勋章。
@@ -1096,33 +876,24 @@ func (s *ForumService) DeleteOwnThread(ctx context.Context, userID, threadID uin
 			return ErrForbidden
 		}
 		boardSlug = t.Board.Slug
-		if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(map[string]any{
-			"deleted_at": now,
-			"bounty_paid": true,
-			"updated_at": now,
-		}).Error; err != nil {
-			return err
-		}
-		if t.BountyCoins > 0 && !t.BountyPaid {
-			if _, err := adjustCoinsTx(tx, t.UserID, int(t.BountyCoins), "bounty_refund", &t.ID, fmt.Sprintf("删除未结悬赏主题《%s》退还铜币", t.Title), now); err != nil {
-				return err
-			}
-		}
-		return tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).
-			UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error
+		reason := fmt.Sprintf("删除未结悬赏主题《%s》退还铜币", t.Title)
+		return softDeleteThreadTx(tx, &t, reason, now)
 	})
 	if err != nil {
 		return "", err
 	}
-	_ = s.rdb.Del(ctx, "kubbs:cache:stats", hotTagsCacheKey).Err()
+	invalidateForumMetaCaches(ctx, s.rdb)
 	return boardSlug, nil
 }
 
 // UpdateOwnReply 校验作者身份与敏感词后更新自己发表的回复内容并重新渲染安全 HTML。
 func (s *ForumService) UpdateOwnReply(ctx context.Context, userID, replyID uint64, contentMD string) (*model.Reply, error) {
+	if err := ensureUserCanSpeak(ctx, s.db, userID); err != nil {
+		return nil, err
+	}
 	contentMD = strings.TrimSpace(contentMD)
-	if len([]rune(contentMD)) < 2 {
-		return nil, fmt.Errorf("%w: 回复内容不能少于 2 个字", ErrInvalidInput)
+	if len([]rune(contentMD)) < model.ReplyContentMinRunes {
+		return nil, fmt.Errorf("%w: 回复内容不能少于 %d 个字", ErrInvalidInput, model.ReplyContentMinRunes)
 	}
 	if s.siteSvc != nil {
 		var err error
@@ -1164,17 +935,7 @@ func (s *ForumService) DeleteOwnReply(ctx context.Context, userID, replyID uint6
 		if r.UserID != userID {
 			return ErrForbidden
 		}
-		if err := tx.Model(&model.Reply{}).Where("id = ?", r.ID).Updates(map[string]any{
-			"deleted_at": now,
-			"updated_at": now,
-		}).Error; err != nil {
-			return err
-		}
-		_ = tx.Model(&model.Thread{}).Where("id = ? AND replies_count > 0", r.ThreadID).
-			UpdateColumn("replies_count", gorm.Expr("replies_count - 1")).Error
-		_ = tx.Model(&model.Thread{}).Where("id = ? AND accepted_reply_id = ?", r.ThreadID, r.ID).
-			Update("accepted_reply_id", nil).Error
-		return nil
+		return softDeleteReplyTx(tx, &r, now)
 	})
 }
 
@@ -1186,7 +947,8 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var t model.Thread
-		if err := tx.Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
 			return ErrNotFound
 		}
 		if t.UserID != userID {
@@ -1213,27 +975,32 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 			"accepted_reply_id": r.ID,
 			"updated_at":        now,
 		}
+		cfg := s.siteCfg(ctx)
 		var notifyContent string
 		if t.BountyCoins > 0 {
 			updates["bounty_paid"] = true
 			if _, err := adjustCoinsTx(tx, r.UserID, int(t.BountyCoins), "bounty_win", &t.ID, fmt.Sprintf("回答被采纳获得《%s》悬赏铜币", t.Title), now); err != nil {
 				return err
 			}
-			_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, 15, false, now)
+			_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, cfg.BountyAcceptRep, 0, now)
 			rewarded = true
-			notifyContent = fmt.Sprintf("恭喜！你的回答被采纳为最佳答案，已自动发放 %d 悬赏铜币与 +15 威望。", t.BountyCoins)
+			notifyContent = fmt.Sprintf("恭喜！你的回答被采纳为最佳答案，已自动发放 %d 悬赏铜币与 +%d 威望。", t.BountyCoins, cfg.BountyAcceptRep)
 		} else {
-			// Normal thread: award +10 coins & +10 reputation only once per thread
+			// Normal thread: award configured coins & reputation only once per thread
 			var already int64
 			_ = tx.Model(&model.CoinLog{}).Where("biz_type = ? AND biz_id = ?", "best_answer", t.ID).Count(&already).Error
-			if already == 0 {
-				if _, err := adjustCoinsTx(tx, r.UserID, 10, "best_answer", &t.ID, fmt.Sprintf("回复被采纳为《%s》最佳答案", t.Title), now); err != nil {
-					return err
+			if already == 0 && (cfg.AcceptAnswerCoins > 0 || cfg.AcceptAnswerRep > 0) {
+				if cfg.AcceptAnswerCoins > 0 {
+					if _, err := adjustCoinsTx(tx, r.UserID, cfg.AcceptAnswerCoins, "best_answer", &t.ID, fmt.Sprintf("回复被采纳为《%s》最佳答案", t.Title), now); err != nil {
+						return err
+					}
 				}
-				_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, 10, false, now)
+				if cfg.AcceptAnswerRep > 0 {
+					_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, cfg.AcceptAnswerRep, 0, now)
+				}
 				rewarded = true
 			}
-			notifyContent = "感谢你的热心解答，该回复已置顶高亮展示（首次采纳奖励 +10 铜币、+10 威望）。"
+			notifyContent = fmt.Sprintf("感谢你的热心解答，该回复已置顶高亮展示（首次采纳奖励 +%d 铜币、+%d 威望）。", cfg.AcceptAnswerCoins, cfg.AcceptAnswerRep)
 		}
 
 		if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(updates).Error; err != nil {
@@ -1282,7 +1049,8 @@ func (s *ForumService) ListUserThreads(ctx context.Context, userID uint64, page,
 	q := s.db.WithContext(ctx).Model(&model.Thread{}).Where("user_id = ? AND deleted_at IS NULL", userID)
 	_ = q.Count(&total).Error
 	var list []model.Thread
-	_ = s.db.WithContext(ctx).Preload("Board").Preload("Author").Preload("LastReplyUser").
+	_ = s.db.WithContext(ctx).Omit("ContentMD", "ContentHTML").
+		Preload("Board").Preload("Author").Preload("LastReplyUser").
 		Where("user_id = ? AND deleted_at IS NULL", userID).
 		Order("created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
@@ -1303,7 +1071,7 @@ func (s *ForumService) ListUserReplies(ctx context.Context, userID uint64, page,
 	_ = s.db.WithContext(ctx).Model(&model.Reply{}).
 		Where("user_id = ? AND deleted_at IS NULL", userID).Count(&total).Error
 	var list []model.Reply
-	_ = s.db.WithContext(ctx).Preload("Thread").
+	_ = s.db.WithContext(ctx).Preload("Thread", func(db *gorm.DB) *gorm.DB { return db.Omit("ContentMD", "ContentHTML") }).
 		Where("user_id = ? AND deleted_at IS NULL", userID).
 		Order("created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
@@ -1325,7 +1093,7 @@ func (s *ForumService) ListUserBookmarks(ctx context.Context, userID uint64, pag
 		Where("bookmarks.user_id = ? AND threads.deleted_at IS NULL", userID).
 		Count(&total).Error
 	var list []model.Thread
-	_ = s.db.WithContext(ctx).Preload("Board").Preload("Author").Preload("LastReplyUser").
+	_ = s.db.WithContext(ctx).Omit("ContentMD", "ContentHTML").Preload("Board").Preload("Author").Preload("LastReplyUser").
 		Joins("JOIN bookmarks ON bookmarks.thread_id = threads.id").
 		Where("bookmarks.user_id = ? AND threads.deleted_at IS NULL", userID).
 		Order("bookmarks.created_at DESC").

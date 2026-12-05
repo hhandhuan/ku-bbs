@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,11 +18,43 @@ import (
 	"kubbsv2/internal/service"
 )
 
+var (
+	onlinePingCache sync.Map
+	rateLimitScript = redis.NewScript(`
+local current = redis.call("INCR", KEYS[1])
+if current == 1 or redis.call("TTL", KEYS[1]) < 0 then
+    redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+return current
+`)
+)
+
+// touchOnlineMember 按 60 秒节流窗口更新当前用户或访客 IP 的在线活跃时间戳，避免每次请求写放大。
+func touchOnlineMember(c *gin.Context, rdb *redis.Client, member string) {
+	if rdb == nil || member == "" {
+		return
+	}
+	now := time.Now().Unix()
+	if prev, ok := onlinePingCache.Load(member); ok {
+		if last, ok2 := prev.(int64); ok2 && now-last < 60 {
+			return
+		}
+	}
+	onlinePingCache.Store(member, now)
+	_ = rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
+		Score:  float64(now),
+		Member: member,
+	}).Err()
+}
+
 const (
-	CtxRequestID = "request_id"
-	CtxTheme     = "theme"
-	CtxUser      = "current_user"
-	CtxCSRFToken = "csrf_token"
+	CtxRequestID   = "request_id"
+	CtxTheme       = "theme"
+	CtxUser        = "current_user"
+	CtxCSRFToken   = "csrf_token"
+	CookieTheme    = "kubbs_theme"
+	CookieCSRF     = "kubbs_csrf"
+	CookieFlashTip = "kubbs_flash_tip"
 )
 
 // randomHex 生成指定字节长度的随机十六进制字符串。
@@ -27,6 +62,30 @@ func randomHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// StaticSecurityHeaders 为用户上传静态资源附加沙箱 CSP 与禁止 MIME 嗅探响应头，并在自定义上传目录时直接映射读取。
+func StaticSecurityHeaders(uploadDir string) gin.HandlerFunc {
+	defaultDir := filepath.Clean(filepath.Join("web", "static", "uploads"))
+	cleanCustom := filepath.Clean(strings.TrimSpace(uploadDir))
+	useCustomFS := cleanCustom != "." && cleanCustom != "" && cleanCustom != defaultDir
+	var customHandler http.Handler
+	if useCustomFS {
+		customHandler = http.StripPrefix("/static/uploads", http.FileServer(http.Dir(cleanCustom)))
+	}
+
+	return func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/static/uploads/") {
+			c.Header("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
+			c.Header("X-Content-Type-Options", "nosniff")
+			if useCustomFS {
+				customHandler.ServeHTTP(c.Writer, c.Request)
+				c.Abort()
+				return
+			}
+		}
+		c.Next()
+	}
 }
 
 // RequestID 为每个请求注入或透传 X-Request-ID 追踪标识。
@@ -61,7 +120,7 @@ func SlogAccess() gin.HandlerFunc {
 // Theme 从 Cookie 读取界面主题配置并写入请求上下文。
 func Theme() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		theme, err := c.Cookie("kubbs_theme")
+		theme, err := c.Cookie(CookieTheme)
 		if err != nil || (theme != "dark" && theme != "light") {
 			theme = "light"
 		}
@@ -70,23 +129,19 @@ func Theme() gin.HandlerFunc {
 	}
 }
 
-// Session 解析用户会话 Cookie 注入当前用户并更新在线活跃状态。
-func Session(authSvc *service.AuthService, rdb *redis.Client, cookieName string) gin.HandlerFunc {
+// Session 解析用户会话 Cookie 注入当前用户并节流更新在线活跃状态；会话失效或封禁时自动清理 Cookie。
+func Session(authSvc *service.AuthService, rdb *redis.Client, cookieName string, secureCookie bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if sid, err := c.Cookie(cookieName); err == nil && sid != "" {
+		if sid, err := c.Cookie(cookieName); err == nil && sid != "" && authSvc != nil {
 			if user, err := authSvc.GetUserBySession(c.Request.Context(), sid); err == nil && user != nil {
 				c.Set(CtxUser, user)
-				// Track active user in online ZSet
-				_ = rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
-					Score:  float64(time.Now().Unix()),
-					Member: fmt.Sprintf("u:%d", user.ID),
-				}).Err()
+				touchOnlineMember(c, rdb, fmt.Sprintf("u:%d", user.ID))
+			} else {
+				c.SetCookie(cookieName, "", -1, "/", "", secureCookie, true)
+				touchOnlineMember(c, rdb, "ip:"+c.ClientIP())
 			}
 		} else {
-			_ = rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
-				Score:  float64(time.Now().Unix()),
-				Member: "ip:" + c.ClientIP(),
-			}).Err()
+			touchOnlineMember(c, rdb, "ip:"+c.ClientIP())
 		}
 		c.Next()
 	}
@@ -95,11 +150,11 @@ func Session(authSvc *service.AuthService, rdb *redis.Client, cookieName string)
 // CSRF 签发并校验非安全 HTTP 方法的 CSRF 令牌。
 func CSRF(secure bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token, err := c.Cookie("kubbs_csrf")
+		token, err := c.Cookie(CookieCSRF)
 		if err != nil || len(token) < 16 {
 			token = randomHex(16)
 			c.SetSameSite(http.SameSiteLaxMode)
-			c.SetCookie("kubbs_csrf", token, 86400*7, "/", "", secure, false)
+			c.SetCookie(CookieCSRF, token, 86400*7, "/", "", secure, false)
 		}
 		c.Set(CtxCSRFToken, token)
 
@@ -120,38 +175,74 @@ func CSRF(secure bool) gin.HandlerFunc {
 	}
 }
 
-// RateLimit 基于 Redis 固定时间窗口对指定操作执行请求限流。
+// RateLimit 基于 Redis 原子脚本在固定时间窗口内对指定操作执行请求限流。
 func RateLimit(rdb *redis.Client, action string, maxReq int64, window time.Duration) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if rdb == nil {
+			c.Next()
+			return
+		}
 		identity := c.ClientIP()
 		if u := CurrentUser(c); u != nil {
 			identity = fmt.Sprintf("u%d", u.ID)
 		}
 		key := fmt.Sprintf("kubbs:rl:%s:%s", action, identity)
-		count, err := rdb.Incr(c.Request.Context(), key).Result()
-		if err == nil {
-			if count == 1 {
-				_ = rdb.Expire(c.Request.Context(), key, window).Err()
-			}
-			if count > maxReq {
-				c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-					"code":    42901,
-					"message": "操作过于频繁，请稍后再试",
-				})
-				return
-			}
+		count, err := rateLimitScript.Run(c.Request.Context(), rdb, []string{key}, window.Milliseconds()).Int64()
+		if err == nil && count > maxReq {
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
+				"code":    42901,
+				"message": "操作过于频繁，请稍后再试",
+			})
+			return
 		}
 		c.Next()
 	}
 }
 
-// RequireAuthAPI 拦截未登录的 API 请求并返回 401 JSON 响应。
+// RequireAuthAPI 拦截未登录或已封禁的 API 请求并返回相应状态码。
 func RequireAuthAPI() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if CurrentUser(c) == nil {
+		u := CurrentUser(c)
+		if u == nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
 				"code":    40101,
 				"message": "请先登录后再进行操作",
+			})
+			return
+		}
+		if u.IsBanned() {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40301,
+				"message": "账号已被封禁",
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+// RequireActiveUserAPI 拦截禁言或封禁用户的发言/编辑/私信类 API 请求。
+func RequireActiveUserAPI() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		u := CurrentUser(c)
+		if u == nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"code":    40101,
+				"message": "请先登录后再进行操作",
+			})
+			return
+		}
+		if u.IsBanned() {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40301,
+				"message": "账号已被封禁",
+			})
+			return
+		}
+		if u.IsMuted() {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40302,
+				"message": "当前账号处于禁言状态，暂不可发表或修改内容",
 			})
 			return
 		}

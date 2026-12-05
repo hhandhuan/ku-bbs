@@ -1,37 +1,106 @@
 {{ define "admin_content" }}
-<section class="forum-card mb-3 p-3">
-  <div class="fw-semibold small mb-2">新增友情链接</div>
-  <form id="adminCreateLinkForm" class="row g-2">
-    <div class="col-md-3"><input type="text" name="name" class="form-control form-control-sm" placeholder="站点名称，如 V2EX" required></div>
-    <div class="col-md-4"><input type="url" name="url" class="form-control form-control-sm" placeholder="https://example.com" required></div>
-    <div class="col-md-3"><input type="text" name="description" class="form-control form-control-sm" placeholder="一句话简介（选填）"></div>
-    <div class="col-md-2"><button type="submit" class="btn btn-sm forum-btn-primary w-100">新增友链</button></div>
-  </form>
-</section>
-
 <section class="forum-card">
-  <div class="forum-card-header fw-semibold">现有友情链接列表（展示于全站页脚）</div>
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span class="fw-semibold"><i class="bi bi-link-45deg me-1 text-primary"></i>友情链接管理</span>
+      <span class="small text-muted ms-2">启用中的友链按排序值升序展示在全站页脚区域</span>
+    </div>
+    <button type="button" class="btn btn-sm forum-btn-primary js-open-link-modal">
+      <i class="bi bi-plus-lg me-1"></i>新增友链
+    </button>
+  </div>
+
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead><tr><th class="ps-3">名称</th><th>链接地址</th><th>简介</th><th style="width:74px;">排序</th><th style="width:60px;">展示</th><th class="pe-3 text-end">操作</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr>
+          <th class="ps-3">站点名称</th>
+          <th>链接地址</th>
+          <th>一句话简介</th>
+          <th>排序</th>
+          <th>状态</th>
+          <th class="pe-3 text-end">操作</th>
+        </tr>
+      </thead>
       <tbody>
         {{ range .FriendLinkList }}
-        <tr class="js-link-row" data-id="{{ .ID }}">
-          <td class="ps-3"><input type="text" class="form-control form-control-sm js-l-name" value="{{ .Name }}"></td>
-          <td><input type="url" class="form-control form-control-sm js-l-url" value="{{ .URL }}"></td>
-          <td><input type="text" class="form-control form-control-sm js-l-desc" value="{{ .Description }}"></td>
-          <td><input type="number" class="form-control form-control-sm js-l-sort" value="{{ .SortOrder }}"></td>
-          <td><input type="checkbox" class="form-check-input js-l-active" {{ if .IsActive }}checked{{ end }}></td>
+        <tr>
+          <td class="ps-3 fw-semibold text-nowrap">{{ .Name }}</td>
+          <td style="max-width:240px;">
+            <a href="{{ .URL }}" target="_blank" rel="noopener noreferrer" class="d-inline-block text-truncate font-monospace" style="max-width:220px;font-size:11.5px;">{{ .URL }}</a>
+          </td>
+          <td class="text-muted" style="max-width:240px;">
+            <div class="text-truncate" title="{{ .Description }}">{{ if .Description }}{{ .Description }}{{ else }}—{{ end }}</div>
+          </td>
+          <td class="forum-num text-muted">{{ .SortOrder }}</td>
+          <td class="text-nowrap">
+            {{ if .IsActive }}<span class="f-badge f-badge-new">展示中</span>{{ else }}<span class="f-badge f-badge-hot">已隐藏</span>{{ end }}
+          </td>
           <td class="pe-3 text-end text-nowrap">
-            <button type="button" class="btn btn-sm forum-btn-primary py-0 px-2 js-save-link">保存</button>
-            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-link" data-id="{{ .ID }}" data-name="{{ .Name }}">删除</button>
+            <div class="d-inline-flex gap-1">
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-open-link-modal"
+                data-id="{{ .ID }}"
+                data-name="{{ .Name }}"
+                data-url="{{ .URL }}"
+                data-desc="{{ .Description }}"
+                data-sort="{{ .SortOrder }}"
+                data-active="{{ if .IsActive }}1{{ else }}0{{ end }}">
+                编辑
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-link" data-id="{{ .ID }}" data-name="{{ .Name }}">删除</button>
+            </div>
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="6" class="text-center py-4 text-muted">暂无友情链接</td></tr>
+        <tr><td colspan="6" class="text-center py-5 text-muted">暂无友情链接，点击右上角「新增友链」添加第一个合作伙伴</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
 </section>
+
+<!-- 新增 / 编辑友情链接 Modal -->
+<div class="modal fade" id="adminLinkModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="adminLinkModalTitle"><i class="bi bi-link-45deg text-primary me-1"></i>新增友情链接</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminLinkForm">
+        <input type="hidden" id="linkFieldId" value="0">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="linkFieldName" class="form-label small fw-medium mb-1">站点名称 <span class="text-danger">*</span></label>
+            <input type="text" id="linkFieldName" class="form-control form-control-sm" maxlength="64" placeholder="如：Go 中文社区" required>
+          </div>
+          <div class="mb-3">
+            <label for="linkFieldUrl" class="form-label small fw-medium mb-1">目标 URL <span class="text-danger">*</span></label>
+            <input type="url" id="linkFieldUrl" class="form-control form-control-sm font-monospace" maxlength="255" placeholder="https://example.com" required>
+          </div>
+          <div class="mb-3">
+            <label for="linkFieldDesc" class="form-label small fw-medium mb-1">站点简介（选填，悬停提示）</label>
+            <input type="text" id="linkFieldDesc" class="form-control form-control-sm" maxlength="200" placeholder="一句话介绍对方站点...">
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-6">
+              <label for="linkFieldSort" class="form-label small fw-medium mb-1">排序权重（越小越靠前）</label>
+              <input type="number" id="linkFieldSort" class="form-control form-control-sm" value="100">
+            </div>
+            <div class="col-6 pt-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="linkFieldActive" checked>
+                <label class="form-check-label small fw-medium" for="linkFieldActive">在页脚公开展示</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary px-4">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {{ end }}

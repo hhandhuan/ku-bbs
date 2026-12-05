@@ -1,6 +1,8 @@
 package api
 
 import (
+	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -9,6 +11,14 @@ import (
 	"kubbsv2/internal/middleware"
 	"kubbsv2/internal/service"
 )
+
+// SuggestUsers 返回编辑器 @ 提及用户候选列表，优先推荐同帖互动用户。
+func (h *Handler) SuggestUsers(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	threadID, _ := strconv.ParseUint(c.Query("thread_id"), 10, 64)
+	list := h.authSvc.SuggestUsers(c.Request.Context(), c.Query("q"), threadID, user.ID, 8)
+	handler.JSONOk(c, gin.H{"users": list})
+}
 
 // ToggleFollowUser 处理关注或取消关注指定用户的 JSON API 请求。
 func (h *Handler) ToggleFollowUser(c *gin.Context) {
@@ -87,12 +97,17 @@ func (h *Handler) CreateReport(c *gin.Context) {
 
 // UploadImage 处理上传帖子或评论图片的 JSON API 请求。
 func (h *Handler) UploadImage(c *gin.Context) {
+	maxMB := h.uploadCfg.MaxPostImageMB
+	if maxMB <= 0 {
+		maxMB = 5
+	}
 	uploaded, err := handler.SaveUploadedImage(c, handler.ImageUploadSpec{
-		MaxBytes:      5 << 20, // 5MB
+		UploadDir:     h.uploadCfg.Dir,
+		MaxBytes:      maxMB << 20,
 		SubDirs:       []string{time.Now().Format("200601")},
 		AllowGIF:      true,
-		MissingErrMsg: "请选择要上传的图片（不超过 5MB）",
-		SizeErrMsg:    "单张图片不能超过 5MB",
+		MissingErrMsg: fmt.Sprintf("请选择要上传的图片（不超过 %dMB）", maxMB),
+		SizeErrMsg:    fmt.Sprintf("单张图片不能超过 %dMB", maxMB),
 		TypeErrMsg:    "仅支持 JPG / PNG / GIF / WebP 格式图片",
 	})
 	if err != nil {

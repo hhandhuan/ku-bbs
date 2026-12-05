@@ -1,28 +1,27 @@
 {{ define "admin_content" }}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div>
-    <h1 class="h5 fw-bold mb-1">发帖参考模板</h1>
-    <div class="small text-muted">动态配置发帖页「套用模板」下拉菜单，帮助社区成员按规范发布提问、教程、评测等主题。</div>
-  </div>
-  <button type="button" class="btn btn-sm forum-btn-primary js-new-post-tpl">新增模板</button>
-</div>
-
 <section class="forum-card overflow-hidden">
+  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span class="fw-semibold"><i class="bi bi-file-earmark-text me-1 text-primary"></i>发帖参考模板</span>
+      <span class="small text-muted ms-2">动态配置发帖页「套用模板」下拉项，引导成员按结构发布提问、教程或评测</span>
+    </div>
+    <button type="button" class="btn btn-sm forum-btn-primary js-new-post-tpl"><i class="bi bi-plus-lg me-1"></i>新增模板</button>
+  </div>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
-      <thead style="background:var(--f-surface-subtle);">
+      <thead class="admin-table-head">
         <tr>
-          <th style="width:180px;">模板名称</th>
-          <th>标题示例</th>
+          <th class="ps-3" style="width:200px;">模板名称</th>
+          <th>标题占位示例</th>
           <th style="width:80px;" class="text-center">排序</th>
           <th style="width:90px;" class="text-center">状态</th>
-          <th style="width:130px;" class="text-end">操作</th>
+          <th style="width:130px;" class="pe-3 text-end">操作</th>
         </tr>
       </thead>
       <tbody>
         {{ range .TemplateList }}
         <tr>
-          <td>
+          <td class="ps-3">
             <div class="d-flex align-items-center gap-2">
               <span class="forum-node-icon node-blue" style="width:28px;height:28px;font-size:13px;"><i class="bi {{ .Icon }}"></i></span>
               <div>
@@ -40,7 +39,7 @@
             <span class="badge bg-secondary-subtle text-secondary-emphasis">已停用</span>
             {{ end }}
           </td>
-          <td class="text-end">
+          <td class="pe-3 text-end">
             <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 me-1 js-edit-post-tpl"
               data-id="{{ .ID }}"
               data-code="{{ .Code }}"
@@ -68,7 +67,7 @@
 <!-- 新增 / 编辑发帖模板弹框 -->
 <div class="modal fade" id="adminPostTemplateModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
+    <div class="modal-content forum-modal">
       <div class="modal-header py-2 px-3">
         <h5 class="modal-title fs-6 fw-semibold" id="adminPostTemplateModalTitle"><i class="bi bi-file-earmark-text me-1 text-primary"></i>新增发帖模板</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

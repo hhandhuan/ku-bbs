@@ -44,6 +44,7 @@ func registerAdminAPIRoutes(api *gin.RouterGroup, rbacSvc *service.RBACService, 
 	adminAPI := api.Group("/admin")
 	{
 		adminAPI.PUT("/users/:id/status", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIUpdateUserStatus)
+		adminAPI.PUT("/users/:id/password", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIResetUserPassword)
 		adminAPI.POST("/users/:id/coins", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIAdjustUserCoins)
 		adminAPI.PUT("/users/:id/roles", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APISetUserRoles)
 		adminAPI.POST("/threads/:id/moderate", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APIModerateThread)
@@ -52,6 +53,7 @@ func registerAdminAPIRoutes(api *gin.RouterGroup, rbacSvc *service.RBACService, 
 		adminAPI.POST("/templates", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APISavePostTemplate)
 		adminAPI.DELETE("/templates/:id", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APIDeletePostTemplate)
 		adminAPI.POST("/boards", middleware.RequirePermAPI(rbacSvc, service.PermAdminBoardsManage), adminH.APISaveBoard)
+		adminAPI.PUT("/boards/:id/moderators", middleware.RequirePermAPI(rbacSvc, service.PermAdminBoardsManage), adminH.APISetBoardModerators)
 		adminAPI.DELETE("/boards/:id", middleware.RequirePermAPI(rbacSvc, service.PermAdminBoardsManage), adminH.APIDeleteBoard)
 		adminAPI.POST("/board-categories", middleware.RequirePermAPI(rbacSvc, service.PermAdminBoardsManage), adminH.APISaveBoardCategory)
 		adminAPI.DELETE("/board-categories/:id", middleware.RequirePermAPI(rbacSvc, service.PermAdminBoardsManage), adminH.APIDeleteBoardCategory)

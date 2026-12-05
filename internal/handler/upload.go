@@ -18,12 +18,13 @@ import (
 	"kubbsv2/internal/service"
 )
 
-var dangerousSVGRe = regexp.MustCompile(`(?i)<script|javascript:|on[a-z]+\s*=`)
+var dangerousSVGRe = regexp.MustCompile(`(?i)<(script|foreignobject|iframe|object|embed|meta|link)\b|javascript:|vbscript:|data:text/html|on[a-z]+\s*=|&#x?[0-9a-f]+;`)
 
 type ImageUploadSpec struct {
+	UploadDir     string
 	FieldName     string
 	MaxBytes      int64
-	SubDirs       []string // relative to web/static/uploads
+	SubDirs       []string // relative to UploadDir (defaults to web/static/uploads)
 	AllowGIF      bool
 	AllowSVG      bool
 	AllowICO      bool
@@ -72,7 +73,11 @@ func SaveUploadedImage(c *gin.Context, spec ImageUploadSpec) (*UploadedFile, err
 		return nil, err
 	}
 
-	dirParts := append([]string{"web", "static", "uploads"}, spec.SubDirs...)
+	baseUploadDir := strings.TrimSpace(spec.UploadDir)
+	if baseUploadDir == "" {
+		baseUploadDir = filepath.Join("web", "static", "uploads")
+	}
+	dirParts := append([]string{baseUploadDir}, spec.SubDirs...)
 	saveDir := filepath.Join(dirParts...)
 	if err := os.MkdirAll(saveDir, 0o755); err != nil {
 		return nil, err

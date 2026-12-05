@@ -30,7 +30,7 @@
             <button type="submit" class="btn forum-btn-primary w-100">立即登录</button>
           </form>
 
-          <form id="pageRegisterForm" class="d-none" data-redirect="{{ .Redirect }}">
+          <form id="pageRegisterForm" class="d-none" data-redirect="{{ .Redirect }}" data-reg-coins="{{ .SiteConfig.RegisterCoins }}">
             <div class="mb-3">
               <label for="regName" class="form-label small fw-medium mb-1">社区昵称（2~16字）</label>
               <input type="text" id="regName" class="form-control" minlength="2" maxlength="16" required>
@@ -63,7 +63,7 @@
               <i class="bi bi-exclamation-circle me-1"></i>当前社区已暂停新用户注册，如有疑问请联系管理员。
             </div>
             {{ end }}
-            <button type="submit" class="btn forum-btn-primary w-100" {{ if not .SiteConfig.AllowRegister }}disabled{{ end }}>注册并赠送 80 铜币</button>
+            <button type="submit" class="btn forum-btn-primary w-100" {{ if not .SiteConfig.AllowRegister }}disabled{{ end }}>{{ if gt .SiteConfig.RegisterCoins 0 }}注册并赠送 {{ .SiteConfig.RegisterCoins }} 铜币{{ else }}立即注册{{ end }}</button>
           </form>
         </div>
       </div>

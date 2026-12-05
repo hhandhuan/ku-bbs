@@ -19,6 +19,7 @@ import (
 	adminhandler "kubbsv2/internal/handler/admin"
 	apihandler "kubbsv2/internal/handler/api"
 	pagehandler "kubbsv2/internal/handler/page"
+	"kubbsv2/internal/model"
 	"kubbsv2/internal/renderer"
 	"kubbsv2/internal/router"
 	"kubbsv2/internal/service"
@@ -44,6 +45,9 @@ func New(cfg *config.Config) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect mysql: %w", err)
 	}
+	if err := db.AutoMigrate(&model.ThreadUnlock{}); err != nil {
+		return nil, fmt.Errorf("migrate thread_unlocks: %w", err)
+	}
 	rdb, err := database.NewRedis(cfg.Redis)
 	if err != nil {
 		return nil, fmt.Errorf("connect redis: %w", err)
@@ -63,15 +67,16 @@ func New(cfg *config.Config) (*App, error) {
 	captchaSvc := service.NewCaptchaService(rdb)
 	authSvc := service.NewAuthService(db, rdb, cfg.Session.TTLHours, siteSvc)
 	forumSvc := service.NewForumService(db, rdb, mdRenderer, siteSvc)
+	forumSvc.SetRuntimeWindows(cfg.Server.OnlineWindowMinutes, cfg.Server.ViewDedupMinutes)
 	coinSvc := service.NewCoinService(db, rdb, siteSvc)
-	engagementSvc := service.NewEngagementService(db, rdb, coinSvc)
+	engagementSvc := service.NewEngagementService(db, rdb, coinSvc, siteSvc)
 	socialSvc := service.NewSocialService(db, rdb, siteSvc)
-	adminSvc := service.NewAdminService(db, rdb, rbacSvc)
+	adminSvc := service.NewAdminService(db, rdb, rbacSvc, siteSvc)
 	adminSvc.SyncRoleTagConfig(context.Background())
 
-	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, engagementSvc, cfg.Server.SiteName)
-	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, captchaSvc, engagementSvc, cfg.Session)
-	adminH := adminhandler.New(pageH, adminSvc, rbacSvc, siteSvc)
+	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, engagementSvc, cfg.Server.SiteName, cfg.Upload)
+	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, rbacSvc, captchaSvc, engagementSvc, cfg.Session, cfg.Upload)
+	adminH := adminhandler.New(pageH, adminSvc, rbacSvc, siteSvc, cfg.Upload)
 
 	engine := router.New(router.Deps{
 		Config:   cfg,
@@ -93,7 +98,7 @@ func New(cfg *config.Config) (*App, error) {
 		server: &http.Server{
 			Addr:              cfg.Server.Addr,
 			Handler:           engine,
-			ReadHeaderTimeout: 10 * time.Second,
+			ReadHeaderTimeout: time.Duration(cfg.Server.ReadHeaderTimeoutSec) * time.Second,
 		},
 	}, nil
 }
@@ -128,10 +133,10 @@ func (a *App) Run() error {
 	return nil
 }
 
-// startBackgroundWorkers 定时刷新 Redis 浏览量至数据库并清理离线用户与过期置顶帖。
+// startBackgroundWorkers 定时刷新 Redis 浏览量至数据库并清理过期在线活跃记录。
 func (a *App) startBackgroundWorkers(ctx context.Context) {
-	flushTicker := time.NewTicker(time.Minute)
-	cleanTicker := time.NewTicker(5 * time.Minute)
+	flushTicker := time.NewTicker(time.Duration(a.cfg.Server.FlushViewsSec) * time.Second)
+	cleanTicker := time.NewTicker(time.Duration(a.cfg.Server.CleanOnlineSec) * time.Second)
 	defer flushTicker.Stop()
 	defer cleanTicker.Stop()
 
@@ -151,7 +156,7 @@ func (a *App) startBackgroundWorkers(ctx context.Context) {
 func (a *App) shutdown() {
 	a.forumSvc.FlushViewsToDB(context.Background())
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Duration(a.cfg.Server.ShutdownTimeoutSec)*time.Second)
 	defer cancel()
 	_ = a.server.Shutdown(shutdownCtx)
 	_ = a.rdb.Close()

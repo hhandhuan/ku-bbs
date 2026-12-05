@@ -8,15 +8,17 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"kubbsv2/internal/model"
 )
 
 type AdminService struct {
-	db   *gorm.DB
-	rdb  *redis.Client
-	rbac *RBACService
+	db      *gorm.DB
+	rdb     *redis.Client
+	rbac    *RBACService
+	siteSvc *SiteService
 }
 
 type DailyTrendPoint struct {
@@ -30,34 +32,54 @@ type DailyTrendPoint struct {
 }
 
 type AdminDashboardData struct {
-	TotalUsers   int64
-	TotalThreads int64
-	TotalReplies int64
-	TodayThreads int64
-	ActiveAds    int64
-	AuditCount   int64
-	Trends       []DailyTrendPoint
-	RecentLogs   []model.AuditLog
+	TotalUsers         int64
+	TodayUsers         int64
+	MutedOrBannedUsers int64
+	TotalThreads       int64
+	TodayThreads       int64
+	TotalReplies       int64
+	TodayReplies       int64
+	PendingReports     int64
+	RecycleCount       int64
+	ActiveAds          int64
+	AuditCount         int64
+	WeekThreads        int64
+	WeekReplies        int64
+	WeekUsers          int64
+	Trends             []DailyTrendPoint
+	RecentLogs         []model.AuditLog
 }
 
 // NewAdminService 创建并返回后台管理服务实例。
-func NewAdminService(db *gorm.DB, rdb *redis.Client, rbac *RBACService) *AdminService {
-	return &AdminService{db: db, rdb: rdb, rbac: rbac}
+func NewAdminService(db *gorm.DB, rdb *redis.Client, rbac *RBACService, siteSvc *SiteService) *AdminService {
+	return &AdminService{db: db, rdb: rdb, rbac: rbac, siteSvc: siteSvc}
 }
 
-// GetDashboard 汇总后台仪表盘的核心统计指标、近 7 日趋势数据及最近审计日志。
+// GetDashboard 汇总后台仪表盘的核心统计指标、待办计数、近 7 日趋势数据及最近审计日志。
 func (s *AdminService) GetDashboard(ctx context.Context) AdminDashboardData {
 	var d AdminDashboardData
-	now := time.Now()
-	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	todayStart := startOfLocalDay(time.Now())
 	_ = s.db.WithContext(ctx).Model(&model.User{}).Count(&d.TotalUsers).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("created_at >= ?", todayStart).Count(&d.TodayUsers).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("status IN ?", []int8{model.UserStatusMuted, model.UserStatusBanned}).Count(&d.MutedOrBannedUsers).Error
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("deleted_at IS NULL").Count(&d.TotalThreads).Error
-	_ = s.db.WithContext(ctx).Model(&model.Reply{}).Where("deleted_at IS NULL").Count(&d.TotalReplies).Error
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("deleted_at IS NULL AND created_at >= ?", todayStart).Count(&d.TodayThreads).Error
+	_ = s.db.WithContext(ctx).Model(&model.Reply{}).Where("deleted_at IS NULL").Count(&d.TotalReplies).Error
+	_ = s.db.WithContext(ctx).Model(&model.Reply{}).Where("deleted_at IS NULL AND created_at >= ?", todayStart).Count(&d.TodayReplies).Error
+	_ = s.db.WithContext(ctx).Model(&model.Report{}).Where("status = 0").Count(&d.PendingReports).Error
+	var delThreads, delReplies int64
+	_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("deleted_at IS NOT NULL").Count(&delThreads).Error
+	_ = s.db.WithContext(ctx).Model(&model.Reply{}).Where("deleted_at IS NOT NULL").Count(&delReplies).Error
+	d.RecycleCount = delThreads + delReplies
 	_ = s.db.WithContext(ctx).Model(&model.AdSlot{}).Where("is_active = 1").Count(&d.ActiveAds).Error
 	_ = s.db.WithContext(ctx).Model(&model.AuditLog{}).Count(&d.AuditCount).Error
 	d.Trends = s.build7DayTrends(ctx, todayStart)
-	d.RecentLogs = s.rbac.ListAuditLogs(ctx, "", 10)
+	for _, pt := range d.Trends {
+		d.WeekThreads += pt.Threads
+		d.WeekReplies += pt.Replies
+		d.WeekUsers += pt.Users
+	}
+	d.RecentLogs = s.rbac.ListAuditLogs(ctx, "", 8)
 	return d
 }
 
@@ -116,7 +138,7 @@ func (s *AdminService) build7DayTrends(ctx context.Context, todayStart time.Time
 // ListDeletedThreads 查询回收站中最近被软删除的最多 50 篇主题。
 func (s *AdminService) ListDeletedThreads(ctx context.Context) []model.Thread {
 	var list []model.Thread
-	_ = s.db.WithContext(ctx).Preload("Board").Preload("Author").
+	_ = s.db.WithContext(ctx).Omit("ContentMD", "ContentHTML").Preload("Board").Preload("Author").
 		Where("deleted_at IS NOT NULL").Order("deleted_at DESC").Limit(50).Find(&list).Error
 	return list
 }
@@ -152,10 +174,7 @@ func (s *AdminService) RecycleAction(ctx context.Context, operator *model.User, 
 					UpdateColumn("topics_count", gorm.Expr("topics_count + 1")).Error
 			}
 			// purge
-			_ = tx.Where("thread_id = ?", t.ID).Delete(&model.Reply{}).Error
-			_ = tx.Where("thread_id = ?", t.ID).Delete(&model.ThreadLike{}).Error
-			_ = tx.Where("thread_id = ?", t.ID).Delete(&model.Bookmark{}).Error
-			return tx.Delete(&t).Error
+			return purgeThreadTx(tx, t.ID)
 		}
 
 		var r model.Reply
@@ -172,28 +191,68 @@ func (s *AdminService) RecycleAction(ctx context.Context, operator *model.User, 
 			return tx.Model(&model.Thread{}).Where("id = ?", r.ThreadID).
 				UpdateColumn("replies_count", gorm.Expr("replies_count + 1")).Error
 		}
-		_ = tx.Where("reply_id = ?", r.ID).Delete(&model.ReplyLike{}).Error
+		if err := tx.Where("reply_id = ?", r.ID).Delete(&model.ReplyLike{}).Error; err != nil {
+			return err
+		}
 		return tx.Delete(&r).Error
 	})
 	if err != nil {
 		return err
 	}
-	_ = s.rdb.Del(ctx, "kubbs:cache:stats").Err()
+	invalidateForumMetaCaches(ctx, s.rdb)
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminThreadsManage, "recycle."+targetType+"."+action, targetType, &id,
 		fmt.Sprintf("回收站执行 %s (%s #%d)", action, targetType, id), ip)
 	return nil
 }
 
-// ListUsers 按关键词模糊搜索用户名或邮箱，返回最近注册的最多 50 名用户。
-func (s *AdminService) ListUsers(ctx context.Context, keyword string) []model.User {
-	q := s.db.WithContext(ctx)
-	if kw := strings.TrimSpace(keyword); kw != "" {
-		like := "%" + kw + "%"
-		q = q.Where("username LIKE ? OR email LIKE ?", like, like)
+// AdminUserCounts 汇总后台用户筛选各维度的数量统计。
+type AdminUserCounts struct {
+	Total  int64
+	Normal int64
+	Muted  int64
+	Banned int64
+	Staff  int64
+}
+
+// ListUsersPage 支持按状态/团队维度、关键字与分页查询用户列表，并返回各状态汇总计数。
+func (s *AdminService) ListUsersPage(ctx context.Context, keyword, statusFilter string, page, pageSize int) ([]model.User, int64, AdminUserCounts) {
+	if page < 1 {
+		page = 1
 	}
+	if pageSize <= 0 || pageSize > model.MaxListPageSize {
+		pageSize = 20
+	}
+
+	var counts AdminUserCounts
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Count(&counts.Total).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("status = ?", model.UserStatusNormal).Count(&counts.Normal).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("status = ?", model.UserStatusMuted).Count(&counts.Muted).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("status = ?", model.UserStatusBanned).Count(&counts.Banned).Error
+	_ = s.db.WithContext(ctx).Model(&model.User{}).
+		Where("is_admin = 1 OR id IN (SELECT user_id FROM user_roles) OR id IN (SELECT user_id FROM board_moderators)").
+		Count(&counts.Staff).Error
+
+	q := s.db.WithContext(ctx).Model(&model.User{})
+	switch statusFilter {
+	case "normal":
+		q = q.Where("status = ?", model.UserStatusNormal)
+	case "muted":
+		q = q.Where("status = ?", model.UserStatusMuted)
+	case "banned":
+		q = q.Where("status = ?", model.UserStatusBanned)
+	case "staff":
+		q = q.Where("is_admin = 1 OR id IN (SELECT user_id FROM user_roles) OR id IN (SELECT user_id FROM board_moderators)")
+	}
+	if kw := strings.TrimSpace(keyword); kw != "" {
+		like := "%" + escapeLikeKeyword(kw) + "%"
+		q = q.Where("username LIKE ? OR email LIKE ? OR role_title LIKE ?", like, like, like)
+	}
+
+	var total int64
+	_ = q.Count(&total).Error
 	var users []model.User
-	_ = q.Order("id DESC").Limit(50).Find(&users).Error
-	return users
+	_ = q.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&users).Error
+	return users, total, counts
 }
 
 // UpdateUserStatus 修改指定用户的账号状态（正常/禁言/封禁），禁止修改自身状态并记录审计日志。
@@ -214,16 +273,50 @@ func (s *AdminService) UpdateUserStatus(ctx context.Context, operator *model.Use
 	}).Error; err != nil {
 		return err
 	}
-	labels := map[int8]string{1: "正常", 2: "禁言", 3: "封禁"}
+	if status == model.UserStatusBanned {
+		revokeUserSessions(ctx, s.rdb, targetID)
+		s.rbac.InvalidateUserPerms(ctx, targetID)
+	}
+	labels := map[int8]string{model.UserStatusNormal: "正常", model.UserStatusMuted: "禁言", model.UserStatusBanned: "封禁"}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.status", "user", &targetID,
 		fmt.Sprintf("将用户「%s」状态修改为：%s", target.Username, labels[status]), ip)
 	return nil
 }
 
+// ResetUserPassword 由管理员直接重置指定用户的登录密码，吊销该用户已有会话并写入审计日志。
+func (s *AdminService) ResetUserPassword(ctx context.Context, operator *model.User, targetID uint64, newPassword, ip string) error {
+	if len(newPassword) < model.PasswordMinLen {
+		return fmt.Errorf("%w: 新密码长度不能少于 %d 位", ErrInvalidInput, model.PasswordMinLen)
+	}
+	var target model.User
+	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
+		return ErrNotFound
+	}
+	if target.IsAdmin && (operator == nil || !operator.IsAdmin) {
+		return fmt.Errorf("%w: 仅超级管理员可重置超级管理员账号密码", ErrForbidden)
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	if err := s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", targetID).Updates(map[string]any{
+		"password_hash": string(hash),
+		"updated_at":    time.Now(),
+	}).Error; err != nil {
+		return err
+	}
+	if operator == nil || operator.ID != targetID {
+		revokeUserSessions(ctx, s.rdb, targetID)
+	}
+	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.reset_password", "user", &targetID,
+		fmt.Sprintf("管理员重置了用户「%s」的登录密码并吊销历史会话", target.Username), ip)
+	return nil
+}
+
 // AdjustUserCoins 在事务中调整指定用户的铜币余额（单次范围 -10000 ~ +10000）并记录审计日志。
 func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User, targetID uint64, delta int, reason, ip string) (uint, error) {
-	if delta == 0 || delta > 10000 || delta < -10000 {
-		return 0, fmt.Errorf("%w: 单次铜币调整范围为 -10000 ~ +10000", ErrInvalidInput)
+	if delta == 0 || delta > model.MaxAdminCoinDelta || delta < -model.MaxAdminCoinDelta {
+		return 0, fmt.Errorf("%w: 单次铜币调整范围为 -%d ~ +%d", ErrInvalidInput, model.MaxAdminCoinDelta, model.MaxAdminCoinDelta)
 	}
 	var target model.User
 	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
@@ -248,96 +341,65 @@ func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User
 	return balance, nil
 }
 
-// ListThreads 按标题关键词搜索未删除主题，按置顶和 ID 降序返回最多 50 篇。
-func (s *AdminService) ListThreads(ctx context.Context, keyword string) []model.Thread {
-	q := s.db.WithContext(ctx).Preload("Board").Preload("Author").Where("deleted_at IS NULL")
-	if kw := strings.TrimSpace(keyword); kw != "" {
-		q = q.Where("title LIKE ?", "%"+kw+"%")
-	}
-	var threads []model.Thread
-	_ = q.Order("is_pinned DESC, id DESC").Limit(50).Find(&threads).Error
-	return threads
+// AdminThreadFilter 定义管理后台主题列表的多维筛选与分页参数。
+type AdminThreadFilter struct {
+	Keyword  string
+	BoardID  uint64
+	State    string // all | pinned | digest | locked | bounty
+	Page     int
+	PageSize int
 }
 
-// ModerateThread 执行主题管理操作（置顶/精华/锁定/软删除），加精时首次奖励作者威望并记录审计日志。
-func (s *AdminService) ModerateThread(ctx context.Context, operator *model.User, threadID uint64, action, ip string) error {
+// ListThreadsPage 按版块、属性状态与标题/作者关键词分页查询主题列表。
+func (s *AdminService) ListThreadsPage(ctx context.Context, f AdminThreadFilter) ([]model.Thread, int64) {
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	if f.PageSize <= 0 || f.PageSize > model.MaxListPageSize {
+		f.PageSize = 20
+	}
+	q := s.db.WithContext(ctx).Model(&model.Thread{}).Where("threads.deleted_at IS NULL")
+	if f.BoardID > 0 {
+		q = q.Where("threads.board_id = ?", f.BoardID)
+	}
+	switch f.State {
+	case "pinned":
+		q = q.Where("threads.is_pinned = 1")
+	case "digest":
+		q = q.Where("threads.is_digest = 1")
+	case "locked":
+		q = q.Where("threads.is_locked = 1")
+	case "bounty":
+		q = q.Where("threads.bounty_coins > 0")
+	}
+	if kw := strings.TrimSpace(f.Keyword); kw != "" {
+		like := "%" + escapeLikeKeyword(kw) + "%"
+		q = q.Joins("LEFT JOIN users u_adm ON u_adm.id = threads.user_id").
+			Where("threads.title LIKE ? OR u_adm.username LIKE ?", like, like)
+	}
+
+	var total int64
+	_ = q.Count(&total).Error
+
+	var threads []model.Thread
+	_ = q.Omit("ContentMD", "ContentHTML").
+		Preload("Board").
+		Preload("Author").
+		Order("threads.is_pinned DESC, threads.id DESC").
+		Offset((f.Page - 1) * f.PageSize).
+		Limit(f.PageSize).
+		Find(&threads).Error
+	return threads, total
+}
+
+// ModerateThread 执行主题管理操作（置顶/精华/锁定/移动版块/软删除），加精时首次奖励作者威望并记录审计日志。
+func (s *AdminService) ModerateThread(ctx context.Context, operator *model.User, threadID uint64, action, targetBoardSlug, ip string) error {
 	var t model.Thread
 	if err := s.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
 		return ErrNotFound
 	}
-	now := time.Now()
-	updates := map[string]any{"updated_at": now}
-	detail := ""
-
-	switch action {
-	case "toggle_pin":
-		next := !t.IsPinned
-		updates["is_pinned"] = next
-		if next {
-			updates["bumped_at"] = now
-			detail = fmt.Sprintf("置顶主题《%s》", t.Title)
-		} else {
-			detail = fmt.Sprintf("取消置顶主题《%s》", t.Title)
-		}
-	case "toggle_digest":
-		next := !t.IsDigest
-		updates["is_digest"] = next
-		if next {
-			detail = fmt.Sprintf("设为精华主题《%s》", t.Title)
-		} else {
-			detail = fmt.Sprintf("取消精华主题《%s》", t.Title)
-		}
-	case "toggle_lock":
-		next := !t.IsLocked
-		updates["is_locked"] = next
-		if next {
-			detail = fmt.Sprintf("锁定主题《%s》禁止回复", t.Title)
-		} else {
-			detail = fmt.Sprintf("解锁主题《%s》恢复回复", t.Title)
-		}
-	case "delete":
-		updates["deleted_at"] = now
-		detail = fmt.Sprintf("删除主题《%s》", t.Title)
-	default:
-		return ErrInvalidInput
-	}
-
-	if err := s.db.WithContext(ctx).Model(&model.Thread{}).Where("id = ?", threadID).Updates(updates).Error; err != nil {
-		return err
-	}
-	if action == "toggle_digest" && !t.IsDigest {
-		// Award +20 reputation once per thread when featured as digest
-		link := fmt.Sprintf("/t/%d", t.ID)
-		var already int64
-		_ = s.db.WithContext(ctx).Model(&model.Notification{}).
-			Where("user_id = ? AND type = ? AND link = ? AND title LIKE ?", t.UserID, "system", link, "%设为精华%").
-			Count(&already).Error
-		if already == 0 && t.UserID > 0 {
-			_ = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-				_, _ = grantReputationTx(ctx, tx, s.rdb, t.UserID, 20, false, now)
-				return tx.Create(&model.Notification{
-					UserID:    t.UserID,
-					ActorID:   &operator.ID,
-					Type:      "system",
-					Title:     fmt.Sprintf("你的主题《%s》已被设为精华！", t.Title),
-					Content:   "感谢你的高质量内容分享，系统已自动奖励 +20 社区威望（不受每日上限限制）。",
-					Link:      link,
-					IsRead:    false,
-					CreatedAt: now,
-				}).Error
-			})
-			invalidateUnreadCache(ctx, s.rdb, t.UserID)
-		}
-	}
-	if action == "delete" {
-		_ = s.db.WithContext(ctx).Model(&model.Board{}).
-			Where("id = ? AND topics_count > 0", t.BoardID).
-			UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error
-		_ = s.rdb.Del(ctx, "kubbs:cache:stats").Err()
-	}
-
-	s.rbac.RecordAuditLog(ctx, operator, PermAdminThreadsManage, "thread."+action, "thread", &threadID, detail, ip)
-	return nil
+	_, err := executeThreadModeration(ctx, s.db, s.rdb, s.siteSvc, s.rbac, operator, &t, PermAdminThreadsManage, action, targetBoardSlug, ip)
+	return err
 }
 
 // ListAllBoardCategories 查询所有版块分类并统计各分类下的版块数量。
@@ -438,15 +500,16 @@ func (s *AdminService) DeleteBoardCategory(ctx context.Context, operator *model.
 	return nil
 }
 
-// ListAllBoards 按排序权重和 ID 升序查询所有版块列表。
+// ListAllBoards 按排序权重和 ID 升序查询所有版块列表并附带各版块版主名单。
 func (s *AdminService) ListAllBoards(ctx context.Context) []model.Board {
 	var boards []model.Board
 	_ = s.db.WithContext(ctx).Order("sort_order ASC, id ASC").Find(&boards).Error
+	attachBoardModerators(ctx, s.db, boards)
 	return boards
 }
 
-// SaveBoard 新增或更新版块信息（含默认图标、色调与分组名称填充）并记录审计日志。
-func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id uint64, slug, groupName, category, name, desc, notice, icon, tone string, sortOrder int, isHidden bool, ip string) error {
+// SaveBoard 新增或更新版块信息（含默认图标、色调、分组名称填充与版主名单同步）并记录审计日志。
+func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id uint64, slug, groupName, category, name, desc, notice, icon, tone string, sortOrder int, isHidden bool, moderators *string, ip string) error {
 	slug = strings.TrimSpace(slug)
 	name = strings.TrimSpace(name)
 	category = strings.TrimSpace(category)
@@ -462,6 +525,10 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 	}
 	if groupName == "" {
 		groupName = "默认分区"
+	}
+	var modInput []string
+	if moderators != nil {
+		modInput = parseModeratorUsernames(*moderators)
 	}
 	now := time.Now()
 	if id == 0 {
@@ -485,11 +552,22 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 		if b.Tone == "" {
 			b.Tone = "node-blue"
 		}
-		if err := s.db.WithContext(ctx).Create(&b).Error; err != nil {
+		var resolvedMods []string
+		if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Create(&b).Error; err != nil {
+				return err
+			}
+			if moderators != nil {
+				var txErr error
+				resolvedMods, txErr = replaceBoardModeratorsTx(tx, b.ID, modInput, now)
+				return txErr
+			}
+			return nil
+		}); err != nil {
 			return err
 		}
 		s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.create", "board", &b.ID,
-			fmt.Sprintf("新增版块「%s」(%s)", b.Name, b.Slug), ip)
+			fmt.Sprintf("新增版块「%s」(%s) 版主:[%s]", b.Name, b.Slug, strings.Join(resolvedMods, ",")), ip)
 		return nil
 	}
 
@@ -513,12 +591,48 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 	if strings.TrimSpace(tone) != "" {
 		updates["tone"] = strings.TrimSpace(tone)
 	}
-	if err := s.db.WithContext(ctx).Model(&model.Board{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+	var resolvedMods []string
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.Board{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+			return err
+		}
+		if moderators != nil {
+			var txErr error
+			resolvedMods, txErr = replaceBoardModeratorsTx(tx, id, modInput, now)
+			return txErr
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
+	modNote := ""
+	if moderators != nil {
+		modNote = fmt.Sprintf(" 版主:[%s]", strings.Join(resolvedMods, ","))
+	}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.update", "board", &id,
-		fmt.Sprintf("编辑版块「%s」(图标:%s 排序:%d 隐藏:%v)", name, icon, sortOrder, isHidden), ip)
+		fmt.Sprintf("编辑版块「%s」(图标:%s 排序:%d 隐藏:%v)%s", name, icon, sortOrder, isHidden, modNote), ip)
 	return nil
+}
+
+// SetBoardModerators 单独设置指定版块的版主用户名列表并写入审计日志。
+func (s *AdminService) SetBoardModerators(ctx context.Context, operator *model.User, boardID uint64, rawUsernames, ip string) ([]string, error) {
+	var b model.Board
+	if err := s.db.WithContext(ctx).First(&b, boardID).Error; err != nil {
+		return nil, ErrNotFound
+	}
+	modInput := parseModeratorUsernames(rawUsernames)
+	var resolved []string
+	now := time.Now()
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var txErr error
+		resolved, txErr = replaceBoardModeratorsTx(tx, boardID, modInput, now)
+		return txErr
+	}); err != nil {
+		return nil, err
+	}
+	s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.moderators", "board", &boardID,
+		fmt.Sprintf("更新版块「%s」版主为：[%s]", b.Name, strings.Join(resolved, ", ")), ip)
+	return resolved, nil
 }
 
 // DeleteBoard 校验版块下无有效主题后，在事务中清理版块关注关系、删除版块并刷新统计缓存。
@@ -538,6 +652,9 @@ func (s *AdminService) DeleteBoard(ctx context.Context, operator *model.User, id
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("board_id = ?", id).Delete(&model.BoardFollow{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("board_id = ?", id).Delete(&model.BoardModerator{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&model.Board{}, id).Error
@@ -581,6 +698,9 @@ func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint
 		if err := s.db.WithContext(ctx).Create(&ad).Error; err != nil {
 			return err
 		}
+		if s.rdb != nil {
+			_ = s.rdb.Del(ctx, activeAdsCacheKey).Err()
+		}
 		s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "ad.create", "ad", &ad.ID,
 			fmt.Sprintf("新增广告位 [%s] %s", ad.SlotKey, ad.Title), ip)
 		return nil
@@ -595,6 +715,9 @@ func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint
 		"updated_at":  now,
 	}).Error; err != nil {
 		return err
+	}
+	if s.rdb != nil {
+		_ = s.rdb.Del(ctx, activeAdsCacheKey).Err()
 	}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "ad.update", "ad", &id,
 		fmt.Sprintf("更新广告位 [%s] %s (启用:%v)", slotKey, title, isActive), ip)
@@ -675,11 +798,11 @@ func (s *AdminService) SendSystemMessage(ctx context.Context, operator *model.Us
 	if title == "" {
 		return fmt.Errorf("%w: 系统消息标题不能为空", ErrInvalidInput)
 	}
-	if len([]rune(title)) > 160 {
-		return fmt.Errorf("%w: 系统消息标题不能超过 160 字", ErrInvalidInput)
+	if len([]rune(title)) > model.MaxSysMsgTitleRunes {
+		return fmt.Errorf("%w: 系统消息标题不能超过 %d 字", ErrInvalidInput, model.MaxSysMsgTitleRunes)
 	}
-	if len([]rune(content)) > 500 {
-		return fmt.Errorf("%w: 系统消息正文不能超过 500 字", ErrInvalidInput)
+	if len([]rune(content)) > model.MaxSysMsgContentRunes {
+		return fmt.Errorf("%w: 系统消息正文不能超过 %d 字", ErrInvalidInput, model.MaxSysMsgContentRunes)
 	}
 	if link == "/" {
 		link = ""

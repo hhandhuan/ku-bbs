@@ -3,6 +3,7 @@ package service
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"kubbsv2/internal/model"
 )
@@ -87,5 +88,167 @@ func TestArithmeticCaptchaGeneration(t *testing.T) {
 		if !strings.HasPrefix(svg, "<svg ") || !strings.Contains(svg, expr) {
 			t.Fatalf("invalid captcha SVG: %s", svg)
 		}
+	}
+}
+
+func TestStartOfLocalDayTimezone(t *testing.T) {
+	shanghai := time.FixedZone("CST", 8*3600)
+	earlyMorning := time.Date(2026, 12, 5, 2, 30, 45, 0, shanghai)
+	got := startOfLocalDay(earlyMorning)
+	want := time.Date(2026, 12, 5, 0, 0, 0, 0, shanghai)
+	if !got.Equal(want) || got.Location() != shanghai {
+		t.Fatalf("startOfLocalDay(%v) = %v, want %v", earlyMorning, got, want)
+	}
+}
+
+func TestValidateThreadInputAndSanitizeTags(t *testing.T) {
+	if _, _, err := validateThreadInput("太短", "有效正文内容测试"); err == nil {
+		t.Fatal("expected short title to fail validation")
+	}
+	if _, _, err := validateThreadInput("合法标题测试", "太短"); err == nil {
+		t.Fatal("expected short content to fail validation")
+	}
+	title, content, err := validateThreadInput("  合法标题测试  ", "  这是一段合法的社区讨论正文  ")
+	if err != nil || title != "合法标题测试" || content != "这是一段合法的社区讨论正文" {
+		t.Fatalf("unexpected validation result: title=%q content=%q err=%v", title, content, err)
+	}
+
+	tags := sanitizeThreadTags([]string{" Go ", "Redis", "Go", "", "超长标签名称一二三四五六七八九十甲乙丙丁", "MySQL", "多余第五个"})
+	if len(tags) != 4 {
+		t.Fatalf("expected max 4 unique tags, got %v", tags)
+	}
+	if tags[0] != "Go" || tags[1] != "Redis" || len([]rune(tags[2])) != 16 || tags[3] != "MySQL" {
+		t.Fatalf("unexpected sanitized tags: %v", tags)
+	}
+}
+
+func TestEscapeLikeKeyword(t *testing.T) {
+	got := escapeLikeKeyword(`100%_test\path`)
+	want := `100\%\_test\\path`
+	if got != want {
+		t.Fatalf("escapeLikeKeyword got %q, want %q", got, want)
+	}
+}
+
+func TestUserStatusHelpers(t *testing.T) {
+	normal := model.User{Status: model.UserStatusNormal}
+	muted := model.User{Status: model.UserStatusMuted}
+	banned := model.User{Status: model.UserStatusBanned}
+
+	if normal.IsMuted() || normal.IsBanned() {
+		t.Fatal("normal user should neither be muted nor banned")
+	}
+	if !muted.IsMuted() || muted.IsBanned() {
+		t.Fatal("muted user status helper mismatch")
+	}
+	if !banned.IsBanned() || banned.IsMuted() {
+		t.Fatal("banned user status helper mismatch")
+	}
+}
+
+func TestDefaultSiteConfigFollowsBrandAndTiers(t *testing.T) {
+	cfg := DefaultSiteConfig("极客茶馆")
+	if cfg.DefaultUserSignature != "Sent from 极客茶馆" {
+		t.Fatalf("expected signature to follow brand name, got %q", cfg.DefaultUserSignature)
+	}
+	if cfg.RegisterCoins != 80 || cfg.RegisterReputation != 5 || cfg.DailyRepCap != DefaultDailyRepCap {
+		t.Fatalf("unexpected default onboarding/rep config: %+v", cfg)
+	}
+	if !model.IsValidBountyTier(50) || model.IsValidBountyTier(35) {
+		t.Fatal("bounty tier validation mismatch")
+	}
+	if !model.IsValidThreadTipTier(10) || model.IsValidThreadTipTier(7) {
+		t.Fatal("thread tip tier validation mismatch")
+	}
+}
+
+func TestHiddenContentParsingAndRedaction(t *testing.T) {
+	md := NewMarkdownRenderer()
+	raw := strings.Join([]string{
+		"公开导语段落",
+		"",
+		"```markdown",
+		":::reply",
+		"代码块内示例不应被识别为隐藏块",
+		":::",
+		"```",
+		"",
+		":::reply",
+		"回复可见秘钥：REPLY_SECRET_7788 @alice",
+		":::",
+		"",
+		":::coin=25",
+		"付费提取码：COIN_SECRET_9900",
+		":::",
+	}, "\n")
+
+	if !HasHiddenBlocks(raw) {
+		t.Fatal("expected HasHiddenBlocks to be true")
+	}
+	if price := ExtractThreadUnlockPrice(raw); price != 25 {
+		t.Fatalf("expected unlock price 25, got %d", price)
+	}
+
+	stripped := StripHiddenBlocks(raw)
+	if strings.Contains(stripped, "REPLY_SECRET_7788") || strings.Contains(stripped, "COIN_SECRET_9900") {
+		t.Fatalf("StripHiddenBlocks leaked hidden content: %s", stripped)
+	}
+	if !strings.Contains(stripped, "代码块内示例不应被识别为隐藏块") {
+		t.Fatalf("StripHiddenBlocks should keep fenced code example: %s", stripped)
+	}
+	if mentions := ExtractMentions(stripped); len(mentions) != 0 {
+		t.Fatalf("mentions inside hidden block must not leak after StripHiddenBlocks, got %v", mentions)
+	}
+
+	// Guest / locked view: neither secret may appear
+	lockedHTML := RenderThreadContentForViewer(md, 42, raw, HiddenViewState{IsGuest: true, UnlockCount: 3})
+	if strings.Contains(lockedHTML, "REPLY_SECRET_7788") || strings.Contains(lockedHTML, "COIN_SECRET_9900") {
+		t.Fatalf("locked view leaked secret content: %s", lockedHTML)
+	}
+	if !strings.Contains(lockedHTML, "is-locked") || !strings.Contains(lockedHTML, "25 铜币") {
+		t.Fatalf("locked view missing prompt UI: %s", lockedHTML)
+	}
+
+	// Replied only: reply secret unlocked, coin secret still locked
+	repliedHTML := RenderThreadContentForViewer(md, 42, raw, HiddenViewState{HasReplied: true})
+	if !strings.Contains(repliedHTML, "REPLY_SECRET_7788") || strings.Contains(repliedHTML, "COIN_SECRET_9900") {
+		t.Fatalf("replied-only state mismatch: %s", repliedHTML)
+	}
+
+	// Coin unlocked only: coin secret unlocked, reply secret still locked
+	paidHTML := RenderThreadContentForViewer(md, 42, raw, HiddenViewState{HasUnlocked: true, UnlockCount: 5})
+	if strings.Contains(paidHTML, "REPLY_SECRET_7788") || !strings.Contains(paidHTML, "COIN_SECRET_9900") {
+		t.Fatalf("paid-only state mismatch: %s", paidHTML)
+	}
+
+	// Privileged (author / moderator): both unlocked
+	privHTML := RenderThreadContentForViewer(md, 42, raw, HiddenViewState{Privileged: true})
+	if !strings.Contains(privHTML, "REPLY_SECRET_7788") || !strings.Contains(privHTML, "COIN_SECRET_9900") {
+		t.Fatalf("privileged state should unlock all blocks: %s", privHTML)
+	}
+
+	// Price clamping check (:::coin=9999 -> MaxHiddenUnlockCoins)
+	if p := ExtractThreadUnlockPrice(":::coin=9999\nx\n:::"); p != model.MaxHiddenUnlockCoins {
+		t.Fatalf("expected price clamped to %d, got %d", model.MaxHiddenUnlockCoins, p)
+	}
+}
+
+func TestParseModeratorUsernamesAndBoardHelper(t *testing.T) {
+	got := parseModeratorUsernames(" @alice, bob，Alice ; charlie \n @bob ")
+	want := []string{"alice", "bob", "charlie"}
+	if len(got) != len(want) {
+		t.Fatalf("parseModeratorUsernames got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("index %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+
+	b := model.Board{
+		Moderators: []model.User{{Username: "alice"}, {Username: "bob"}},
+	}
+	if s := b.ModeratorUsernames(); s != "alice, bob" {
+		t.Fatalf("ModeratorUsernames() = %q, want %q", s, "alice, bob")
 	}
 }

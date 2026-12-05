@@ -18,14 +18,16 @@ type EngagementService struct {
 	db      *gorm.DB
 	rdb     *redis.Client
 	coinSvc *CoinService
+	siteSvc *SiteService
 }
 
 // NewEngagementService 创建并返回社区成就、活跃度与排行榜服务实例。
-func NewEngagementService(db *gorm.DB, rdb *redis.Client, coinSvc *CoinService) *EngagementService {
+func NewEngagementService(db *gorm.DB, rdb *redis.Client, coinSvc *CoinService, siteSvc *SiteService) *EngagementService {
 	return &EngagementService{
 		db:      db,
 		rdb:     rdb,
 		coinSvc: coinSvc,
+		siteSvc: siteSvc,
 	}
 }
 
@@ -232,7 +234,7 @@ type HeatmapData struct {
 
 // GetUserActivityHeatmap 聚合用户近 26 周的发帖、回复与签到记录，生成活跃度热力图数据。
 func (s *EngagementService) GetUserActivityHeatmap(ctx context.Context, userID uint64) HeatmapData {
-	const numWeeks = 26
+	const numWeeks = model.ProfileHeatmapWeeks
 	today := time.Now()
 	endDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
 	// Align end of grid to Sunday of current week, start to Monday (numWeeks-1) weeks earlier
@@ -359,54 +361,37 @@ func (s *EngagementService) GetDailyTasks(ctx context.Context, userID uint64) []
 		Find(&claimedLogs).Error
 	claimedMap := make(map[string]bool, len(claimedLogs))
 	for _, cl := range claimedLogs {
-		for _, code := range []string{"checkin", "like_2", "interact_1"} {
-			if strings.Contains(cl.Reason, "["+dayTag+":"+code+"]") {
-				claimedMap[code] = true
+		for _, spec := range defaultDailyTaskSpecs {
+			if strings.Contains(cl.Reason, "["+dayTag+":"+spec.Code+"]") {
+				claimedMap[spec.Code] = true
 			}
 		}
 	}
 
-	likesCur := int(tLikes + rLikes)
-	if likesCur > 2 {
-		likesCur = 2
-	}
-	interactCur := int(todayThreads + todayReplies)
-	if interactCur > 1 {
-		interactCur = 1
+	progressByCode := map[string]int{
+		"checkin":    checkedIn,
+		"like_2":     int(tLikes + rLikes),
+		"interact_1": int(todayThreads + todayReplies),
 	}
 
-	return []DailyTaskItem{
-		{
-			Code:        "checkin",
-			Title:       "完成今日签到",
-			Current:     checkedIn,
-			Target:      1,
-			RewardCoins: 3,
-			RewardRep:   1,
-			Completed:   checkedIn >= 1,
-			Claimed:     claimedMap["checkin"],
-		},
-		{
-			Code:        "like_2",
-			Title:       "点赞 2 篇主题或回复",
-			Current:     likesCur,
-			Target:      2,
-			RewardCoins: 5,
-			RewardRep:   2,
-			Completed:   likesCur >= 2,
-			Claimed:     claimedMap["like_2"],
-		},
-		{
-			Code:        "interact_1",
-			Title:       "发表 1 次发帖或回复",
-			Current:     interactCur,
-			Target:      1,
-			RewardCoins: 8,
-			RewardRep:   2,
-			Completed:   interactCur >= 1,
-			Claimed:     claimedMap["interact_1"],
-		},
+	items := make([]DailyTaskItem, 0, len(defaultDailyTaskSpecs))
+	for _, spec := range defaultDailyTaskSpecs {
+		cur := progressByCode[spec.Code]
+		if cur > spec.Target {
+			cur = spec.Target
+		}
+		items = append(items, DailyTaskItem{
+			Code:        spec.Code,
+			Title:       spec.Title,
+			Current:     cur,
+			Target:      spec.Target,
+			RewardCoins: spec.RewardCoins,
+			RewardRep:   spec.RewardRep,
+			Completed:   cur >= spec.Target,
+			Claimed:     claimedMap[spec.Code],
+		})
 	}
+	return items
 }
 
 // ClaimDailyTask 校验每日任务完成与领取状态后，在事务中幂等发放铜币与威望奖励。
@@ -434,6 +419,11 @@ func (s *EngagementService) ClaimDailyTask(ctx context.Context, userID uint64, c
 	marker := fmt.Sprintf("[%s:%s]", now.Format("2006-01-02"), target.Code)
 	reason := fmt.Sprintf("每日任务「%s」奖励 %s", target.Title, marker)
 
+	dailyCap := DefaultDailyRepCap
+	if s.siteSvc != nil {
+		dailyCap = s.siteSvc.GetConfig(ctx).DailyRepCap
+	}
+
 	var leveledUp bool
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var dup int64
@@ -448,7 +438,7 @@ func (s *EngagementService) ClaimDailyTask(ctx context.Context, userID uint64, c
 		if txErr != nil {
 			return txErr
 		}
-		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, target.RewardRep, true, now)
+		leveledUp, txErr = grantReputationTx(ctx, tx, s.rdb, userID, target.RewardRep, dailyCap, now)
 		return txErr
 	})
 	if err != nil {
@@ -488,7 +478,7 @@ func (s *EngagementService) GetWeeklyTopRanks(ctx context.Context) map[uint64]in
 	}
 	if s.rdb != nil {
 		if data, err := json.Marshal(ranks); err == nil {
-			_ = s.rdb.Set(ctx, weeklyTop3CacheKey, data, 10*time.Minute).Err()
+			_ = s.rdb.Set(ctx, weeklyTop3CacheKey, data, WeeklyTop3CacheTTL).Err()
 		}
 	}
 	return ranks
@@ -501,8 +491,8 @@ type leaderScoreRow struct {
 
 // GetLeaderboard 按指定榜单类型（本周活跃、最佳答案或社区威望）查询社区排行榜数据。
 func (s *EngagementService) GetLeaderboard(ctx context.Context, tab string, limit int) []LeaderboardEntry {
-	if limit <= 0 || limit > 50 {
-		limit = 30
+	if limit <= 0 || limit > model.MaxListPageSize {
+		limit = model.LeaderboardDefaultLimit
 	}
 	switch tab {
 	case "weekly":

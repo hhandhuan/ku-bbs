@@ -29,8 +29,8 @@
     版块分类同时用于「首页顶部筛选 Tab」与「全部版块目录分组」，可根据你的论坛定位自由增删与排序。
   </div>
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
         <tr>
           <th class="ps-3">分类名称</th>
           <th>标识编码</th>
@@ -82,11 +82,12 @@
 
   {{ else }}
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead>
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
         <tr>
           <th class="ps-3">版块</th>
           <th>所属分类</th>
+          <th>分版块版主</th>
           <th>简介与公告</th>
           <th class="text-nowrap">主题 / 排序</th>
           <th>状态</th>
@@ -96,7 +97,7 @@
       <tbody id="adminBoardsTbody">
         {{ range .Boards }}
         {{ $catLabel := index $.CategoryNameMap .Category }}
-        <tr class="js-board-item" data-search="{{ .Name }} {{ .Slug }} {{ $catLabel }} {{ .GroupName }} {{ .Category }}">
+        <tr class="js-board-item" data-search="{{ .Name }} {{ .Slug }} {{ $catLabel }} {{ .GroupName }} {{ .Category }} {{ .ModeratorUsernames }}">
           <td class="ps-3">
             <div class="d-flex align-items-center gap-2">
               <span class="forum-node-icon {{ .Tone }} flex-shrink-0"><i class="bi {{ .Icon }}"></i></span>
@@ -109,6 +110,17 @@
           <td class="text-nowrap">
             <div>{{ if $catLabel }}{{ $catLabel }}{{ else }}{{ .GroupName }}{{ end }}</div>
             <code class="text-muted" style="font-size:11px;">{{ .Category }}</code>
+          </td>
+          <td>
+            {{ if .Moderators }}
+            <div class="d-flex flex-wrap gap-1">
+              {{ range .Moderators }}
+              <a href="/u/{{ .Username }}" target="_blank" class="f-badge f-badge-new text-decoration-none"><i class="bi bi-shield-check me-1"></i>{{ .Username }}</a>
+              {{ end }}
+            </div>
+            {{ else }}
+            <span class="text-muted" style="font-size:11.5px;">未指派</span>
+            {{ end }}
           </td>
           <td style="max-width:260px;">
             <div class="text-truncate" title="{{ .Description }}">{{ if .Description }}{{ .Description }}{{ else }}<span class="text-muted">暂无简介</span>{{ end }}</div>
@@ -135,6 +147,7 @@
                 data-icon="{{ .Icon }}"
                 data-tone="{{ .Tone }}"
                 data-sort="{{ .SortOrder }}"
+                data-moderators="{{ .ModeratorUsernames }}"
                 data-hidden="{{ if .IsHidden }}1{{ else }}0{{ end }}">
                 编辑
               </button>
@@ -147,7 +160,7 @@
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="6" class="text-center py-5 text-muted">暂无版块，点击右上角「新增版块」创建第一个版块</td></tr>
+        <tr><td colspan="7" class="text-center py-5 text-muted">暂无版块，点击右上角「新增版块」创建第一个版块</td></tr>
         {{ end }}
       </tbody>
     </table>
@@ -211,6 +224,10 @@
             <div class="col-12">
               <label for="boardFieldNotice" class="form-label small fw-medium mb-1">版块公告（展示在版块页顶部）</label>
               <textarea id="boardFieldNotice" class="form-control form-control-sm" rows="2" placeholder="选填：版规提醒、发帖说明等..." maxlength="500"></textarea>
+            </div>
+            <div class="col-12">
+              <label for="boardFieldModerators" class="form-label small fw-medium mb-1"><i class="bi bi-shield-check text-primary me-1"></i>分版块版主（选填，多个用户名以逗号分隔）</label>
+              <input type="text" id="boardFieldModerators" class="form-control form-control-sm" placeholder="如：alice, bob（版主可在该版块帖子内直接执行置顶、加精、锁定、移动与删帖）" maxlength="200">
             </div>
 
             <div class="col-12">

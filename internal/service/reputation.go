@@ -11,16 +11,14 @@ import (
 	"kubbsv2/internal/model"
 )
 
-const DailyReputationCap = 50
-
-// grantReputationTx 在事务内为用户增加威望值，启用每日上限时通过 Redis 限制常规互动刷分，升级后自动发送系统通知。
+// grantReputationTx 在事务内为用户增加威望值；dailyCap > 0 时启用每日常规互动上限限制刷分，升级后自动发送系统通知。
 func grantReputationTx(
 	ctx context.Context,
 	tx *gorm.DB,
 	rdb *redis.Client,
 	userID uint64,
 	delta int,
-	applyDailyCap bool,
+	dailyCap int,
 	now time.Time,
 ) (leveledUp bool, err error) {
 	if delta <= 0 || userID == 0 {
@@ -28,21 +26,21 @@ func grantReputationTx(
 	}
 
 	actualDelta := delta
-	if applyDailyCap && rdb != nil {
+	if dailyCap > 0 && rdb != nil {
 		key := fmt.Sprintf("kubbs:rep:daily:%s:%d", now.Format("20060102"), userID)
 		cur, _ := rdb.Get(ctx, key).Int()
-		if cur >= DailyReputationCap {
+		if cur >= dailyCap {
 			return false, nil
 		}
-		if cur+actualDelta > DailyReputationCap {
-			actualDelta = DailyReputationCap - cur
+		if cur+actualDelta > dailyCap {
+			actualDelta = dailyCap - cur
 		}
 		if actualDelta <= 0 {
 			return false, nil
 		}
 		pipe := rdb.Pipeline()
 		pipe.IncrBy(ctx, key, int64(actualDelta))
-		pipe.Expire(ctx, key, 36*time.Hour)
+		pipe.Expire(ctx, key, DailyRepCounterTTL)
 		_, _ = pipe.Exec(ctx)
 	}
 

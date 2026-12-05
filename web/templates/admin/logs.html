@@ -1,29 +1,79 @@
 {{ define "admin_content" }}
 <section class="forum-card">
-  <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span class="fw-semibold">后台操作审计日志（最近 100 条）</span>
-    <form action="/admin/logs" method="get" class="d-flex gap-1">
-      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索操作人/动作/详情..." style="width:200px;">
-      <button type="submit" class="btn btn-sm forum-btn-ghost">检索</button>
+  <!-- 模块筛选 Tab -->
+  <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav forum-tabs">
+      <li class="nav-item"><a class="nav-link {{ if or (eq .PermFilter "") (eq .PermFilter "all") }}active{{ end }}" href="/admin/logs?perm=all&q={{ .AdminQuery }}">全部</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "admin.threads.manage" }}active{{ end }}" href="/admin/logs?perm=admin.threads.manage&q={{ .AdminQuery }}">内容审核</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "board.moderator" }}active{{ end }}" href="/admin/logs?perm=board.moderator&q={{ .AdminQuery }}">版主操作</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "admin.users.manage" }}active{{ end }}" href="/admin/logs?perm=admin.users.manage&q={{ .AdminQuery }}">用户管理</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "admin.boards.manage" }}active{{ end }}" href="/admin/logs?perm=admin.boards.manage&q={{ .AdminQuery }}">版块分类</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "admin.ads.manage" }}active{{ end }}" href="/admin/logs?perm=admin.ads.manage&q={{ .AdminQuery }}">运营与站点</a></li>
+      <li class="nav-item"><a class="nav-link {{ if eq .PermFilter "admin.rbac.manage" }}active{{ end }}" href="/admin/logs?perm=admin.rbac.manage&q={{ .AdminQuery }}">权限变更</a></li>
+    </ul>
+
+    <form action="/admin/logs" method="get" class="d-flex align-items-center gap-1 pe-2 pb-1">
+      <input type="hidden" name="perm" value="{{ .PermFilter }}">
+      <input type="search" name="q" value="{{ .AdminQuery }}" class="form-control form-control-sm" placeholder="搜索操作人 / 动作 / 详情 / IP..." style="width:215px;">
+      <button type="submit" class="btn btn-sm forum-btn-primary">检索</button>
+      {{ if or .AdminQuery (and (ne .PermFilter "") (ne .PermFilter "all")) }}
+      <a href="/admin/logs" class="btn btn-sm forum-btn-ghost">重置</a>
+      {{ end }}
     </form>
   </div>
+
   <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0 small">
-      <thead><tr><th class="ps-3">时间</th><th>操作人</th><th>权限节点 / 动作</th><th>详情</th><th class="pe-3 text-end">IP</th></tr></thead>
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="admin-table-head">
+        <tr>
+          <th class="ps-3">发生时间</th>
+          <th>操作员</th>
+          <th>权限模块 / 动作</th>
+          <th>详细变更说明</th>
+          <th class="pe-3 text-end">来源 IP</th>
+        </tr>
+      </thead>
       <tbody>
         {{ range .Logs }}
         <tr>
-          <td class="ps-3 text-muted forum-num text-nowrap">{{ formatTime .CreatedAt }}</td>
-          <td class="fw-medium text-nowrap">{{ .OperatorName }}</td>
-          <td><code style="font-size:11px;">{{ .PermissionCode }}</code><div class="text-muted" style="font-size:11px;">{{ .Action }}</div></td>
+          <td class="ps-3 text-muted forum-num text-nowrap">
+            <div>{{ formatTime .CreatedAt }}</div>
+            <div style="font-size:10.5px;">{{ .CreatedAt.Format "2006-01-02 15:04:05" }}</div>
+          </td>
+          <td class="fw-semibold text-nowrap">
+            <a href="/u/{{ .OperatorName }}" target="_blank" class="text-decoration-none">{{ .OperatorName }}</a>
+          </td>
+          <td class="text-nowrap">
+            <code style="font-size:11px;">{{ .Action }}</code>
+            <div class="text-muted" style="font-size:10.5px;">{{ .PermissionCode }}</div>
+          </td>
           <td>{{ .Detail }}</td>
-          <td class="pe-3 text-end text-muted forum-num">{{ .IP }}</td>
+          <td class="pe-3 text-end text-muted forum-num text-nowrap">{{ .IP }}</td>
         </tr>
         {{ else }}
-        <tr><td colspan="5" class="text-center py-4 text-muted">暂无审计日志</td></tr>
+        <tr><td colspan="5" class="text-center py-5 text-muted">未检索到匹配的审计日志记录</td></tr>
         {{ end }}
       </tbody>
     </table>
   </div>
+
+  {{ if gt .TotalPages 1 }}
+  <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="text-muted small">第 {{ .Page }} / {{ .TotalPages }} 页（共 {{ .TotalLogs }} 条记录）</span>
+    <nav aria-label="审计日志分页">
+      <ul class="pagination pagination-sm forum-pagination mb-0">
+        <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/admin/logs?perm={{ .PermFilter }}&q={{ .AdminQuery }}&page={{ sub .Page 1 }}">上一页</a></li>
+        {{ range pageNumbers .Page .TotalPages }}
+          {{ if eq . 0 }}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+          {{ else }}
+          <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/admin/logs?perm={{ $.PermFilter }}&q={{ $.AdminQuery }}&page={{ . }}">{{ . }}</a></li>
+          {{ end }}
+        {{ end }}
+        <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/admin/logs?perm={{ .PermFilter }}&q={{ .AdminQuery }}&page={{ add .Page 1 }}">下一页</a></li>
+      </ul>
+    </nav>
+  </div>
+  {{ end }}
 </section>
 {{ end }}
