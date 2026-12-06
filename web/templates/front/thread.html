@@ -274,7 +274,15 @@
           <span id="replyQuoteText"></span>
           <button type="button" id="btnClearQuote" class="btn btn-link btn-sm text-muted p-0 text-decoration-none">取消引用</button>
         </div>
-        {{ if .CurrentUser }}
+        {{ if .Thread.IsLocked }}
+        <div class="text-center py-3 small text-muted">
+          <i class="bi bi-lock me-1"></i>该主题已被锁定，暂不接受新回复。
+        </div>
+        {{ else if not .CanReplyInBoard }}
+        <div class="text-center py-3 small text-muted">
+          <i class="bi bi-shield-lock me-1"></i>{{ .BoardReplyBlockReason }}
+        </div>
+        {{ else if .CurrentUser }}
         <form id="replyForm" data-thread-id="{{ .Thread.ID }}">
           {{ template "md_toolbar.html" (dict "Target" "replyTextarea" "Preview" "replyPreviewBox" "HintID" "replyDraftHint" "HintText" "支持粘贴截图 · 自动存草稿") }}
           <textarea id="replyTextarea" data-thread-id="{{ .Thread.ID }}" class="form-control forum-editor-textarea js-md-editor mb-3" rows="4" placeholder="友善交流，写下你的看法（支持直接粘贴截图、拖拽传图与 @用户名 提及）..." required></textarea>

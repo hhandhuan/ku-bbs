@@ -57,9 +57,13 @@ CREATE TABLE IF NOT EXISTS `boards` (
   `icon`         VARCHAR(64)     NOT NULL DEFAULT 'bi-chat-square-text' COMMENT 'Bootstrap Icons 类名',
   `tone`         VARCHAR(32)     NOT NULL DEFAULT 'node-blue' COMMENT '图标配色类名',
   `sort_order`   INT             NOT NULL DEFAULT 100 COMMENT '排序值（越小越靠前）',
-  `topics_count` INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '累计主题数',
-  `is_hidden`    TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否隐藏：0否 1是',
-  `created_at`   DATETIME        NOT NULL,
+  `topics_count`   INT UNSIGNED      NOT NULL DEFAULT 0 COMMENT '累计主题数',
+  `is_hidden`      TINYINT(1)        NOT NULL DEFAULT 0 COMMENT '是否隐藏：0否 1是',
+  `post_perm`      VARCHAR(16)       NOT NULL DEFAULT 'all' COMMENT '发帖身份范围：all/staff_only/closed',
+  `min_post_level` TINYINT UNSIGNED  NOT NULL DEFAULT 1 COMMENT '发帖最低等级要求（1~8）',
+  `min_post_days`  SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '发帖最低注册天数要求（0~365）',
+  `allow_reply`    TINYINT(1)        NOT NULL DEFAULT 1 COMMENT '是否允许普通会员回帖：0否 1是',
+  `created_at`     DATETIME          NOT NULL,
   `updated_at`   DATETIME        NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_boards_slug` (`slug`),
@@ -546,14 +550,14 @@ INSERT IGNORE INTO `board_categories` (`code`, `name`, `show_on_home`, `sort_ord
 ('life',     '生活与闲聊', 1, 30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('official', '站务公告',   0, 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
-INSERT IGNORE INTO `boards` (`slug`, `group_name`, `category`, `name`, `description`, `notice`, `icon`, `tone`, `sort_order`, `created_at`, `updated_at`) VALUES
-('official-news',  '站务与社区引导', 'official', '站务公告', '社区重大通知、版规修订、功能更新与意见反馈。',         '重要站务通知请以管理员发帖为准，意见建议可在本版直接反馈。', 'bi-megaphone',       'node-rose',   10, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('tech-dev',       '技术与数码交流', 'tech',     '技术讨论', '编程开发、架构设计、效率工具、AI 应用与开源项目交流。', '分享代码或配置片段请使用代码块格式，敏感信息请提前脱敏。',   'bi-code-slash',      'node-indigo', 20, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('tech-digital',   '技术与数码交流', 'tech',     '数码好物', '手机电脑、桌面外设、影音器材、选购建议与开箱评测。',   '分享开箱评测欢迎附上真实使用感受与优缺点总结。',             'bi-laptop',          'node-blue',   30, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('share-qa',       '创作与经验分享', 'share',    '问答互助', '学习工作与日常疑难杂症互助区，支持铜币悬赏与最佳答案。', '提问请尽量描述清楚背景与已尝试方案，解决后别忘采纳最佳答案。', 'bi-question-circle', 'node-teal',   40, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('share-showcase', '创作与经验分享', 'share',    '作品展示', '个人项目、摄影图文、原创文章、设计作品与读书笔记。',   '鼓励原创分享，欢迎展示你的作品与创作思路，禁止纯推广引流。', 'bi-lightbulb',       'node-amber',  50, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('life-tea',       '生活与日常闲聊', 'life',     '社区茶馆', '日常随笔、美食旅行、影视音乐与轻松愉快的社区闲聊。',   '茶馆主打轻松友善的日常交流，理性讨论，拒绝人身攻击。',       'bi-cup-hot',         'node-slate',  60, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('life-market',    '生活与日常闲聊', 'life',     '闲置交流', '成员个人闲置好物、书籍与数码配件流转分享。',           '发布请标明 [出]/[收]、成色与价格，仅限个人闲置交易。',       'bi-bag-check',       'node-green',  70, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
+INSERT IGNORE INTO `boards` (`slug`, `group_name`, `category`, `name`, `description`, `notice`, `icon`, `tone`, `sort_order`, `post_perm`, `min_post_level`, `min_post_days`, `allow_reply`, `created_at`, `updated_at`) VALUES
+('official-news',  '站务与社区引导', 'official', '站务公告', '社区重大通知、版规修订、功能更新与意见反馈。',         '重要站务通知请以管理员发帖为准，意见建议可在本版直接反馈。', 'bi-megaphone',       'node-rose',   10, 'staff_only', 1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('tech-dev',       '技术与数码交流', 'tech',     '技术讨论', '编程开发、架构设计、效率工具、AI 应用与开源项目交流。', '分享代码或配置片段请使用代码块格式，敏感信息请提前脱敏。',   'bi-code-slash',      'node-indigo', 20, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('tech-digital',   '技术与数码交流', 'tech',     '数码好物', '手机电脑、桌面外设、影音器材、选购建议与开箱评测。',   '分享开箱评测欢迎附上真实使用感受与优缺点总结。',             'bi-laptop',          'node-blue',   30, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('share-qa',       '创作与经验分享', 'share',    '问答互助', '学习工作与日常疑难杂症互助区，支持铜币悬赏与最佳答案。', '提问请尽量描述清楚背景与已尝试方案，解决后别忘采纳最佳答案。', 'bi-question-circle', 'node-teal',   40, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('share-showcase', '创作与经验分享', 'share',    '作品展示', '个人项目、摄影图文、原创文章、设计作品与读书笔记。',   '鼓励原创分享，欢迎展示你的作品与创作思路，禁止纯推广引流。', 'bi-lightbulb',       'node-amber',  50, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('life-tea',       '生活与日常闲聊', 'life',     '社区茶馆', '日常随笔、美食旅行、影视音乐与轻松愉快的社区闲聊。',   '茶馆主打轻松友善的日常交流，理性讨论，拒绝人身攻击。',       'bi-cup-hot',         'node-slate',  60, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('life-market',    '生活与日常闲聊', 'life',     '闲置交流', '成员个人闲置好物、书籍与数码配件流转分享。',           '发布请标明 [出]/[收]、成色与价格，仅限个人闲置交易。',       'bi-bag-check',       'node-green',  70, 'all',        2, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `achievements` (`code`, `name`, `description`, `icon`, `tone`, `metric`, `threshold`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
 ('founder',        '创始元老', '前 100 号注册成员',                 '/static/medals/medal-patron.svg',  'medal-gold',   'user_id_lte',     100, 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
@@ -661,6 +665,13 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('hot_views_threshold',    '100',                                  '2026-11-27 00:00:00'),
 ('sensitive_mode',         'block',                                '2026-11-27 00:00:00'),
 ('sensitive_words',        '',                                     '2026-11-27 00:00:00'),
+('captcha_trigger',        'smart',                                '2026-11-27 00:00:00'),
+('captcha_type',           'alphanum',                             '2026-11-27 00:00:00'),
+('captcha_style',          'scan_anim',                            '2026-11-27 00:00:00'),
+('captcha_noise_level',    '2',                                    '2026-11-27 00:00:00'),
+('captcha_palette',        'adaptive',                             '2026-11-27 00:00:00'),
+('captcha_length',         '4',                                    '2026-11-27 00:00:00'),
+('captcha_speed',          '1.0',                                  '2026-11-27 00:00:00'),
 ('theme_palette',          'warm-teal',                            '2026-11-27 00:00:00'),
 ('default_theme',          'light',                                '2026-11-27 00:00:00'),
 ('page_size',              '20',                                   '2026-11-27 00:00:00'),

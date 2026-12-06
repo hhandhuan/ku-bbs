@@ -1,6 +1,10 @@
 package service
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image/gif"
+	"image/png"
 	"strings"
 	"testing"
 	"time"
@@ -78,16 +82,88 @@ func TestUserLevels(t *testing.T) {
 	}
 }
 
-func TestArithmeticCaptchaGeneration(t *testing.T) {
-	for i := 0; i < 30; i++ {
+func TestCaptchaMultiStylePNGAndAnimatedGIF(t *testing.T) {
+	for i := 0; i < 20; i++ {
 		expr, ans := generateArithmeticExpr()
 		if ans <= 0 {
 			t.Fatalf("expected positive answer for %q, got %d", expr, ans)
 		}
-		svg := renderArithmeticSVG(expr)
-		if !strings.HasPrefix(svg, "<svg ") || !strings.Contains(svg, expr) {
-			t.Fatalf("invalid captcha SVG: %s", svg)
+	}
+
+	svc := NewCaptchaService(nil, nil)
+	for noiseLv := 1; noiseLv <= 4; noiseLv++ {
+		for _, qType := range []string{CaptchaTypeMath, CaptchaTypeAlphanum, CaptchaTypeMixed} {
+			bundle, err := svc.RenderPreview(CaptchaPreviewInput{
+				Type:       qType,
+				Style:      CaptchaStyleScanAnim,
+				NoiseLevel: noiseLv,
+				Palette:    CaptchaPaletteAdaptive,
+				Length:     5,
+				Speed:      1.2,
+				Theme:      "dark",
+				Freeze:     false,
+			})
+			if err != nil {
+				t.Fatalf("RenderPreview failed (noise=%d type=%s): %v", noiseLv, qType, err)
+			}
+			if bundle.Answer == "" {
+				t.Fatal("expected non-empty preview answer")
+			}
+			if bundle.ActualType == CaptchaTypeAlphanum && strings.ContainsAny(bundle.Answer, "0O1I") {
+				t.Fatalf("alphanum captcha should exclude ambiguous chars, got %q", bundle.Answer)
+			}
+
+			// 校验静态模式生成合法 140x42 PNG
+			staticURI := bundle.Images[CaptchaStyleStatic]
+			if !strings.HasPrefix(staticURI, "data:image/png;base64,") {
+				t.Fatalf("expected PNG data URI for static style, got prefix: %.30s", staticURI)
+			}
+			pngRaw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(staticURI, "data:image/png;base64,"))
+			if err != nil {
+				t.Fatalf("invalid base64 PNG: %v", err)
+			}
+			pngImg, err := png.Decode(bytes.NewReader(pngRaw))
+			if err != nil {
+				t.Fatalf("png.Decode failed: %v", err)
+			}
+			if pngImg.Bounds().Dx() != captchaImgWidth || pngImg.Bounds().Dy() != captchaImgHeight {
+				t.Fatalf("unexpected PNG bounds: %v", pngImg.Bounds())
+			}
+
+			// 校验三种动态模式均生成合法 8 帧循环 GIF
+			for _, animStyle := range []string{CaptchaStyleScanAnim, CaptchaStyleBlinkAnim, CaptchaStyleWaveAnim} {
+				gifURI := bundle.Images[animStyle]
+				if !strings.HasPrefix(gifURI, "data:image/gif;base64,") {
+					t.Fatalf("expected GIF data URI for %s, got prefix: %.30s", animStyle, gifURI)
+				}
+				gifRaw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(gifURI, "data:image/gif;base64,"))
+				if err != nil {
+					t.Fatalf("invalid base64 GIF (%s): %v", animStyle, err)
+				}
+				parsedGIF, err := gif.DecodeAll(bytes.NewReader(gifRaw))
+				if err != nil {
+					t.Fatalf("gif.DecodeAll failed (%s): %v", animStyle, err)
+				}
+				if len(parsedGIF.Image) != captchaGIFFrames || parsedGIF.LoopCount != 0 {
+					t.Fatalf("expected %d looping GIF frames for %s, got frames=%d loop=%d",
+						captchaGIFFrames, animStyle, len(parsedGIF.Image), parsedGIF.LoopCount)
+				}
+			}
 		}
+	}
+
+	// 校验单帧定格模式将动态样式导出为单帧 PNG
+	frozen, err := svc.RenderPreview(CaptchaPreviewInput{
+		Type:       CaptchaTypeAlphanum,
+		Style:      CaptchaStyleBlinkAnim,
+		NoiseLevel: 3,
+		Palette:    CaptchaPalettePaper,
+		Length:     4,
+		Speed:      1.0,
+		Freeze:     true,
+	})
+	if err != nil || !strings.HasPrefix(frozen.Images[CaptchaStyleBlinkAnim], "data:image/png;base64,") {
+		t.Fatalf("expected frozen preview to output PNG, err=%v", err)
 	}
 }
 
@@ -250,5 +326,53 @@ func TestParseModeratorUsernamesAndBoardHelper(t *testing.T) {
 	}
 	if s := b.ModeratorUsernames(); s != "alice, bob" {
 		t.Fatalf("ModeratorUsernames() = %q, want %q", s, "alice, bob")
+	}
+}
+
+func TestBoardPostAndReplyAccessRules(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.Local)
+	newbie := &model.User{ID: 10, Username: "newbie", Reputation: 0, CreatedAt: now.Add(-24 * time.Hour)}
+	veteran := &model.User{ID: 11, Username: "veteran", Reputation: 80, CreatedAt: now.Add(-10 * 24 * time.Hour)} // LV.3
+
+	// 1. 仅版务发帖版块（如站务公告）
+	staffBoard := model.Board{Name: "站务公告", PostPerm: model.BoardPostPermStaffOnly, AllowReply: true}
+	if ok, _, _ := staffBoard.EvaluatePostAccess(nil, false, now); ok {
+		t.Fatal("guest should not have post access on staff_only board")
+	}
+	if ok, _, _ := staffBoard.EvaluatePostAccess(veteran, false, now); ok {
+		t.Fatal("non-staff veteran should not have post access on staff_only board")
+	}
+	if ok, _, _ := staffBoard.EvaluatePostAccess(newbie, true, now); !ok {
+		t.Fatal("board moderator should be allowed to post on staff_only board")
+	}
+	if ok, _ := staffBoard.EvaluateReplyAccess(newbie, false); !ok {
+		t.Fatal("member should be allowed to reply when AllowReply is true")
+	}
+
+	// 2. 禁回帖版块
+	noReplyBoard := model.Board{Name: "历史通知", PostPerm: model.BoardPostPermStaffOnly, AllowReply: false}
+	if ok, _ := noReplyBoard.EvaluateReplyAccess(veteran, false); ok {
+		t.Fatal("non-staff should be blocked from replying when AllowReply is false")
+	}
+	if ok, _ := noReplyBoard.EvaluateReplyAccess(newbie, true); !ok {
+		t.Fatal("staff should still be allowed to reply when AllowReply is false")
+	}
+
+	// 3. 等级 + 注册天数双重门槛版块（如闲置交易）
+	marketBoard := model.Board{Name: "闲置交流", PostPerm: model.BoardPostPermAll, MinPostLevel: 3, MinPostDays: 7, AllowReply: true}
+	if ok, short, detail := marketBoard.EvaluatePostAccess(newbie, false, now); ok || !strings.Contains(short, "LV.3") || !strings.Contains(detail, "7 天") {
+		t.Fatalf("expected combined level & days block, got ok=%v short=%q detail=%q", ok, short, detail)
+	}
+	if ok, _, _ := marketBoard.EvaluatePostAccess(veteran, false, now); !ok {
+		t.Fatal("LV.3 10-day veteran should pass market board thresholds")
+	}
+	if ok, _, _ := marketBoard.EvaluatePostAccess(newbie, true, now); !ok {
+		t.Fatal("moderator newbie should bypass level & days thresholds")
+	}
+
+	// 4. 归档停发版块
+	closedBoard := model.Board{Name: "2025归档", PostPerm: model.BoardPostPermClosed, AllowReply: false}
+	if ok, _, _ := closedBoard.EvaluatePostAccess(veteran, true, now); ok {
+		t.Fatal("closed board should block new threads")
 	}
 }

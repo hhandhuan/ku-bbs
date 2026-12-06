@@ -43,6 +43,14 @@ const (
 	MinHiddenUnlockCoins     = 1
 	MaxHiddenUnlockCoins     = 200
 	DefaultHiddenUnlockCoins = 10
+
+	// 版块发帖准入策略枚举与边界
+	BoardPostPermAll       = "all"
+	BoardPostPermStaffOnly = "staff_only"
+	BoardPostPermClosed    = "closed"
+	MinBoardPostLevel      = 1
+	MaxBoardPostLevel      = 8
+	MaxBoardPostDays       = 365
 )
 
 // AllowedBountyTiers 悬赏问答允许选择的托管铜币档位。

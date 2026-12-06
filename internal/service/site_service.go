@@ -58,10 +58,17 @@ type SiteConfig struct {
 	HotRepliesThreshold int `json:"hot_replies_threshold"`
 	HotViewsThreshold   int `json:"hot_views_threshold"`
 
-	SensitiveMode  string `json:"sensitive_mode"`
-	SensitiveWords string `json:"sensitive_words"`
-	ThemePalette   string `json:"theme_palette"`
-	DefaultTheme   string `json:"default_theme"`
+	SensitiveMode     string  `json:"sensitive_mode"`
+	SensitiveWords    string  `json:"sensitive_words"`
+	CaptchaTrigger    string  `json:"captcha_trigger"`
+	CaptchaType       string  `json:"captcha_type"`
+	CaptchaStyle      string  `json:"captcha_style"`
+	CaptchaNoiseLevel int     `json:"captcha_noise_level"`
+	CaptchaPalette    string  `json:"captcha_palette"`
+	CaptchaLength     int     `json:"captcha_length"`
+	CaptchaSpeed      float64 `json:"captcha_speed"`
+	ThemePalette      string  `json:"theme_palette"`
+	DefaultTheme      string  `json:"default_theme"`
 	PageSize       int    `json:"page_size"`
 	SiteLogo       string `json:"site_logo"`
 	SiteFavicon    string `json:"site_favicon"`
@@ -136,6 +143,88 @@ func normalizeThemePalette(p string) string {
 	}
 }
 
+func normalizeCaptchaTrigger(v string) string {
+	switch strings.TrimSpace(v) {
+	case CaptchaTriggerAlways, CaptchaTriggerRegisterOnly, CaptchaTriggerSmart:
+		return strings.TrimSpace(v)
+	default:
+		return CaptchaTriggerSmart
+	}
+}
+
+func normalizeCaptchaType(v string) string {
+	switch strings.TrimSpace(v) {
+	case CaptchaTypeMath, CaptchaTypeAlphanum, CaptchaTypeMixed:
+		return strings.TrimSpace(v)
+	default:
+		return CaptchaTypeAlphanum
+	}
+}
+
+func normalizeCaptchaStyle(v string) string {
+	switch strings.TrimSpace(v) {
+	case CaptchaStyleStatic, CaptchaStyleScanAnim, CaptchaStyleBlinkAnim, CaptchaStyleWaveAnim:
+		return strings.TrimSpace(v)
+	default:
+		return CaptchaStyleScanAnim
+	}
+}
+
+func normalizeCaptchaNoiseLevel(n int) int {
+	if n >= 1 && n <= 4 {
+		return n
+	}
+	return 2
+}
+
+func normalizeCaptchaPalette(v string) string {
+	switch strings.TrimSpace(v) {
+	case CaptchaPalettePaper, CaptchaPaletteObsidian, CaptchaPaletteAdaptive:
+		return strings.TrimSpace(v)
+	default:
+		return CaptchaPaletteAdaptive
+	}
+}
+
+func normalizeCaptchaLength(n int) int {
+	if n == 5 {
+		return 5
+	}
+	return 4
+}
+
+func normalizeCaptchaSpeed(f float64) float64 {
+	if f < 0.5 || f > 1.8 {
+		return 1.0
+	}
+	return float64(int(f*10+0.5)) / 10
+}
+
+func (c *SiteConfig) normalizeCaptchaFields() {
+	c.CaptchaTrigger = normalizeCaptchaTrigger(c.CaptchaTrigger)
+	c.CaptchaType = normalizeCaptchaType(c.CaptchaType)
+	c.CaptchaStyle = normalizeCaptchaStyle(c.CaptchaStyle)
+	c.CaptchaNoiseLevel = normalizeCaptchaNoiseLevel(c.CaptchaNoiseLevel)
+	c.CaptchaPalette = normalizeCaptchaPalette(c.CaptchaPalette)
+	c.CaptchaLength = normalizeCaptchaLength(c.CaptchaLength)
+	c.CaptchaSpeed = normalizeCaptchaSpeed(c.CaptchaSpeed)
+}
+
+// SecuritySettingsInput 封装管理后台安全风控与人机验证码配置的保存入参。
+type SecuritySettingsInput struct {
+	AllowRegister     bool    `json:"allow_register"`
+	RequireInviteCode bool    `json:"require_invite_code"`
+	SensitiveMode     string  `json:"sensitive_mode"`
+	SensitiveWords    string  `json:"sensitive_words"`
+	CaptchaTrigger    string  `json:"captcha_trigger"`
+	CaptchaType       string  `json:"captcha_type"`
+	CaptchaStyle      string  `json:"captcha_style"`
+	CaptchaNoiseLevel int     `json:"captcha_noise_level"`
+	CaptchaPalette    string  `json:"captcha_palette"`
+	CaptchaLength     int     `json:"captcha_length"`
+	CaptchaSpeed      float64 `json:"captcha_speed"`
+}
+
 // DefaultSiteConfig 构造包含默认站点信息、新成员初始资产、经济与威望参数及外观选项的站点配置。
 func DefaultSiteConfig(fallbackName string) SiteConfig {
 	if fallbackName == "" {
@@ -170,6 +259,13 @@ func DefaultSiteConfig(fallbackName string) SiteConfig {
 		HotRepliesThreshold:  10,
 		HotViewsThreshold:    100,
 		SensitiveMode:        "block",
+		CaptchaTrigger:       CaptchaTriggerSmart,
+		CaptchaType:          CaptchaTypeAlphanum,
+		CaptchaStyle:         CaptchaStyleScanAnim,
+		CaptchaNoiseLevel:    2,
+		CaptchaPalette:       CaptchaPaletteAdaptive,
+		CaptchaLength:        4,
+		CaptchaSpeed:         1.0,
 		ThemePalette:         "warm-teal",
 		DefaultTheme:         "light",
 		PageSize:             20,
@@ -200,6 +296,7 @@ func (s *SiteService) GetConfig(ctx context.Context) SiteConfig {
 	if s.rdb != nil {
 		if raw, err := s.rdb.Get(ctx, siteConfigCacheKey).Bytes(); err == nil {
 			if json.Unmarshal(raw, &cfg) == nil && cfg.SiteName != "" {
+				cfg.normalizeCaptchaFields()
 				return cfg
 			}
 		}
@@ -300,6 +397,28 @@ func (s *SiteService) GetConfig(ctx context.Context) SiteConfig {
 		cfg.SensitiveMode = "block"
 	}
 	cfg.SensitiveWords = m["sensitive_words"]
+	if v, ok := m["captcha_trigger"]; ok {
+		cfg.CaptchaTrigger = normalizeCaptchaTrigger(v)
+	}
+	if v, ok := m["captcha_type"]; ok {
+		cfg.CaptchaType = normalizeCaptchaType(v)
+	}
+	if v, ok := m["captcha_style"]; ok {
+		cfg.CaptchaStyle = normalizeCaptchaStyle(v)
+	}
+	if v, err := strconv.Atoi(m["captcha_noise_level"]); err == nil {
+		cfg.CaptchaNoiseLevel = normalizeCaptchaNoiseLevel(v)
+	}
+	if v, ok := m["captcha_palette"]; ok {
+		cfg.CaptchaPalette = normalizeCaptchaPalette(v)
+	}
+	if v, err := strconv.Atoi(m["captcha_length"]); err == nil {
+		cfg.CaptchaLength = normalizeCaptchaLength(v)
+	}
+	if v, err := strconv.ParseFloat(m["captcha_speed"], 64); err == nil {
+		cfg.CaptchaSpeed = normalizeCaptchaSpeed(v)
+	}
+	cfg.normalizeCaptchaFields()
 	if v, err := strconv.Atoi(m["avatar_upload_coins"]); err == nil && v >= 0 && v <= 5000 {
 		cfg.AvatarUploadCoins = v
 	}
@@ -381,6 +500,7 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 	if cfg.SensitiveMode != "mask" {
 		cfg.SensitiveMode = "block"
 	}
+	cfg.normalizeCaptchaFields()
 	cfg.SiteAnnouncement = strings.TrimSpace(strings.ReplaceAll(cfg.SiteAnnouncement, "\r\n", "\n"))
 	cfg.SensitiveWords = strings.TrimSpace(strings.ReplaceAll(cfg.SensitiveWords, "\r\n", "\n"))
 	cfg.FooterText = strings.TrimSpace(cfg.FooterText)
@@ -425,6 +545,13 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 		"hot_views_threshold":    strconv.Itoa(cfg.HotViewsThreshold),
 		"sensitive_mode":         cfg.SensitiveMode,
 		"sensitive_words":        cfg.SensitiveWords,
+		"captcha_trigger":        cfg.CaptchaTrigger,
+		"captcha_type":           cfg.CaptchaType,
+		"captcha_style":          cfg.CaptchaStyle,
+		"captcha_noise_level":    strconv.Itoa(cfg.CaptchaNoiseLevel),
+		"captcha_palette":        cfg.CaptchaPalette,
+		"captcha_length":         strconv.Itoa(cfg.CaptchaLength),
+		"captcha_speed":          strconv.FormatFloat(cfg.CaptchaSpeed, 'f', 1, 64),
 		"theme_palette":          normalizeThemePalette(cfg.ThemePalette),
 		"default_theme":          normalizeDefaultTheme(cfg.DefaultTheme),
 		"page_size":              strconv.Itoa(normalizePageSize(cfg.PageSize)),
@@ -503,13 +630,20 @@ func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User
 	return s.SaveConfig(ctx, operator, cur, ip)
 }
 
-// SaveSecuritySettings 更新注册开关、邀请码策略及敏感词过滤模式与词库配置。
-func (s *SiteService) SaveSecuritySettings(ctx context.Context, operator *model.User, allowRegister, requireInvite bool, sensitiveMode, sensitiveWords, ip string) error {
+// SaveSecuritySettings 更新注册开关、邀请码策略、人机验证码引擎及敏感词风控配置。
+func (s *SiteService) SaveSecuritySettings(ctx context.Context, operator *model.User, in SecuritySettingsInput, ip string) error {
 	cur := s.GetConfig(ctx)
-	cur.AllowRegister = allowRegister
-	cur.RequireInviteCode = requireInvite
-	cur.SensitiveMode = sensitiveMode
-	cur.SensitiveWords = sensitiveWords
+	cur.AllowRegister = in.AllowRegister
+	cur.RequireInviteCode = in.RequireInviteCode
+	cur.SensitiveMode = in.SensitiveMode
+	cur.SensitiveWords = in.SensitiveWords
+	cur.CaptchaTrigger = normalizeCaptchaTrigger(in.CaptchaTrigger)
+	cur.CaptchaType = normalizeCaptchaType(in.CaptchaType)
+	cur.CaptchaStyle = normalizeCaptchaStyle(in.CaptchaStyle)
+	cur.CaptchaNoiseLevel = normalizeCaptchaNoiseLevel(in.CaptchaNoiseLevel)
+	cur.CaptchaPalette = normalizeCaptchaPalette(in.CaptchaPalette)
+	cur.CaptchaLength = normalizeCaptchaLength(in.CaptchaLength)
+	cur.CaptchaSpeed = normalizeCaptchaSpeed(in.CaptchaSpeed)
 	return s.SaveConfig(ctx, operator, cur, ip)
 }
 

@@ -2336,19 +2336,21 @@ a:hover {
   transform: scale(1.14);
 }
 
-/* 算术验证码与悬赏徽章 */
+/* 人机图形/动态 GIF 验证码与悬赏徽章 */
 .forum-captcha-img {
-  width: 124px;
-  height: 38px;
-  border-radius: 6px;
+  width: 140px;
+  height: 42px;
+  border-radius: 7px;
   border: 1px solid var(--f-border);
   cursor: pointer;
   flex-shrink: 0;
-  transition: opacity 0.15s ease;
+  object-fit: cover;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
 .forum-captcha-img:hover {
-  opacity: 0.85;
+  opacity: 0.88;
+  border-color: var(--f-brand-border);
 }
 
 .f-badge-bounty {

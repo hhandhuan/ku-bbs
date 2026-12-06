@@ -14,21 +14,23 @@ import (
 )
 
 type Handler struct {
-	pageH     *page.Handler
-	adminSvc  *service.AdminService
-	rbacSvc   *service.RBACService
-	siteSvc   *service.SiteService
-	uploadCfg config.UploadConfig
+	pageH      *page.Handler
+	adminSvc   *service.AdminService
+	rbacSvc    *service.RBACService
+	siteSvc    *service.SiteService
+	captchaSvc *service.CaptchaService
+	uploadCfg  config.UploadConfig
 }
 
 // New 创建并返回管理后台处理器实例。
-func New(pageH *page.Handler, adminSvc *service.AdminService, rbacSvc *service.RBACService, siteSvc *service.SiteService, uploadCfg config.UploadConfig) *Handler {
+func New(pageH *page.Handler, adminSvc *service.AdminService, rbacSvc *service.RBACService, siteSvc *service.SiteService, captchaSvc *service.CaptchaService, uploadCfg config.UploadConfig) *Handler {
 	return &Handler{
-		pageH:     pageH,
-		adminSvc:  adminSvc,
-		rbacSvc:   rbacSvc,
-		siteSvc:   siteSvc,
-		uploadCfg: uploadCfg,
+		pageH:      pageH,
+		adminSvc:   adminSvc,
+		rbacSvc:    rbacSvc,
+		siteSvc:    siteSvc,
+		captchaSvc: captchaSvc,
+		uploadCfg:  uploadCfg,
 	}
 }
 

@@ -157,28 +157,14 @@ func (h *Handler) APIRecycleAction(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"ok": true})
 }
 
-// APISaveBoard 处理新增或更新版块信息的后台接口请求。
+// APISaveBoard 处理新增或更新版块信息及准入权限的后台接口请求。
 func (h *Handler) APISaveBoard(c *gin.Context) {
-	var req struct {
-		ID          uint64  `json:"id"`
-		Slug        string  `json:"slug"`
-		GroupName   string  `json:"group_name"`
-		Category    string  `json:"category"`
-		Name        string  `json:"name" binding:"required"`
-		Description string  `json:"description"`
-		Notice      string  `json:"notice"`
-		Icon        string  `json:"icon"`
-		Tone        string  `json:"tone"`
-		SortOrder   int     `json:"sort_order"`
-		IsHidden    bool    `json:"is_hidden"`
-		Moderators  *string `json:"moderators"`
-	}
+	var req service.SaveBoardInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		handler.JSONErr(c, service.ErrInvalidInput)
 		return
 	}
-	if err := h.adminSvc.SaveBoard(c.Request.Context(), middleware.CurrentUser(c),
-		req.ID, req.Slug, req.GroupName, req.Category, req.Name, req.Description, req.Notice, req.Icon, req.Tone, req.SortOrder, req.IsHidden, req.Moderators, c.ClientIP()); err != nil {
+	if err := h.adminSvc.SaveBoard(c.Request.Context(), middleware.CurrentUser(c), req, c.ClientIP()); err != nil {
 		handler.JSONErr(c, err)
 		return
 	}

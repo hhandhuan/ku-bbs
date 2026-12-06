@@ -73,7 +73,9 @@
       } else {
         showToast(json.message || "操作失败", "error");
       }
-      throw new Error(json.message || "request failed");
+      const err = new Error(json.message || "request failed");
+      err.payload = json;
+      throw err;
     }
     return json.data;
   }
@@ -90,6 +92,11 @@
         document.querySelectorAll(".js-theme-toggle").forEach((b) => {
           b.innerHTML = next === "dark" ? '<i class="bi bi-sun-fill text-warning"></i>' : '<i class="bi bi-moon-stars"></i>';
         });
+        if (!document.getElementById("pageRegisterForm")?.classList.contains("d-none")) {
+          refreshCaptcha("reg", true);
+        } else if (document.getElementById("loginCaptchaBlock") && !document.getElementById("loginCaptchaBlock").classList.contains("d-none")) {
+          refreshCaptcha("login", true);
+        }
       } catch {
         // handled
       }
@@ -814,29 +821,54 @@
     } catch {}
   });
 
-  // Auth page forms & arithmetic SVG captcha
-  async function refreshCaptcha(prefix) {
+  // Auth page forms & adaptive PNG / animated GIF captcha
+  async function refreshCaptcha(prefix, force = false) {
+    const block = document.getElementById(`${prefix}CaptchaBlock`);
+    const label = document.getElementById(`${prefix}CaptchaLabel`);
     const img = document.getElementById(`${prefix}CaptchaImg`);
     const idInput = document.getElementById(`${prefix}CaptchaId`);
     const ansInput = document.getElementById(`${prefix}CaptchaInput`);
     if (!img || !idInput) return;
+
+    const scene = prefix === "login" ? "login" : "register";
+    const url = `/api/v1/captcha?scene=${scene}${force ? "&force=1" : ""}`;
     try {
-      const resp = await fetch("/api/v1/captcha");
+      const resp = await fetch(url);
       const json = await resp.json();
       if (resp.ok && json.code === 0 && json.data) {
-        idInput.value = json.data.id;
-        img.src = json.data.svg_data_uri;
-        if (ansInput) ansInput.value = "";
+        if (json.data.required === false && prefix === "login") {
+          block?.classList.add("d-none");
+          if (ansInput) {
+            ansInput.required = false;
+            ansInput.value = "";
+          }
+          idInput.value = "";
+          return;
+        }
+        block?.classList.remove("d-none");
+        idInput.value = json.data.id || "";
+        img.src = json.data.image_uri || json.data.svg_data_uri || "";
+        if (ansInput) {
+          ansInput.required = true;
+          ansInput.value = "";
+          const isMath = json.data.actual_type === "math";
+          ansInput.inputMode = isMath ? "numeric" : "text";
+          ansInput.placeholder = isMath ? "请输入计算结果" : "请输入图中字符（不区分大小写）";
+          if (label) {
+            label.textContent = isMath ? "算术验证码" : "图形验证码";
+          }
+        }
       }
     } catch {}
   }
 
-  if (document.getElementById("loginCaptchaImg")) {
-    refreshCaptcha("login");
+  const initLoginCaptchaBlock = document.getElementById("loginCaptchaBlock");
+  if (initLoginCaptchaBlock && !initLoginCaptchaBlock.classList.contains("d-none")) {
+    refreshCaptcha("login", true);
   }
 
   document.querySelectorAll(".js-refresh-captcha").forEach((img) => {
-    img.addEventListener("click", () => refreshCaptcha(img.dataset.prefix));
+    img.addEventListener("click", () => refreshCaptcha(img.dataset.prefix, true));
   });
 
   document.querySelectorAll("#authTabs .nav-link").forEach((btn) => {
@@ -845,13 +877,21 @@
       document.querySelectorAll("#authTabs .nav-link").forEach((b) => b.classList.toggle("active", b === btn));
       document.getElementById("pageLoginForm")?.classList.toggle("d-none", !isLogin);
       document.getElementById("pageRegisterForm")?.classList.toggle("d-none", isLogin);
-      refreshCaptcha(isLogin ? "login" : "reg");
+      if (isLogin) {
+        const blk = document.getElementById("loginCaptchaBlock");
+        if (blk && !blk.classList.contains("d-none")) {
+          refreshCaptcha("login", true);
+        }
+      } else {
+        refreshCaptcha("reg", true);
+      }
     });
   });
 
   document.getElementById("pageLoginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const redirect = e.currentTarget.dataset.redirect || "/";
+    const blk = document.getElementById("loginCaptchaBlock");
     try {
       const data = await apiFetch("/api/v1/auth/login", "POST", {
         account: document.getElementById("loginAccount").value.trim(),
@@ -861,8 +901,12 @@
       });
       flashTip(`登录成功，欢迎回来 ${data.user?.username || ""}`, "success");
       window.location.href = redirect;
-    } catch {
-      refreshCaptcha("login");
+    } catch (err) {
+      if (err?.payload?.captcha_required || (blk && !blk.classList.contains("d-none"))) {
+        blk?.classList.remove("d-none");
+        await refreshCaptcha("login", true);
+        document.getElementById("loginCaptchaInput")?.focus();
+      }
     }
   });
 
@@ -884,7 +928,7 @@
       flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}${coinNote}`, "success");
       window.location.href = redirect;
     } catch {
-      refreshCaptcha("reg");
+      refreshCaptcha("reg", true);
     }
   });
 

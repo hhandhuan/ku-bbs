@@ -354,3 +354,60 @@ func (s *ForumService) ModerateReplyFront(ctx context.Context, rbac *RBACService
 	}
 	return nil
 }
+
+// AttachBoardAccess 批量评估访问者在给定版块列表上的发帖与回帖权限状态（复用已加载的版主名单，零额外 N+1 查询）。
+func (s *ForumService) AttachBoardAccess(ctx context.Context, boards []model.Board, viewer *model.User) {
+	if len(boards) == 0 {
+		return
+	}
+	globalStaff := viewer != nil && (viewer.IsAdmin || (s.rbacSvc != nil && s.rbacSvc.HasPermission(ctx, viewer, PermAdminThreadsManage)))
+	now := time.Now()
+	for i := range boards {
+		isStaff := globalStaff || (viewer != nil && boards[i].HasModerator(viewer.ID))
+		canPost, shortReason, _ := boards[i].EvaluatePostAccess(viewer, isStaff, now)
+		canReply, replyReason := boards[i].EvaluateReplyAccess(viewer, isStaff)
+		boards[i].CanViewerPost = canPost
+		boards[i].PostBlockReason = shortReason
+		boards[i].CanViewerReply = canReply
+		boards[i].ReplyBlockReason = replyReason
+	}
+}
+
+// PopulateBoardAccess 填充单个版块针对当前访问者的发帖与回帖权限状态。
+func (s *ForumService) PopulateBoardAccess(ctx context.Context, b *model.Board, viewer *model.User) {
+	if b == nil {
+		return
+	}
+	tmp := []model.Board{*b}
+	s.AttachBoardAccess(ctx, tmp, viewer)
+	b.CanViewerPost = tmp[0].CanViewerPost
+	b.PostBlockReason = tmp[0].PostBlockReason
+	b.CanViewerReply = tmp[0].CanViewerReply
+	b.ReplyBlockReason = tmp[0].ReplyBlockReason
+}
+
+func (s *ForumService) checkUserCanPostBoard(ctx context.Context, userID uint64, board *model.Board) error {
+	var u model.User
+	if err := s.db.WithContext(ctx).Select("id, username, is_admin, reputation, status, created_at").First(&u, userID).Error; err != nil {
+		return ErrForbidden
+	}
+	isStaff := s.CanModerateBoard(ctx, s.rbacSvc, &u, board.ID)
+	ok, _, detailErr := board.EvaluatePostAccess(&u, isStaff, time.Now())
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrForbidden, detailErr)
+	}
+	return nil
+}
+
+func (s *ForumService) checkUserCanReplyBoard(ctx context.Context, userID uint64, board *model.Board) error {
+	var u model.User
+	if err := s.db.WithContext(ctx).Select("id, username, is_admin, status").First(&u, userID).Error; err != nil {
+		return ErrForbidden
+	}
+	isStaff := s.CanModerateBoard(ctx, s.rbacSvc, &u, board.ID)
+	ok, detailErr := board.EvaluateReplyAccess(&u, isStaff)
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrForbidden, detailErr)
+	}
+	return nil
+}

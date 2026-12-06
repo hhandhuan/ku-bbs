@@ -133,5 +133,6 @@ func (h *Handler) Auth(c *gin.Context) {
 	}
 	data := h.BaseData(c, "登录与注册", "")
 	data["Redirect"] = redirect
+	data["LoginCaptchaRequired"] = h.captchaSvc != nil && h.captchaSvc.NeedsLoginCaptcha(c.Request.Context(), c.ClientIP(), "")
 	c.HTML(http.StatusOK, "front/auth.html", data)
 }

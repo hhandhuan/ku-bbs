@@ -18,9 +18,28 @@ const (
 	DailyRepCounterTTL     = 36 * time.Hour
 	CheckinBitmapRetention = 45 * 24 * time.Hour
 
-	DefaultOnlineWindow    = 15 * time.Minute
-	DefaultViewDedupWindow = 30 * time.Minute
-	DefaultDailyRepCap     = 50
+	DefaultOnlineWindow       = 15 * time.Minute
+	DefaultViewDedupWindow    = 30 * time.Minute
+	LoginRiskWindow           = 15 * time.Minute
+	SmartCaptchaFailThreshold = 2
+	DefaultDailyRepCap        = 50
+
+	CaptchaTriggerSmart        = "smart"
+	CaptchaTriggerAlways       = "always"
+	CaptchaTriggerRegisterOnly = "register_only"
+
+	CaptchaTypeMath     = "math"
+	CaptchaTypeAlphanum = "alphanum"
+	CaptchaTypeMixed    = "mixed"
+
+	CaptchaStyleStatic    = "static"
+	CaptchaStyleScanAnim  = "scan_anim"
+	CaptchaStyleBlinkAnim = "blink_anim"
+	CaptchaStyleWaveAnim  = "wave_anim"
+
+	CaptchaPaletteAdaptive = "adaptive"
+	CaptchaPalettePaper    = "paper"
+	CaptchaPaletteObsidian = "obsidian"
 )
 
 type dailyTaskSpec struct {

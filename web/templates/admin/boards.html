@@ -88,6 +88,7 @@
           <th class="ps-3">版块</th>
           <th>所属分类</th>
           <th>分版块版主</th>
+          <th>发帖与回帖权限</th>
           <th>简介与公告</th>
           <th class="text-nowrap">主题 / 排序</th>
           <th>状态</th>
@@ -97,7 +98,7 @@
       <tbody id="adminBoardsTbody">
         {{ range .Boards }}
         {{ $catLabel := index $.CategoryNameMap .Category }}
-        <tr class="js-board-item" data-search="{{ .Name }} {{ .Slug }} {{ $catLabel }} {{ .GroupName }} {{ .Category }} {{ .ModeratorUsernames }}">
+        <tr class="js-board-item" data-search="{{ .Name }} {{ .Slug }} {{ $catLabel }} {{ .GroupName }} {{ .Category }} {{ .ModeratorUsernames }} {{ .PostRuleSummary }}">
           <td class="ps-3">
             <div class="d-flex align-items-center gap-2">
               <span class="forum-node-icon {{ .Tone }} flex-shrink-0"><i class="bi {{ .Icon }}"></i></span>
@@ -122,7 +123,21 @@
             <span class="text-muted" style="font-size:11.5px;">未指派</span>
             {{ end }}
           </td>
-          <td style="max-width:260px;">
+          <td class="text-nowrap">
+            {{ if eq .EffectivePostPerm "closed" }}
+            <span class="f-badge f-badge-hot"><i class="bi bi-archive me-1"></i>归档停发</span>
+            {{ else if eq .EffectivePostPerm "staff_only" }}
+            <span class="f-badge f-badge-bounty"><i class="bi bi-shield-lock me-1"></i>仅版务可发帖</span>
+            {{ else if or (gt .EffectiveMinPostLevel 1) (gt .EffectiveMinPostDays 0) }}
+            <span class="f-badge f-badge-new"><i class="bi bi-person-check me-1"></i>{{ .PostRuleSummary }}</span>
+            {{ else }}
+            <span class="text-muted" style="font-size:11.5px;">全员可发</span>
+            {{ end }}
+            {{ if not .AllowReply }}
+            <span class="f-badge f-badge-hot ms-1">禁普通回帖</span>
+            {{ end }}
+          </td>
+          <td style="max-width:240px;">
             <div class="text-truncate" title="{{ .Description }}">{{ if .Description }}{{ .Description }}{{ else }}<span class="text-muted">暂无简介</span>{{ end }}</div>
             {{ if .Notice }}
             <div class="text-muted text-truncate" style="font-size:11px;" title="{{ .Notice }}"><i class="bi bi-megaphone me-1"></i>{{ .Notice }}</div>
@@ -148,6 +163,10 @@
                 data-tone="{{ .Tone }}"
                 data-sort="{{ .SortOrder }}"
                 data-moderators="{{ .ModeratorUsernames }}"
+                data-post-perm="{{ .EffectivePostPerm }}"
+                data-min-level="{{ .EffectiveMinPostLevel }}"
+                data-min-days="{{ .EffectiveMinPostDays }}"
+                data-allow-reply="{{ if .AllowReply }}1{{ else }}0{{ end }}"
                 data-hidden="{{ if .IsHidden }}1{{ else }}0{{ end }}">
                 编辑
               </button>
@@ -160,7 +179,7 @@
           </td>
         </tr>
         {{ else }}
-        <tr><td colspan="7" class="text-center py-5 text-muted">暂无版块，点击右上角「新增版块」创建第一个版块</td></tr>
+        <tr><td colspan="8" class="text-center py-5 text-muted">暂无版块，点击右上角「新增版块」创建第一个版块</td></tr>
         {{ end }}
       </tbody>
     </table>
@@ -184,10 +203,13 @@
           <div class="p-2 px-3 mb-3 rounded border d-flex align-items-center gap-3" style="background:var(--f-surface-subtle);">
             <span class="forum-node-icon node-blue flex-shrink-0" id="boardModalIconPreview"><i class="bi bi-chat-square-text"></i></span>
             <div class="min-w-0 flex-grow-1">
-              <div class="fw-semibold small text-truncate" id="boardModalNamePreview">新版块名称</div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-semibold small text-truncate" id="boardModalNamePreview">新版块名称</span>
+                <span class="f-badge f-badge-new flex-shrink-0" id="boardModalRulePreview">全员可发</span>
+              </div>
               <div class="small text-muted text-truncate" id="boardModalDescPreview">版块简介将实时预览在这里</div>
             </div>
-            <span class="small text-muted flex-shrink-0">实时效果预览</span>
+            <span class="small text-muted flex-shrink-0 d-none d-sm-inline">实时效果预览</span>
           </div>
 
           <div class="row g-3">
@@ -228,6 +250,55 @@
             <div class="col-12">
               <label for="boardFieldModerators" class="form-label small fw-medium mb-1"><i class="bi bi-shield-check text-primary me-1"></i>分版块版主（选填，多个用户名以逗号分隔）</label>
               <input type="text" id="boardFieldModerators" class="form-control form-control-sm" placeholder="如：alice, bob（版主可在该版块帖子内直接执行置顶、加精、锁定、移动与删帖）" maxlength="200">
+            </div>
+
+            <!-- 发帖与回帖准入权限配置区 -->
+            <div class="col-12">
+              <div class="p-3 rounded border" style="background:var(--f-surface-subtle);">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <span class="small fw-semibold"><i class="bi bi-lock text-primary me-1"></i>发帖与互动准入规则</span>
+                  <span class="text-muted" style="font-size:11.5px;">管理员与本版块版主自动豁免等级与注册天数限制</span>
+                </div>
+                <div class="row g-2 align-items-center">
+                  <div class="col-md-7">
+                    <label for="boardFieldPostPerm" class="form-label small fw-medium mb-1">允许发表新主题的身份范围</label>
+                    <select id="boardFieldPostPerm" class="form-select form-select-sm">
+                      <option value="all">开放会员发帖（受下方等级与注册天数约束）</option>
+                      <option value="staff_only">仅管理员与本版版主可发帖（适合公告/官方发布）</option>
+                      <option value="closed">版块归档停发（保留浏览，停止发新帖）</option>
+                    </select>
+                  </div>
+                  <div class="col-md-5 pt-md-3">
+                    <div class="form-check form-switch mt-1">
+                      <input class="form-check-input" type="checkbox" id="boardFieldAllowReply" checked>
+                      <label class="form-check-label small fw-medium" for="boardFieldAllowReply">允许普通成员在帖内回复</label>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="row g-2 mt-1 pt-2 border-top" id="boardMemberThresholdRow">
+                  <div class="col-sm-6">
+                    <label for="boardFieldMinLevel" class="form-label small fw-medium mb-1">发帖最低等级要求</label>
+                    <select id="boardFieldMinLevel" class="form-select form-select-sm">
+                      <option value="1">LV.1 及以上（不限等级）</option>
+                      <option value="2">LV.2 及以上</option>
+                      <option value="3">LV.3 及以上</option>
+                      <option value="4">LV.4 及以上</option>
+                      <option value="5">LV.5 及以上</option>
+                      <option value="6">LV.6 及以上</option>
+                      <option value="7">LV.7 及以上</option>
+                      <option value="8">仅限 LV.8 满级</option>
+                    </select>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="boardFieldMinDays" class="form-label small fw-medium mb-1">最低注册天数 <span class="text-muted fw-normal">（0 为不限）</span></label>
+                    <div class="input-group input-group-sm">
+                      <input type="number" id="boardFieldMinDays" class="form-control forum-num" min="0" max="365" value="0">
+                      <span class="input-group-text">天</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="col-12">

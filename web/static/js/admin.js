@@ -136,6 +136,10 @@
         tone: editBoardBtn.dataset.tone || "node-blue",
         sort: Number(editBoardBtn.dataset.sort || 100),
         moderators: editBoardBtn.dataset.moderators || "",
+        postPerm: editBoardBtn.dataset.postPerm || "all",
+        minLevel: Number(editBoardBtn.dataset.minLevel || 1),
+        minDays: Number(editBoardBtn.dataset.minDays || 0),
+        allowReply: editBoardBtn.dataset.allowReply !== "0",
         isHidden: editBoardBtn.dataset.hidden === "1",
       });
       return;
@@ -370,6 +374,11 @@
     const tone = document.getElementById("boardFieldTone")?.value || "node-blue";
     const name = document.getElementById("boardFieldName")?.value.trim() || "新版块名称";
     const desc = document.getElementById("boardFieldDesc")?.value.trim() || "版块简介将实时预览在这里";
+    const postPerm = document.getElementById("boardFieldPostPerm")?.value || "all";
+    const minLv = Number(document.getElementById("boardFieldMinLevel")?.value || 1);
+    const minDays = Number(document.getElementById("boardFieldMinDays")?.value || 0);
+    const allowReply = document.getElementById("boardFieldAllowReply")?.checked ?? true;
+
     const iconBox = document.getElementById("boardModalIconPreview");
     if (iconBox) {
       iconBox.className = `forum-node-icon ${tone} flex-shrink-0`;
@@ -379,6 +388,31 @@
     if (nameBox) nameBox.textContent = name;
     const descBox = document.getElementById("boardModalDescPreview");
     if (descBox) descBox.textContent = desc;
+
+    const thresholdRow = document.getElementById("boardMemberThresholdRow");
+    thresholdRow?.classList.toggle("d-none", postPerm !== "all");
+
+    const ruleBox = document.getElementById("boardModalRulePreview");
+    if (ruleBox) {
+      let txt = "全员可发";
+      let cls = "f-badge f-badge-new flex-shrink-0";
+      if (postPerm === "closed") {
+        txt = "归档停发";
+        cls = "f-badge f-badge-hot flex-shrink-0";
+      } else if (postPerm === "staff_only") {
+        txt = "仅版务可发帖";
+        cls = "f-badge f-badge-bounty flex-shrink-0";
+      } else if (minLv > 1 && minDays > 0) {
+        txt = `LV.${minLv}+ · 满${minDays}天`;
+      } else if (minLv > 1) {
+        txt = `LV.${minLv}+ 可发帖`;
+      } else if (minDays > 0) {
+        txt = `注册满${minDays}天可发帖`;
+      }
+      if (!allowReply) txt += " · 禁普通回帖";
+      ruleBox.className = cls;
+      ruleBox.textContent = txt;
+    }
   }
 
   function openAdminBoardModal(b) {
@@ -401,6 +435,14 @@
     document.getElementById("boardFieldNotice").value = b.notice || "";
     const modEl = document.getElementById("boardFieldModerators");
     if (modEl) modEl.value = b.moderators || "";
+    const permEl = document.getElementById("boardFieldPostPerm");
+    if (permEl) permEl.value = b.postPerm || "all";
+    const lvEl = document.getElementById("boardFieldMinLevel");
+    if (lvEl) lvEl.value = String(b.minLevel || 1);
+    const daysEl = document.getElementById("boardFieldMinDays");
+    if (daysEl) daysEl.value = String(b.minDays || 0);
+    const replyEl = document.getElementById("boardFieldAllowReply");
+    if (replyEl) replyEl.checked = b.allowReply !== false;
     document.getElementById("boardFieldIcon").value = b.icon || "bi-chat-square-text";
     document.getElementById("boardFieldTone").value = b.tone || "node-blue";
 
@@ -426,6 +468,10 @@
       icon: "bi-chat-square-text",
       tone: "node-blue",
       sort: 100,
+      postPerm: "all",
+      minLevel: 1,
+      minDays: 0,
+      allowReply: true,
       isHidden: false,
     });
   });
@@ -499,6 +545,10 @@
 
   document.getElementById("boardFieldName")?.addEventListener("input", syncBoardModalPreview);
   document.getElementById("boardFieldDesc")?.addEventListener("input", syncBoardModalPreview);
+  document.getElementById("boardFieldPostPerm")?.addEventListener("change", syncBoardModalPreview);
+  document.getElementById("boardFieldMinLevel")?.addEventListener("change", syncBoardModalPreview);
+  document.getElementById("boardFieldMinDays")?.addEventListener("input", syncBoardModalPreview);
+  document.getElementById("boardFieldAllowReply")?.addEventListener("change", syncBoardModalPreview);
 
   document.getElementById("boardIconSearch")?.addEventListener("input", (e) => {
     const kw = e.target.value.trim().toLowerCase();
@@ -523,6 +573,10 @@
         tone: document.getElementById("boardFieldTone").value,
         sort_order: Number(document.getElementById("boardFieldSort").value || 100),
         is_hidden: !document.getElementById("boardFieldVisible").checked,
+        post_perm: document.getElementById("boardFieldPostPerm")?.value || "all",
+        min_post_level: Number(document.getElementById("boardFieldMinLevel")?.value || 1),
+        min_post_days: Number(document.getElementById("boardFieldMinDays")?.value || 0),
+        allow_reply: document.getElementById("boardFieldAllowReply")?.checked ?? true,
         moderators: document.getElementById("boardFieldModerators")?.value.trim() ?? "",
       });
       bootstrap.Modal.getInstance(document.getElementById("adminBoardModal"))?.hide();
@@ -1127,14 +1181,124 @@
     } catch {}
   });
 
-  // Admin save security & risk control settings (with live word count & one-click deduplication)
+  // Admin save security, captcha studio & sensitive words settings (segmented tabs + search + dirty bar)
   (() => {
     const form = document.getElementById("adminSecurityForm");
     if (!form) return;
+
+    const TAB_STORAGE_KEY = "kubbs_admin_security_tab";
+    const tabs = Array.from(form.querySelectorAll("#adminSecurityTabs .admin-settings-tab"));
+    const panes = Array.from(form.querySelectorAll(".admin-settings-pane"));
+    const searchInput = document.getElementById("adminSecuritySearch");
+    const searchBanner = document.getElementById("adminSecuritySearchBanner");
+    const searchKwEl = document.getElementById("adminSecuritySearchKw");
+    const searchCountEl = document.getElementById("adminSecuritySearchCount");
+    const saveBar = form.querySelector(".admin-settings-savebar");
+    const dirtyStatus = document.getElementById("adminSecurityDirtyStatus");
+    const resetBtn = document.getElementById("btnResetSecuritySettings");
+
     const allowReg = document.getElementById("cfgAllowRegister");
+    const reqInvite = document.getElementById("cfgRequireInvite");
     const inviteBox = document.getElementById("inviteRuleBox");
     const wordsTa = document.getElementById("cfgSensitiveWords");
     const wordCntEl = document.getElementById("sensitiveWordCount");
+    const sandboxInput = document.getElementById("sensitiveSandboxInput");
+    const sandboxResult = document.getElementById("sensitiveSandboxResult");
+
+    const paletteSel = document.getElementById("cfgCaptchaPalette");
+    const lenSel = document.getElementById("cfgCaptchaLength");
+    const speedInput = document.getElementById("cfgCaptchaSpeed");
+    const speedValEl = document.getElementById("captchaSpeedVal");
+    const mainImg = document.getElementById("previewMainImg");
+    const testInput = document.getElementById("previewTestInput");
+    const hintEl = document.getElementById("previewAnswerHint");
+    const freezeBtn = document.getElementById("btnPreviewFreeze");
+
+    let freezeSingleFrame = false;
+    let lastPreviewBundle = null;
+    let previewTimer = null;
+
+    // 1. Tab 切换与跨分组筛选
+    let activeTab = sessionStorage.getItem(TAB_STORAGE_KEY) || "access";
+    if (window.location.hash.startsWith("#tab-")) {
+      activeTab = window.location.hash.slice(5);
+    }
+    if (!panes.some((p) => p.dataset.pane === activeTab)) {
+      activeTab = "access";
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      sessionStorage.setItem(TAB_STORAGE_KEY, tabName);
+      if (history.replaceState) {
+        history.replaceState(null, "", `#tab-${tabName}`);
+      }
+      tabs.forEach((btn) => {
+        const isCurrent = btn.dataset.tab === tabName;
+        btn.classList.toggle("active", isCurrent);
+        btn.setAttribute("aria-selected", isCurrent ? "true" : "false");
+      });
+      panes.forEach((pane) => {
+        pane.classList.toggle("d-none", pane.dataset.pane !== tabName);
+        pane.querySelectorAll(".js-setting-item").forEach((item) => item.classList.remove("d-none"));
+      });
+    }
+
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (searchInput && searchInput.value) {
+          searchInput.value = "";
+          searchBanner?.classList.add("d-none");
+        }
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    switchTab(activeTab);
+
+    function applySecurityFilter() {
+      const kw = (searchInput?.value || "").trim().toLowerCase();
+      if (!kw) {
+        searchBanner?.classList.add("d-none");
+        switchTab(activeTab);
+        return;
+      }
+      let matchedTotal = 0;
+      panes.forEach((pane) => {
+        let paneMatches = 0;
+        pane.querySelectorAll(".js-setting-item").forEach((item) => {
+          const hay = `${item.dataset.keywords || ""} ${item.textContent || ""}`.toLowerCase();
+          const hit = hay.includes(kw);
+          item.classList.toggle("d-none", !hit);
+          if (hit) paneMatches++;
+        });
+        matchedTotal += paneMatches;
+        pane.classList.toggle("d-none", paneMatches === 0);
+      });
+      if (searchKwEl) searchKwEl.textContent = searchInput.value.trim();
+      if (searchCountEl) searchCountEl.textContent = String(matchedTotal);
+      searchBanner?.classList.remove("d-none");
+    }
+
+    searchInput?.addEventListener("input", applySecurityFilter);
+    document.getElementById("btnClearSecuritySearch")?.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      applySecurityFilter();
+    });
+
+    // 2. 表单值读写辅助与准入状态预览
+    const getRadioVal = (name, fallback) => {
+      const checked = form.querySelector(`input[name="${name}"]:checked`);
+      return checked ? checked.value : fallback;
+    };
+
+    const setRadioVal = (name, val) => {
+      form.querySelectorAll(`input[name="${name}"]`).forEach((inp) => {
+        inp.checked = String(inp.value) === String(val);
+        const card = inp.closest(".admin-captcha-choice, .admin-noise-tier");
+        card?.classList.toggle("is-active", inp.checked);
+      });
+    };
 
     const parseWords = (raw) => {
       const seen = new Set();
@@ -1150,6 +1314,171 @@
       return out;
     };
 
+    const syncAccessPreview = () => {
+      const badge = document.getElementById("accessPreviewBadge");
+      const title = document.getElementById("accessPreviewTitle");
+      const desc = document.getElementById("accessPreviewDesc");
+      const open = allowReg ? allowReg.checked : true;
+      const invite = reqInvite ? reqInvite.checked : false;
+
+      if (!open) {
+        if (badge) {
+          badge.className = "badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle";
+          badge.textContent = "已暂停注册";
+        }
+        if (title) title.textContent = "封闭维护 / 暂停纳新模式";
+        if (desc) desc.textContent = "前台注册按钮已禁用并展示维护提示，仅允许存量会员登录访问社区。";
+      } else if (invite) {
+        if (badge) {
+          badge.className = "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle";
+          badge.textContent = "仅限受邀注册";
+        }
+        if (title) title.textContent = "邀请码准入模式";
+        if (desc) desc.textContent = "新用户必须持有有效单次邀请码并完成验证码校验方可加入，适合高纯粹度圈层防刷。";
+      } else {
+        if (badge) {
+          badge.className = "badge rounded-pill bg-success-subtle text-success border border-success-subtle";
+          badge.textContent = "开放注册中";
+        }
+        if (title) title.textContent = "公开自助注册模式";
+        if (desc) desc.textContent = "新访客通过人机验证码校验后即可直接创建账号，并自动发放初始铜币与默认头衔。";
+      }
+    };
+
+    // 3. 敏感词实时自测沙盒
+    const escRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const syncSensitiveSandbox = () => {
+      if (!sandboxInput || !sandboxResult) return;
+      const sample = sandboxInput.value;
+      if (!sample.trim()) {
+        sandboxResult.className = "p-3 rounded border small text-muted";
+        sandboxResult.textContent = "输入测试文本后将在此实时显示放行、拦截或星号脱敏结果。";
+        return;
+      }
+      const words = parseWords(wordsTa?.value || "");
+      const mode = getRadioVal("sensitive_mode", "block");
+      if (words.length === 0) {
+        sandboxResult.className = "p-3 rounded border small text-success";
+        sandboxResult.innerHTML = `<i class="bi bi-check-circle me-1"></i><strong>正常放行</strong>（当前敏感词库为空）`;
+        return;
+      }
+      const hits = [];
+      let masked = sample;
+      words.forEach((w) => {
+        const re = new RegExp(escRegExp(w), "gi");
+        if (re.test(sample)) {
+          hits.push(w);
+          masked = masked.replace(re, "*".repeat(Array.from(w).length));
+        }
+      });
+      if (hits.length === 0) {
+        sandboxResult.className = "p-3 rounded border small text-success";
+        sandboxResult.innerHTML = `<i class="bi bi-check-circle me-1"></i><strong>正常放行</strong> · 未命中任何敏感词`;
+      } else if (mode === "mask") {
+        sandboxResult.className = "p-3 rounded border small text-warning-emphasis";
+        sandboxResult.innerHTML = `<div class="fw-semibold mb-1"><i class="bi bi-shield-exclamation me-1"></i>命中 ${hits.length} 个词条（脱敏放行）：</div><div class="font-monospace p-2 rounded border bg-body">${escHTML(masked)}</div>`;
+      } else {
+        sandboxResult.className = "p-3 rounded border small text-danger";
+        sandboxResult.innerHTML = `<i class="bi bi-slash-circle me-1"></i><strong>直接拦截拒绝入库</strong> · 命中词条：<code>${escHTML(hits.join("、"))}</code>`;
+      }
+    };
+
+    // 4. 验证码天平指标与 Go 后端实时真图预览
+    const syncCaptchaMetrics = () => {
+      const style = getRadioVal("captcha_style", "scan_anim");
+      const type = getRadioVal("captcha_type", "alphanum");
+      const noiseLv = Number(getRadioVal("captcha_noise_level", "2"));
+      const charLen = Number(lenSel?.value || 4);
+
+      let sec = 38 + noiseLv * 13;
+      if (style === "scan_anim") sec += 16;
+      if (style === "blink_anim") sec += 20;
+      if (style === "wave_anim") sec += 13;
+      if (type === "mixed") sec += 5;
+      if (charLen === 5 && type !== "math") sec += 4;
+      sec = Math.min(98, sec);
+
+      let ease = 104 - noiseLv * 11;
+      if (noiseLv === 4) ease -= 12;
+      if (style === "blink_anim") ease -= 4;
+      if (type === "math") ease += 3;
+      ease = Math.max(58, Math.min(98, ease));
+      const estSec = (1.1 + (100 - ease) * 0.045).toFixed(1);
+
+      const secScoreEl = document.getElementById("captchaSecScore");
+      const secBar = document.getElementById("captchaSecBar");
+      const easeScoreEl = document.getElementById("captchaEaseScore");
+      const easeBar = document.getElementById("captchaEaseBar");
+      const lv4Warn = document.getElementById("captchaLv4Warn");
+
+      if (secScoreEl) secScoreEl.textContent = `${sec} / 100`;
+      if (secBar) {
+        secBar.style.width = `${sec}%`;
+        secBar.style.backgroundColor = sec >= 80 ? "var(--f-brand)" : "#d97706";
+      }
+      if (easeScoreEl) easeScoreEl.textContent = `${ease}% (~${estSec}s)`;
+      if (easeBar) {
+        easeBar.style.width = `${ease}%`;
+        easeBar.style.backgroundColor = ease >= 80 ? "#16a34a" : (ease >= 70 ? "#d97706" : "#dc2626");
+      }
+      lv4Warn?.classList.toggle("d-none", noiseLv !== 4);
+
+      document.querySelectorAll("#adminCaptchaMatrix .admin-matrix-tile").forEach((tile) => {
+        tile.classList.toggle("is-selected", tile.dataset.style === style);
+      });
+    };
+
+    const applyPreviewBundle = (bundle) => {
+      if (!bundle || !bundle.images) return;
+      lastPreviewBundle = bundle;
+      const curStyle = getRadioVal("captcha_style", "scan_anim");
+      if (mainImg && bundle.images[curStyle]) {
+        mainImg.src = bundle.images[curStyle];
+      }
+      document.querySelectorAll("#adminCaptchaMatrix img[data-matrix-img]").forEach((img) => {
+        const st = img.dataset.matrixImg;
+        if (bundle.images[st]) img.src = bundle.images[st];
+      });
+      const promptEl = document.getElementById("previewPromptLabel");
+      if (promptEl) {
+        promptEl.textContent = bundle.actual_type === "math"
+          ? "前台实际渲染效果（当前题型：算术口算 · 点击图片换一题）："
+          : "前台实际渲染效果（当前题型：去混淆字符 · 点击图片换一题）：";
+      }
+    };
+
+    const fetchCaptchaPreview = async () => {
+      const params = new URLSearchParams({
+        type: getRadioVal("captcha_type", "alphanum"),
+        style: getRadioVal("captcha_style", "scan_anim"),
+        noise_level: getRadioVal("captcha_noise_level", "2"),
+        palette: paletteSel?.value || "adaptive",
+        length: lenSel?.value || "4",
+        speed: speedInput?.value || "1.0",
+        theme: document.documentElement.getAttribute("data-bs-theme") || "light",
+        freeze: freezeSingleFrame ? "1" : "0",
+      });
+      try {
+        const resp = await fetch(`/api/v1/admin/captcha/preview?${params.toString()}`);
+        const json = await resp.json();
+        if (resp.ok && json.code === 0 && json.data) {
+          applyPreviewBundle(json.data);
+          if (testInput) testInput.value = "";
+          if (hintEl) {
+            hintEl.className = "small text-muted";
+            hintEl.textContent = freezeSingleFrame
+              ? "已定格单帧 PNG，可观察动态遮罩/拆帧在静态截图下的防护效果"
+              : "可直接在上方输入框回车自测辨识度";
+          }
+        }
+      } catch {}
+    };
+
+    const schedulePreview = (delayMs = 80) => {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(fetchCaptchaPreview, delayMs);
+    };
+
     const syncSecurityUI = () => {
       if (inviteBox && allowReg) {
         inviteBox.style.opacity = allowReg.checked ? "1" : "0.55";
@@ -1157,18 +1486,171 @@
       if (wordCntEl && wordsTa) {
         wordCntEl.textContent = String(parseWords(wordsTa.value).length);
       }
+      if (speedValEl && speedInput) {
+        speedValEl.textContent = `${Number(speedInput.value).toFixed(1)}x`;
+      }
+      syncAccessPreview();
+      syncCaptchaMetrics();
+      syncSensitiveSandbox();
     };
 
+    // 5. Dirty 状态检测、放弃修改与 Ctrl/Cmd+S 快捷键
+    const snapshot = () => new URLSearchParams(new FormData(form)).toString();
+    const initialSnap = snapshot();
+
+    const syncDirtyState = () => {
+      const isDirty = snapshot() !== initialSnap;
+      saveBar?.classList.toggle("is-dirty", isDirty);
+      resetBtn?.classList.toggle("d-none", !isDirty);
+      if (dirtyStatus) {
+        dirtyStatus.innerHTML = isDirty
+          ? `<span class="fw-medium"><span class="admin-dirty-dot"></span>检测到未保存的安全配置变更，点击右侧「保存安全设置」立即生效</span>`
+          : `<span class="text-muted"><i class="bi bi-check2-circle text-success me-1"></i>全部 3 个安全分组配置将一次性保存并即时热生效（支持 Ctrl/⌘+S）</span>`;
+      }
+    };
+
+    form.addEventListener("input", syncDirtyState);
+    form.addEventListener("change", syncDirtyState);
+
+    resetBtn?.addEventListener("click", () => {
+      form.reset();
+      ["captcha_trigger", "captcha_type", "captcha_style", "captcha_noise_level"].forEach((name) => {
+        setRadioVal(name, getRadioVal(name, ""));
+      });
+      syncSecurityUI();
+      syncDirtyState();
+      schedulePreview(30);
+      showToast("已恢复为上次保存的安全配置", "info");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    // 6. 交互事件绑定
+    form.querySelectorAll("[data-captcha-group] input[type='radio']").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        setRadioVal(inp.name, inp.value);
+        syncCaptchaMetrics();
+        syncDirtyState();
+        if (inp.name === "captcha_style" && lastPreviewBundle && !freezeSingleFrame) {
+          applyPreviewBundle(lastPreviewBundle);
+        } else if (inp.name !== "captcha_trigger") {
+          schedulePreview(40);
+        }
+      });
+    });
+
+    document.getElementById("adminCaptchaMatrix")?.addEventListener("click", (e) => {
+      const tile = e.target.closest(".admin-matrix-tile");
+      if (!tile) return;
+      setRadioVal("captcha_style", tile.dataset.style);
+      syncCaptchaMetrics();
+      syncDirtyState();
+      if (lastPreviewBundle && !freezeSingleFrame) {
+        applyPreviewBundle(lastPreviewBundle);
+      } else {
+        schedulePreview(30);
+      }
+    });
+
+    const PRESETS = {
+      daily: { trigger: "smart", type: "math", style: "static", noise: 2, len: "4", speed: "1.0" },
+      anti_ocr: { trigger: "smart", type: "alphanum", style: "scan_anim", noise: 2, len: "4", speed: "1.0" },
+      under_attack: { trigger: "always", type: "mixed", style: "blink_anim", noise: 3, len: "5", speed: "1.2" },
+    };
+
+    form.querySelectorAll(".js-captcha-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        setRadioVal("captcha_trigger", p.trigger);
+        setRadioVal("captcha_type", p.type);
+        setRadioVal("captcha_style", p.style);
+        setRadioVal("captcha_noise_level", p.noise);
+        if (lenSel) lenSel.value = p.len;
+        if (speedInput) speedInput.value = p.speed;
+        syncSecurityUI();
+        syncDirtyState();
+        schedulePreview(30);
+        showToast("已套用场景预设，点击底部「保存安全设置」后全站生效", "info");
+      });
+    });
+
+    paletteSel?.addEventListener("change", () => schedulePreview(30));
+    lenSel?.addEventListener("change", () => {
+      syncSecurityUI();
+      schedulePreview(30);
+    });
+    speedInput?.addEventListener("input", () => {
+      syncSecurityUI();
+      schedulePreview(140);
+    });
+
+    document.getElementById("btnPreviewReroll")?.addEventListener("click", () => fetchCaptchaPreview());
+    mainImg?.addEventListener("click", () => fetchCaptchaPreview());
+
+    freezeBtn?.addEventListener("click", () => {
+      freezeSingleFrame = !freezeSingleFrame;
+      freezeBtn.classList.toggle("forum-btn-primary", freezeSingleFrame);
+      freezeBtn.classList.toggle("forum-btn-ghost", !freezeSingleFrame);
+      freezeBtn.innerHTML = freezeSingleFrame
+        ? '<i class="bi bi-play-fill me-1"></i>恢复动态图'
+        : '<i class="bi bi-camera me-1"></i>模拟单帧截图';
+      fetchCaptchaPreview();
+    });
+
+    const checkPreviewAnswer = () => {
+      if (!lastPreviewBundle || !testInput || !hintEl) return;
+      const v = testInput.value.trim();
+      if (!v) {
+        hintEl.className = "small text-danger";
+        hintEl.textContent = "请先在上方输入你看到的答案";
+        return;
+      }
+      if (v.toUpperCase() === String(lastPreviewBundle.answer || "").toUpperCase()) {
+        hintEl.className = "small text-success fw-semibold";
+        hintEl.textContent = `✓ 识别准确（正确答案：${lastPreviewBundle.answer}）`;
+      } else {
+        hintEl.className = "small text-danger fw-semibold";
+        hintEl.textContent = `✕ 输入为「${v}」，实际答案为「${lastPreviewBundle.answer}」`;
+      }
+    };
+
+    document.getElementById("btnCheckPreviewAns")?.addEventListener("click", checkPreviewAnswer);
+    testInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        checkPreviewAnswer();
+      }
+    });
+
+    document.querySelectorAll(".js-theme-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => setTimeout(fetchCaptchaPreview, 80));
+    });
+
     allowReg?.addEventListener("change", syncSecurityUI);
+    reqInvite?.addEventListener("change", syncSecurityUI);
     wordsTa?.addEventListener("input", syncSecurityUI);
+    sandboxInput?.addEventListener("input", syncSensitiveSandbox);
+    form.querySelectorAll("input[name='sensitive_mode']").forEach((r) => {
+      r.addEventListener("change", syncSensitiveSandbox);
+    });
+
     document.getElementById("btnNormalizeSensitiveWords")?.addEventListener("click", () => {
       if (!wordsTa) return;
       const list = parseWords(wordsTa.value);
       wordsTa.value = list.join("\n");
       syncSecurityUI();
+      syncDirtyState();
       showToast(`已完成去重整理，当前保留 ${list.length} 个独立词条`, "info");
     });
+
     syncSecurityUI();
+    fetchCaptchaPreview();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1176,11 +1658,18 @@
       try {
         await apiFetch("/api/v1/admin/security", "POST", {
           allow_register: allowReg?.checked || false,
-          require_invite_code: document.getElementById("cfgRequireInvite")?.checked || false,
+          require_invite_code: reqInvite?.checked || false,
           sensitive_mode: String(fd.get("sensitive_mode") || "block"),
           sensitive_words: parseWords(wordsTa?.value || "").join("\n"),
+          captcha_trigger: getRadioVal("captcha_trigger", "smart"),
+          captcha_type: getRadioVal("captcha_type", "alphanum"),
+          captcha_style: getRadioVal("captcha_style", "scan_anim"),
+          captcha_noise_level: Number(getRadioVal("captcha_noise_level", "2")),
+          captcha_palette: paletteSel?.value || "adaptive",
+          captcha_length: Number(lenSel?.value || 4),
+          captcha_speed: Number(speedInput?.value || 1.0),
         });
-        flashTip("安全与风控设置已保存并立即生效", "success");
+        flashTip("安全风控与人机验证码设置已保存并实时生效", "success");
         window.location.reload();
       } catch {}
     });

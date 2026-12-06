@@ -1,85 +1,471 @@
 {{ define "admin_content" }}
-<form id="adminSecurityForm" class="d-flex flex-column gap-3">
-  <!-- 模块 1：账号注册与准入门槛 -->
-  <section class="forum-card">
-    <div class="forum-card-header d-flex justify-content-between align-items-center">
-      <span class="fw-semibold"><i class="bi bi-door-open me-1 text-primary"></i>社区注册与准入门槛</span>
-      <span class="small text-muted">实时控制新用户注册通道与防刷策略</span>
-    </div>
-    <div class="p-3">
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="p-3 rounded border h-100" style="background:var(--f-surface-subtle);">
-            <div class="form-check form-switch m-0">
-              <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
-              <label class="form-check-label small fw-semibold" for="cfgAllowRegister">开放新用户自助注册</label>
-            </div>
-            <div class="text-muted mt-2" style="font-size:12px;">关闭后将暂停前台所有新账号注册（已有账号正常登录），适合维护期或内部封闭社区。</div>
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="p-3 rounded border h-100" id="inviteRuleBox" style="background:var(--f-surface-subtle);">
-            <div class="form-check form-switch m-0">
-              <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
-              <label class="form-check-label small fw-semibold" for="cfgRequireInvite">强制要求邀请码注册</label>
-            </div>
-            <div class="text-muted mt-2" style="font-size:12px;">开启后新用户必须填写有效邀请码（老会员可在积分商城消耗铜币生成），有效防范批量机器号。</div>
-          </div>
-        </div>
+<form id="adminSecurityForm" class="admin-settings-shell" novalidate>
+  <!-- 顶部分栏导航与跨分组检索栏（与站点设置一致） -->
+  <div class="forum-card admin-settings-topbar mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 px-md-3">
+      <nav class="admin-settings-tabs" id="adminSecurityTabs" role="tablist" aria-label="安全与风控分组">
+        <button type="button" class="admin-settings-tab active" data-tab="access" role="tab" aria-selected="true">
+          <i class="bi bi-door-open"></i>
+          <span>注册与准入</span>
+        </button>
+        <button type="button" class="admin-settings-tab" data-tab="captcha" role="tab" aria-selected="false">
+          <i class="bi bi-shield-check"></i>
+          <span>人机验证码引擎</span>
+        </button>
+        <button type="button" class="admin-settings-tab" data-tab="sensitive" role="tab" aria-selected="false">
+          <i class="bi bi-funnel"></i>
+          <span>敏感词风控</span>
+        </button>
+      </nav>
+
+      <div class="admin-settings-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="search" id="adminSecuritySearch" class="form-control form-control-sm" placeholder="快速定位安全项（如：邀请码 / 动态图 / 敏感词）...">
       </div>
     </div>
-  </section>
-
-  <!-- 模块 2：敏感词过滤引擎 -->
-  <section class="forum-card">
-    <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <span class="fw-semibold"><i class="bi bi-funnel me-1 text-primary"></i>全站敏感词风控引擎</span>
-      <span class="small text-muted">统一作用于发表主题、编辑主题、楼层回复与站内私信</span>
+    <div id="adminSecuritySearchBanner" class="admin-settings-search-banner d-none">
+      <span><i class="bi bi-funnel-fill text-primary me-1"></i>正在跨分组筛选「<strong id="adminSecuritySearchKw"></strong>」，共匹配 <strong id="adminSecuritySearchCount">0</strong> 项</span>
+      <button type="button" id="btnClearSecuritySearch" class="btn btn-link btn-sm p-0 text-decoration-none">退出筛选</button>
     </div>
-    <div class="p-3 d-flex flex-column gap-3">
-      <div>
-        <label class="form-label small fw-medium mb-2 d-block">命中处置策略</label>
-        <div class="row g-2">
-          <div class="col-md-6">
-            <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
-              <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="block" {{ if ne .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
-              <div>
-                <div class="small fw-semibold">直接拦截提交（推荐）</div>
-                <div class="text-muted" style="font-size:11.5px;">包含敏感词的内容将拒绝入库并向发言者返回明确拦截提示</div>
+  </div>
+
+  <!-- ==================== Tab 1: 注册与准入 ==================== -->
+  <div class="admin-settings-pane" data-pane="access">
+    <div class="row g-3 align-items-stretch">
+      <div class="col-lg-7">
+        <section class="forum-card h-100">
+          <div class="forum-card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold"><i class="bi bi-door-open me-1 text-primary"></i>社区注册通道与准入门槛</span>
+            <span class="small text-muted">实时控制新用户注册入口与受邀准入机制</span>
+          </div>
+          <div class="p-3 d-flex flex-column gap-3">
+            <div class="p-3 rounded border js-setting-item" data-keywords="开放注册 新用户 自助注册 关闭注册 allow_register" style="background:var(--f-surface-subtle);">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
+                <label class="form-check-label small fw-semibold" for="cfgAllowRegister">开放新用户自助注册</label>
               </div>
-            </label>
-          </div>
-          <div class="col-md-6">
-            <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
-              <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="mask" {{ if eq .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
-              <div>
-                <div class="small fw-semibold">自动脱敏替换 (***)</div>
-                <div class="text-muted" style="font-size:11.5px;">允许正常发布，系统自动将命中的敏感词等长替换为星号</div>
+              <div class="text-muted mt-2" style="font-size:12px;">关闭后将暂停前台所有新账号注册（已有账号正常登录），适合维护期、私密内测或紧急封控阶段。</div>
+            </div>
+
+            <div class="p-3 rounded border js-setting-item" id="inviteRuleBox" data-keywords="邀请码 受邀注册 防机器号 积分商城 require_invite_code" style="background:var(--f-surface-subtle);">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
+                <label class="form-check-label small fw-semibold" for="cfgRequireInvite">强制要求邀请码注册</label>
               </div>
-            </label>
+              <div class="text-muted mt-2" style="font-size:12px;">开启后新用户必须填写有效单次邀请码方可完成注册（老会员可在积分商城消耗铜币兑换邀请码），从源头阻断批量脚本号。</div>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div>
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-          <label for="cfgSensitiveWords" class="form-label small fw-medium mb-0">
-            敏感词库（每行一个词条，支持忽略大小写匹配 · 当前有效词条 <strong class="text-primary forum-num" id="sensitiveWordCount">0</strong> 个）
-          </label>
-          <button type="button" id="btnNormalizeSensitiveWords" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;font-size:12px;">
-            <i class="bi bi-magic me-1"></i>一键去重整理
-          </button>
-        </div>
-        <textarea id="cfgSensitiveWords" name="sensitive_words" class="form-control form-control-sm font-monospace" rows="9" placeholder="每行填写一个敏感词（也支持粘贴逗号分隔词表后点击右上角「一键去重整理」）：&#10;代开发票&#10;博彩推广">{{ .SiteConfig.SensitiveWords }}</textarea>
+      <div class="col-lg-5">
+        <section class="forum-card h-100">
+          <div class="forum-card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold"><i class="bi bi-eye me-1 text-primary"></i>当前准入状态预览</span>
+            <a href="/auth" target="_blank" class="small text-decoration-none">查看前台登录页 <i class="bi bi-box-arrow-up-right"></i></a>
+          </div>
+          <div class="p-3 d-flex flex-column justify-content-between gap-3">
+            <div class="p-3 rounded border" style="background:var(--f-surface-subtle);">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle" id="accessPreviewBadge">开放注册中</span>
+                <span class="small fw-semibold" id="accessPreviewTitle">公开自助注册模式</span>
+              </div>
+              <p class="small text-muted mb-0" id="accessPreviewDesc" style="font-size:12px;">
+                新访客通过人机验证码校验后即可直接创建账号，并按「站点设置 → 新成员默认项」自动发放初始铜币与头衔。
+              </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 pt-2 border-top small">
+              <a href="/admin/settings#tab-member" class="btn btn-sm forum-btn-ghost">
+                <i class="bi bi-person-badge me-1"></i>配置新成员初始铜币与头衔
+              </a>
+              <a href="/admin/shop" class="btn btn-sm forum-btn-ghost">
+                <i class="bi bi-ticket-perforated me-1"></i>配置邀请码兑换价格
+              </a>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- 保存栏 -->
-  <div class="forum-card admin-settings-savebar">
+  <!-- ==================== Tab 2: 人机验证码引擎 ==================== -->
+  <div class="admin-settings-pane d-none" data-pane="captcha">
+    <section class="forum-card">
+      <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="fw-semibold"><i class="bi bi-shield-check me-1 text-primary"></i>人机验证码与动态防刷引擎</span>
+          <span class="small text-muted ms-2 d-none d-sm-inline">纯位图 PNG / 多帧 GIF 光栅化（杜绝 SVG 明文泄露）</span>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          <span class="small text-muted me-1" style="font-size:11.5px;">场景预设：</span>
+          <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-captcha-preset" data-preset="daily" style="height:26px;font-size:11.5px;">日常友好型</button>
+          <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-captcha-preset" data-preset="anti_ocr" style="height:26px;font-size:11.5px;">动态防 OCR 推荐</button>
+          <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-captcha-preset" data-preset="under_attack" style="height:26px;font-size:11.5px;">高防应急型</button>
+        </div>
+      </div>
+
+      <div class="p-3">
+        <div class="row g-3 align-items-start">
+          <!-- 左侧配置列 -->
+          <div class="col-lg-7 d-flex flex-column gap-3">
+            <!-- 1. 触发时机策略 -->
+            <div class="js-setting-item" data-keywords="触发策略 智能风控 免输验证码 登录免验 captcha_trigger">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">1. 验证触发策略</label>
+                <span class="text-muted" style="font-size:11.5px;">降低正常老用户登录打扰</span>
+              </div>
+              <div class="row g-2" data-captcha-group="captcha_trigger">
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaTrigger "smart" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_trigger" value="smart" {{ if eq .SiteConfig.CaptchaTrigger "smart" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">智能风控触发</span>
+                      <span class="admin-captcha-tag">推荐</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">注册必验；登录正常免输，连续输错 ≥2 次自动要求验证</div>
+                  </label>
+                </div>
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaTrigger "always" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_trigger" value="always" {{ if eq .SiteConfig.CaptchaTrigger "always" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">全量强制开启</span>
+                      <span class="admin-captcha-tag">高安全</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">每次登录与新注册均强制校验图形验证码</div>
+                  </label>
+                </div>
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaTrigger "register_only" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_trigger" value="register_only" {{ if eq .SiteConfig.CaptchaTrigger "register_only" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">仅新注册开启</span>
+                      <span class="admin-captcha-tag">极简</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">仅拦截机器注册小号，登录仅靠频率限流保护</div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. 题型模式 -->
+            <div class="pt-2 border-top js-setting-item" data-keywords="验证码题型 算术口算 字母数字 字符码 captcha_type">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">2. 验证码题型模式</label>
+                <span class="text-muted" style="font-size:11.5px;">字符模式已剔除 <code>0/O/1/I</code> 易混字形</span>
+              </div>
+              <div class="row g-2" data-captcha-group="captcha_type">
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaType "math" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_type" value="math" {{ if eq .SiteConfig.CaptchaType "math" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">口算公式</span>
+                      <span class="admin-captcha-tag">手机快输</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">加减乘口算题，移动端自动唤起纯数字键盘</div>
+                  </label>
+                </div>
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaType "alphanum" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_type" value="alphanum" {{ if eq .SiteConfig.CaptchaType "alphanum" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">去混淆字符</span>
+                      <span class="admin-captcha-tag">经典通用</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">高辨识度字母与数字组合，校验忽略大小写</div>
+                  </label>
+                </div>
+                <div class="col-md-4">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaType "mixed" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_type" value="mixed" {{ if eq .SiteConfig.CaptchaType "mixed" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">双题型混出</span>
+                      <span class="admin-captcha-tag">防定向规则</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">每次刷新在口算与字符间随机切换，抬高脚本成本</div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 渲染与动态图样式 -->
+            <div class="pt-2 border-top js-setting-item" data-keywords="验证码样式 动态图 gif 静态图 光栅遮罩 时序闪现 水波扭曲 captcha_style">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">3. 渲染与动态图样式（PNG 静态 vs 多帧 GIF 动态）</label>
+                <span class="text-muted" style="font-size:11.5px;">动态图利用视觉暂留专克单帧截图 OCR</span>
+              </div>
+              <div class="row g-2" data-captcha-group="captcha_style">
+                <div class="col-sm-6">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaStyle "static" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_style" value="static" {{ if eq .SiteConfig.CaptchaStyle "static" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">静态清透位图 (PNG)</span>
+                      <span class="admin-captcha-tag">极轻量</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">无动画开销，清晰抗锯齿字形配贝塞尔干扰曲线</div>
+                  </label>
+                </div>
+                <div class="col-sm-6">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaStyle "scan_anim" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_style" value="scan_anim" {{ if eq .SiteConfig.CaptchaStyle "scan_anim" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">动态 · 游走光栅遮罩 (GIF)</span>
+                      <span class="admin-captcha-tag">主推动态款</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">斜向遮挡带平滑扫过，单帧截屏必遮挡局部字符，肉眼阅读舒适</div>
+                  </label>
+                </div>
+                <div class="col-sm-6">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaStyle "blink_anim" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_style" value="blink_anim" {{ if eq .SiteConfig.CaptchaStyle "blink_anim" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">动态 · 奇偶帧时序闪现 (GIF)</span>
+                      <span class="admin-captcha-tag">专克单帧截图</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">字符拆分在多帧中交替显隐，任意静态单帧永远缺字</div>
+                  </label>
+                </div>
+                <div class="col-sm-6">
+                  <label class="admin-captcha-choice {{ if eq .SiteConfig.CaptchaStyle "wave_anim" }}is-active{{ end }}">
+                    <input type="radio" name="captcha_style" value="wave_anim" {{ if eq .SiteConfig.CaptchaStyle "wave_anim" }}checked{{ end }}>
+                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                      <span class="small fw-semibold">动态 · 水波相位扭曲 (GIF)</span>
+                      <span class="admin-captcha-tag">防固定切割</span>
+                    </div>
+                    <div class="text-muted" style="font-size:11.5px;">字符与干扰线随正弦波周期浮动变形，破坏固定坐标切分</div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. 干扰强度等级 -->
+            <div class="pt-2 border-top js-setting-item" data-keywords="干扰程度 干扰强度 噪点 干扰线 扭曲 等级 captcha_noise_level">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">4. 干扰强度等级</label>
+                <span class="text-muted" style="font-size:11.5px;">统一联动曲线数、噪斑密度、倾角与空心字比例</span>
+              </div>
+              <div class="row g-2" data-captcha-group="captcha_noise_level">
+                <div class="col-6 col-sm-3">
+                  <label class="admin-noise-tier {{ if eq .SiteConfig.CaptchaNoiseLevel 1 }}is-active{{ end }}" data-level="1">
+                    <input type="radio" name="captcha_noise_level" value="1" {{ if eq .SiteConfig.CaptchaNoiseLevel 1 }}checked{{ end }}>
+                    <div class="font-monospace fw-bold text-primary" style="font-size:11px;">LV.01</div>
+                    <div class="small fw-semibold">清爽微扰</div>
+                    <div class="text-muted" style="font-size:11px;">单柔线 · ±5°</div>
+                  </label>
+                </div>
+                <div class="col-6 col-sm-3">
+                  <label class="admin-noise-tier {{ if eq .SiteConfig.CaptchaNoiseLevel 2 }}is-active{{ end }}" data-level="2">
+                    <input type="radio" name="captcha_noise_level" value="2" {{ if eq .SiteConfig.CaptchaNoiseLevel 2 }}checked{{ end }}>
+                    <div class="font-monospace fw-bold text-primary" style="font-size:11px;">LV.02 · 推荐</div>
+                    <div class="small fw-semibold">均衡标准</div>
+                    <div class="text-muted" style="font-size:11px;">双曲线 + 散点</div>
+                  </label>
+                </div>
+                <div class="col-6 col-sm-3">
+                  <label class="admin-noise-tier {{ if eq .SiteConfig.CaptchaNoiseLevel 3 }}is-active{{ end }}" data-level="3">
+                    <input type="radio" name="captcha_noise_level" value="3" {{ if eq .SiteConfig.CaptchaNoiseLevel 3 }}checked{{ end }}>
+                    <div class="font-monospace fw-bold text-primary" style="font-size:11px;">LV.03</div>
+                    <div class="small fw-semibold">强力对抗</div>
+                    <div class="text-muted" style="font-size:11px;">混淆彩线 + 空心字</div>
+                  </label>
+                </div>
+                <div class="col-6 col-sm-3">
+                  <label class="admin-noise-tier {{ if eq .SiteConfig.CaptchaNoiseLevel 4 }}is-active{{ end }}" data-level="4">
+                    <input type="radio" name="captcha_noise_level" value="4" {{ if eq .SiteConfig.CaptchaNoiseLevel 4 }}checked{{ end }}>
+                    <div class="font-monospace fw-bold text-warning" style="font-size:11px;">LV.04 · 慎用</div>
+                    <div class="small fw-semibold">攻防极限</div>
+                    <div class="text-muted" style="font-size:11px;">强畸变 + 密集网格</div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 防御强度 vs 真实用户顺畅度评估条 -->
+              <div class="row g-3 mt-1 p-2 rounded border mx-0" style="background:var(--f-surface-subtle);">
+                <div class="col-sm-6 m-0 py-1">
+                  <div class="d-flex justify-content-between small mb-1" style="font-size:12px;">
+                    <span><i class="bi bi-robot me-1 text-primary"></i>抗 OCR 脚本强度</span>
+                    <strong class="font-monospace" id="captchaSecScore">84 / 100</strong>
+                  </div>
+                  <div class="admin-meter-track">
+                    <div class="admin-meter-fill" id="captchaSecBar" style="width:84%;background:var(--f-brand);"></div>
+                  </div>
+                </div>
+                <div class="col-sm-6 m-0 py-1">
+                  <div class="d-flex justify-content-between small mb-1" style="font-size:12px;">
+                    <span><i class="bi bi-emoji-smile me-1 text-success"></i>真人首次识别顺畅度</span>
+                    <strong class="font-monospace" id="captchaEaseScore">92% (~1.5s)</strong>
+                  </div>
+                  <div class="admin-meter-track">
+                    <div class="admin-meter-fill" id="captchaEaseBar" style="width:92%;background:#16a34a;"></div>
+                  </div>
+                </div>
+              </div>
+              <div id="captchaLv4Warn" class="alert alert-warning py-2 px-3 small mt-2 mb-0 {{ if ne .SiteConfig.CaptchaNoiseLevel 4 }}d-none{{ end }}" style="font-size:12px;">
+                <i class="bi bi-exclamation-triangle me-1"></i><strong>体验提醒：</strong>Lv.4 极限干扰可能使约 15%~20% 的正常用户需要点击刷新一次才能看清，仅建议在遭受恶意攻击期间临时启用。
+              </div>
+            </div>
+
+            <!-- 5. 细项参数微调 -->
+            <div class="pt-2 border-top js-setting-item" data-keywords="画布底色 字符位数 长度 帧速 播放速度 captcha_palette captcha_length captcha_speed">
+              <div class="row g-2">
+                <div class="col-sm-4">
+                  <label for="cfgCaptchaPalette" class="form-label small fw-medium mb-1">画布底色风格</label>
+                  <select id="cfgCaptchaPalette" name="captcha_palette" class="form-select form-select-sm">
+                    <option value="adaptive" {{ if eq .SiteConfig.CaptchaPalette "adaptive" }}selected{{ end }}>跟随前台明暗主题</option>
+                    <option value="paper" {{ if eq .SiteConfig.CaptchaPalette "paper" }}selected{{ end }}>温润宣纸浅底（固定）</option>
+                    <option value="obsidian" {{ if eq .SiteConfig.CaptchaPalette "obsidian" }}selected{{ end }}>暗夜墨玉霓虹（固定）</option>
+                  </select>
+                </div>
+                <div class="col-sm-4">
+                  <label for="cfgCaptchaLength" class="form-label small fw-medium mb-1">字符码位数</label>
+                  <select id="cfgCaptchaLength" name="captcha_length" class="form-select form-select-sm">
+                    <option value="4" {{ if ne .SiteConfig.CaptchaLength 5 }}selected{{ end }}>4 位字符（推荐）</option>
+                    <option value="5" {{ if eq .SiteConfig.CaptchaLength 5 }}selected{{ end }}>5 位字符（更高熵值）</option>
+                  </select>
+                </div>
+                <div class="col-sm-4">
+                  <label for="cfgCaptchaSpeed" class="form-label small fw-medium mb-1 d-flex justify-content-between">
+                    <span>动态图帧速</span>
+                    <span class="font-monospace text-primary" id="captchaSpeedVal">{{ printf "%.1f" .SiteConfig.CaptchaSpeed }}x</span>
+                  </label>
+                  <input type="range" id="cfgCaptchaSpeed" name="captcha_speed" class="form-range mt-1" min="0.5" max="1.8" step="0.1" value="{{ printf "%.1f" .SiteConfig.CaptchaSpeed }}">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：Go 后端实时真图预览台 -->
+          <div class="col-lg-5">
+            <div class="admin-captcha-stage">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <span class="small fw-semibold"><i class="bi bi-eye me-1 text-primary"></i>后端实时真图预览</span>
+                <div class="d-flex align-items-center gap-1">
+                  <button type="button" id="btnPreviewReroll" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;font-size:11.5px;">
+                    <i class="bi bi-arrow-clockwise me-1"></i>换一题
+                  </button>
+                  <button type="button" id="btnPreviewFreeze" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;font-size:11.5px;" title="定格单帧 PNG，模拟截图 OCR 看到的残缺画面">
+                    <i class="bi bi-camera me-1"></i>模拟单帧截图
+                  </button>
+                </div>
+              </div>
+
+              <div class="p-3 rounded border mb-3" style="background:var(--f-surface);">
+                <div class="small text-muted mb-1" id="previewPromptLabel" style="font-size:12px;">前台登录/注册框实际渲染效果（点击图片可换题）：</div>
+                <div class="d-flex align-items-center gap-2">
+                  <input type="text" id="previewTestInput" class="form-control form-control-sm" placeholder="输入右侧答案测试可读性" autocomplete="off">
+                  <img id="previewMainImg" src="" alt="验证码实时预览" class="forum-captcha-img" style="width:140px;height:42px;" title="点击换一题">
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                  <span class="small text-muted" id="previewAnswerHint" style="font-size:11.5px;">可直接在上方输入框回车自测辨识度</span>
+                  <button type="button" id="btnCheckPreviewAns" class="btn btn-sm forum-btn-primary py-0 px-2" style="height:25px;font-size:11.5px;">校验自测</button>
+                </div>
+              </div>
+
+              <div class="small fw-semibold mb-2" style="font-size:12px;">同干扰等级 · 4 款样式真图对比（点击直接选用）：</div>
+              <div class="admin-captcha-matrix" id="adminCaptchaMatrix">
+                <div class="admin-matrix-tile" data-style="static">
+                  <img src="" alt="静态清透位图" data-matrix-img="static">
+                  <span class="small text-muted" style="font-size:11px;">静态清透位图</span>
+                </div>
+                <div class="admin-matrix-tile" data-style="scan_anim">
+                  <img src="" alt="游走光栅遮罩" data-matrix-img="scan_anim">
+                  <span class="small text-muted" style="font-size:11px;">动态 · 游走遮罩</span>
+                </div>
+                <div class="admin-matrix-tile" data-style="blink_anim">
+                  <img src="" alt="奇偶帧时序闪现" data-matrix-img="blink_anim">
+                  <span class="small text-muted" style="font-size:11px;">动态 · 时序闪现</span>
+                </div>
+                <div class="admin-matrix-tile" data-style="wave_anim">
+                  <img src="" alt="水波相位扭曲" data-matrix-img="wave_anim">
+                  <span class="small text-muted" style="font-size:11px;">动态 · 水波扭曲</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== Tab 3: 敏感词风控 ==================== -->
+  <div class="admin-settings-pane d-none" data-pane="sensitive">
+    <div class="row g-3 align-items-start">
+      <div class="col-lg-7">
+        <section class="forum-card">
+          <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold"><i class="bi bi-funnel me-1 text-primary"></i>全站敏感词风控引擎</span>
+            <span class="small text-muted">统一作用于发帖、改帖、楼层回复与站内私信</span>
+          </div>
+          <div class="p-3 d-flex flex-column gap-3">
+            <div class="js-setting-item" data-keywords="敏感词策略 拦截 脱敏 星号 sensitive_mode">
+              <label class="form-label small fw-medium mb-2 d-block">命中处置策略</label>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
+                    <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="block" {{ if ne .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
+                    <div>
+                      <div class="small fw-semibold">直接拦截提交（推荐）</div>
+                      <div class="text-muted" style="font-size:11.5px;">包含敏感词的内容拒绝入库并向发言者返回明确拦截提示</div>
+                    </div>
+                  </label>
+                </div>
+                <div class="col-md-6">
+                  <label class="forum-poll-option d-flex align-items-start gap-2 m-0 h-100">
+                    <input class="form-check-input mt-1" type="radio" name="sensitive_mode" value="mask" {{ if eq .SiteConfig.SensitiveMode "mask" }}checked{{ end }}>
+                    <div>
+                      <div class="small fw-semibold">自动脱敏替换 (***)</div>
+                      <div class="text-muted" style="font-size:11.5px;">允许正常发布，系统自动将命中的敏感词等长替换为星号</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="js-setting-item" data-keywords="敏感词库 违禁词 去重 sensitive_words">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <label for="cfgSensitiveWords" class="form-label small fw-medium mb-0">
+                  敏感词库（当前有效词条 <strong class="text-primary forum-num" id="sensitiveWordCount">0</strong> 个）
+                </label>
+                <button type="button" id="btnNormalizeSensitiveWords" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;font-size:12px;">
+                  <i class="bi bi-magic me-1"></i>一键去重整理
+                </button>
+              </div>
+              <textarea id="cfgSensitiveWords" name="sensitive_words" class="form-control form-control-sm font-monospace" rows="10" placeholder="每行填写一个敏感词（也支持粘贴逗号分隔词表后点击右上角「一键去重整理」）：&#10;代开发票&#10;博彩推广">{{ .SiteConfig.SensitiveWords }}</textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右侧：敏感词实时自测沙盒 -->
+      <div class="col-lg-5">
+        <section class="forum-card">
+          <div class="forum-card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold"><i class="bi bi-bug me-1 text-primary"></i>规则命中实时自测沙盒</span>
+            <span class="small text-muted">实时模拟当前未保存词表效果</span>
+          </div>
+          <div class="p-3 d-flex flex-column gap-2">
+            <label for="sensitiveSandboxInput" class="form-label small fw-medium mb-0">输入模拟发帖/私信文本：</label>
+            <textarea id="sensitiveSandboxInput" class="form-control form-control-sm" rows="4" placeholder="在此输入任意测试句子，实时检验是否命中左侧词库及替换效果..."></textarea>
+            <div id="sensitiveSandboxResult" class="p-3 rounded border small text-muted" style="background:var(--f-surface-subtle);font-size:12px;">
+              输入测试文本后将在此实时显示放行、拦截或星号脱敏结果。
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 常驻吸底保存状态栏（与站点设置一致） -->
+  <div class="forum-card admin-settings-savebar mt-3">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <span class="small text-muted"><i class="bi bi-lightning-charge text-warning me-1"></i>保存后正则词库将在内存中即时预编译更新，无需重启服务。</span>
-      <button type="submit" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-check2 me-1"></i>保存安全设置</button>
+      <div class="small" id="adminSecurityDirtyStatus">
+        <span class="text-muted"><i class="bi bi-check2-circle text-success me-1"></i>全部 3 个安全分组配置将一次性保存并即时热生效（支持 Ctrl/⌘+S）</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" id="btnResetSecuritySettings" class="btn btn-sm forum-btn-ghost d-none">放弃修改</button>
+        <button type="submit" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-check2 me-1"></i>保存安全设置</button>
+      </div>
     </div>
   </div>
 </form>

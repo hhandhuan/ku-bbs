@@ -22,9 +22,16 @@
             <a href="/b/{{ .Slug }}" class="d-flex align-items-start gap-3 min-w-0 flex-grow-1">
               <span class="forum-node-icon {{ .Tone }}"><i class="bi {{ .Icon }}"></i></span>
               <div class="forum-board-body">
-                <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="d-flex align-items-center gap-2 min-w-0 flex-wrap">
                   <span class="forum-node-title text-truncate">{{ .Name }}</span>
                   <span class="forum-node-today flex-shrink-0">今日 +{{ .TodayCount }}</span>
+                  {{ if eq .EffectivePostPerm "closed" }}
+                  <span class="f-badge f-badge-hot flex-shrink-0">归档</span>
+                  {{ else if eq .EffectivePostPerm "staff_only" }}
+                  <span class="f-badge f-badge-bounty flex-shrink-0">官方/版务</span>
+                  {{ else if or (gt .EffectiveMinPostLevel 1) (gt .EffectiveMinPostDays 0) }}
+                  <span class="f-badge f-badge-new flex-shrink-0">{{ .PostRuleSummary }}</span>
+                  {{ end }}
                 </div>
                 <div class="forum-node-desc mt-1" title="{{ .Description }}">{{ .Description }}</div>
                 <div class="small text-muted mt-2 forum-num">累计主题 {{ .TopicsCount }}</div>

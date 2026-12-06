@@ -72,6 +72,7 @@ func registerAdminAPIRoutes(api *gin.RouterGroup, rbacSvc *service.RBACService, 
 		adminAPI.POST("/settings", middleware.RequirePermAPI(rbacSvc, service.PermAdminAdsManage), adminH.APISaveSettings)
 		adminAPI.POST("/settings/brand-upload", middleware.RequirePermAPI(rbacSvc, service.PermAdminAdsManage), adminH.APIUploadBrandAsset)
 		adminAPI.POST("/security", middleware.RequirePermAPI(rbacSvc, service.PermAdminAdsManage), adminH.APISaveSecurity)
+		adminAPI.GET("/captcha/preview", middleware.RequirePermAPI(rbacSvc, service.PermAdminAdsManage), adminH.APIPreviewCaptcha)
 		adminAPI.PUT("/rbac/roles/:id/perms", middleware.RequirePermAPI(rbacSvc, service.PermAdminRBACManage), adminH.APIUpdateRolePerms)
 	}
 }

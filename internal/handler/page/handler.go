@@ -20,6 +20,7 @@ type Handler struct {
 	socialSvc     *service.SocialService
 	rbacSvc       *service.RBACService
 	siteSvc       *service.SiteService
+	captchaSvc    *service.CaptchaService
 	engagementSvc *service.EngagementService
 	siteName      string
 	uploadCfg     config.UploadConfig
@@ -34,6 +35,7 @@ func New(
 	socialSvc *service.SocialService,
 	rbacSvc *service.RBACService,
 	siteSvc *service.SiteService,
+	captchaSvc *service.CaptchaService,
 	engagementSvc *service.EngagementService,
 	siteName string,
 	uploadCfg config.UploadConfig,
@@ -45,6 +47,7 @@ func New(
 		socialSvc:     socialSvc,
 		rbacSvc:       rbacSvc,
 		siteSvc:       siteSvc,
+		captchaSvc:    captchaSvc,
 		engagementSvc: engagementSvc,
 		siteName:      siteName,
 		uploadCfg:     uploadCfg,

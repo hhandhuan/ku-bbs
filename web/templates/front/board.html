@@ -11,9 +11,19 @@
       <div class="d-flex align-items-start gap-3">
         <span class="forum-node-icon {{ .Board.Tone }}" style="width:46px;height:46px;font-size:21px;"><i class="bi {{ .Board.Icon }}"></i></span>
         <div>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
             <h1 class="h5 fw-bold mb-0">{{ .Board.Name }}</h1>
             <span class="forum-node-today">今日 +{{ .Board.TodayCount }}</span>
+            {{ if eq .Board.EffectivePostPerm "closed" }}
+            <span class="f-badge f-badge-hot"><i class="bi bi-archive me-1"></i>归档停发</span>
+            {{ else if eq .Board.EffectivePostPerm "staff_only" }}
+            <span class="f-badge f-badge-bounty"><i class="bi bi-shield-lock me-1"></i>仅版务可发帖</span>
+            {{ else if or (gt .Board.EffectiveMinPostLevel 1) (gt .Board.EffectiveMinPostDays 0) }}
+            <span class="f-badge f-badge-new"><i class="bi bi-person-check me-1"></i>{{ .Board.PostRuleSummary }}</span>
+            {{ end }}
+            {{ if not .Board.AllowReply }}
+            <span class="f-badge f-badge-hot">禁普通回帖</span>
+            {{ end }}
           </div>
           <p class="text-muted small mb-1 mt-1">{{ .Board.Description }}</p>
           <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
@@ -35,7 +45,13 @@
         <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
           {{ if .Board.Followed }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注版块{{ end }}
         </button>
+        {{ if .Board.CanViewerPost }}
         <a href="/new?board={{ .Board.Slug }}" class="btn btn-sm forum-btn-primary"><i class="bi bi-plus-lg me-1"></i>在本版发帖</a>
+        {{ else }}
+        <button type="button" class="btn btn-sm forum-btn-ghost opacity-75" disabled title="{{ .Board.PostBlockReason }}">
+          <i class="bi bi-lock me-1"></i>{{ .Board.PostBlockReason }}
+        </button>
+        {{ end }}
       </div>
     </div>
   </section>
@@ -57,7 +73,9 @@
           {{ if .Threads }}
             {{ range .Threads }}{{ template "thread_row.html" . }}{{ end }}
           {{ else }}
-          <div class="text-center py-5 text-muted small">本版块暂无主题，<a href="/new?board={{ .Board.Slug }}" class="text-primary">来发第一帖</a></div>
+          <div class="text-center py-5 text-muted small">
+            本版块暂无主题{{ if .Board.CanViewerPost }}，<a href="/new?board={{ .Board.Slug }}" class="text-primary">来发第一帖</a>{{ end }}
+          </div>
           {{ end }}
         </div>
         {{ if gt .TotalPages 1 }}

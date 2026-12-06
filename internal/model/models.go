@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -79,25 +80,179 @@ func (u User) IsPinnedThread(threadID uint64) bool {
 }
 
 type Board struct {
-	ID          uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
-	Slug        string    `gorm:"size:64;uniqueIndex;not null" json:"slug"`
-	GroupName   string    `gorm:"size:64;not null" json:"group_name"`
-	Category    string    `gorm:"size:32;not null" json:"category"`
-	Name        string    `gorm:"size:64;not null" json:"name"`
-	Description string    `gorm:"size:255;not null" json:"description"`
-	Notice      string    `gorm:"size:500;not null" json:"notice"`
-	Icon        string    `gorm:"size:64;not null" json:"icon"`
-	Tone        string    `gorm:"size:32;not null" json:"tone"`
-	SortOrder   int       `gorm:"not null" json:"sort_order"`
-	TopicsCount uint      `gorm:"not null" json:"topics_count"`
-	IsHidden    bool      `gorm:"not null" json:"is_hidden"`
-	CreatedAt   time.Time `gorm:"autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"autoUpdateTime:false;not null" json:"updated_at"`
+	ID           uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
+	Slug         string    `gorm:"size:64;uniqueIndex;not null" json:"slug"`
+	GroupName    string    `gorm:"size:64;not null" json:"group_name"`
+	Category     string    `gorm:"size:32;not null" json:"category"`
+	Name         string    `gorm:"size:64;not null" json:"name"`
+	Description  string    `gorm:"size:255;not null" json:"description"`
+	Notice       string    `gorm:"size:500;not null" json:"notice"`
+	Icon         string    `gorm:"size:64;not null" json:"icon"`
+	Tone         string    `gorm:"size:32;not null" json:"tone"`
+	SortOrder    int       `gorm:"not null" json:"sort_order"`
+	TopicsCount  uint      `gorm:"not null" json:"topics_count"`
+	IsHidden     bool      `gorm:"not null" json:"is_hidden"`
+	PostPerm     string    `gorm:"column:post_perm;size:16;not null;default:'all'" json:"post_perm"`
+	MinPostLevel int       `gorm:"column:min_post_level;not null;default:1" json:"min_post_level"`
+	MinPostDays  int       `gorm:"column:min_post_days;not null;default:0" json:"min_post_days"`
+	AllowReply   bool      `gorm:"column:allow_reply;not null;default:true" json:"allow_reply"`
+	CreatedAt    time.Time `gorm:"autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt    time.Time `gorm:"autoUpdateTime:false;not null" json:"updated_at"`
 
-	TodayCount int64  `gorm:"-" json:"today_count"`
-	Followed   bool   `gorm:"-" json:"followed"`
-	LatestPost string `gorm:"-" json:"latest_post"`
-	Moderators []User `gorm:"-" json:"moderators,omitempty"`
+	TodayCount       int64  `gorm:"-" json:"today_count"`
+	Followed         bool   `gorm:"-" json:"followed"`
+	LatestPost       string `gorm:"-" json:"latest_post"`
+	Moderators       []User `gorm:"-" json:"moderators,omitempty"`
+	CanViewerPost    bool   `gorm:"-" json:"can_viewer_post"`
+	PostBlockReason  string `gorm:"-" json:"post_block_reason,omitempty"`
+	CanViewerReply   bool   `gorm:"-" json:"can_viewer_reply"`
+	ReplyBlockReason string `gorm:"-" json:"reply_block_reason,omitempty"`
+}
+
+// NormalizeBoardPostPerm 规范化版块发帖范围枚举，非法或空值回退为 all。
+func NormalizeBoardPostPerm(v string) string {
+	switch strings.TrimSpace(v) {
+	case BoardPostPermStaffOnly, BoardPostPermClosed, BoardPostPermAll:
+		return strings.TrimSpace(v)
+	default:
+		return BoardPostPermAll
+	}
+}
+
+// NormalizeBoardMinLevel 规范化发帖最低等级门槛至 [1, 8] 范围。
+func NormalizeBoardMinLevel(lv int) int {
+	if lv < MinBoardPostLevel {
+		return MinBoardPostLevel
+	}
+	if lv > MaxBoardPostLevel {
+		return MaxBoardPostLevel
+	}
+	return lv
+}
+
+// NormalizeBoardMinDays 规范化发帖最低注册天数至 [0, 365] 范围。
+func NormalizeBoardMinDays(days int) int {
+	if days < 0 {
+		return 0
+	}
+	if days > MaxBoardPostDays {
+		return MaxBoardPostDays
+	}
+	return days
+}
+
+// EffectivePostPerm 返回生效的发帖身份范围。
+func (b Board) EffectivePostPerm() string {
+	return NormalizeBoardPostPerm(b.PostPerm)
+}
+
+// EffectiveMinPostLevel 返回生效的发帖最低等级门槛。
+func (b Board) EffectiveMinPostLevel() int {
+	return NormalizeBoardMinLevel(b.MinPostLevel)
+}
+
+// EffectiveMinPostDays 返回生效的发帖最低注册天数门槛。
+func (b Board) EffectiveMinPostDays() int {
+	return NormalizeBoardMinDays(b.MinPostDays)
+}
+
+// HasPostRestriction 判断该版块是否配置了非默认的发帖或回帖限制。
+func (b Board) HasPostRestriction() bool {
+	return b.EffectivePostPerm() != BoardPostPermAll ||
+		b.EffectiveMinPostLevel() > MinBoardPostLevel ||
+		b.EffectiveMinPostDays() > 0 ||
+		!b.AllowReply
+}
+
+// PostRuleSummary 返回精简的版块发帖准入规则文案，用于前后台徽章展示。
+func (b Board) PostRuleSummary() string {
+	switch b.EffectivePostPerm() {
+	case BoardPostPermClosed:
+		return "归档停发"
+	case BoardPostPermStaffOnly:
+		return "仅版务可发帖"
+	default:
+		lv := b.EffectiveMinPostLevel()
+		days := b.EffectiveMinPostDays()
+		if lv > 1 && days > 0 {
+			return fmt.Sprintf("LV.%d+ · 注册满%d天", lv, days)
+		}
+		if lv > 1 {
+			return fmt.Sprintf("LV.%d+ 可发帖", lv)
+		}
+		if days > 0 {
+			return fmt.Sprintf("注册满%d天可发帖", days)
+		}
+		return "全员可发"
+	}
+}
+
+// HasModerator 判断给定用户 ID 是否在已预加载的本版块版主名单中。
+func (b Board) HasModerator(userID uint64) bool {
+	if userID == 0 {
+		return false
+	}
+	for _, m := range b.Moderators {
+		if m.ID == userID {
+			return true
+		}
+	}
+	return false
+}
+
+// EvaluatePostAccess 评估指定用户（含未登录访客 nil）在当前版块的发帖准入结果。
+func (b Board) EvaluatePostAccess(user *User, isBoardStaff bool, now time.Time) (allowed bool, shortReason, detailErr string) {
+	perm := b.EffectivePostPerm()
+	if perm == BoardPostPermClosed {
+		return false, "版块已归档停发", fmt.Sprintf("「%s」版块已归档封存，暂不接受发布新主题", b.Name)
+	}
+	if user == nil {
+		if perm == BoardPostPermStaffOnly {
+			return false, "仅版务可发帖", fmt.Sprintf("「%s」版块仅限管理员与本版版主发布新主题", b.Name)
+		}
+		return true, "", ""
+	}
+	if isBoardStaff {
+		return true, "", ""
+	}
+	if perm == BoardPostPermStaffOnly {
+		return false, "仅版务可发帖", fmt.Sprintf("「%s」版块仅限管理员与本版版主发布新主题", b.Name)
+	}
+
+	minLv := b.EffectiveMinPostLevel()
+	minDays := b.EffectiveMinPostDays()
+	userLv := user.Level()
+	regDays := int(now.Sub(user.CreatedAt).Hours() / 24)
+	if regDays < 0 {
+		regDays = 0
+	}
+
+	needLv := userLv < minLv
+	needDays := regDays < minDays
+	switch {
+	case needLv && needDays:
+		return false,
+			fmt.Sprintf("需 LV.%d 且满 %d 天", minLv, minDays),
+			fmt.Sprintf("「%s」版块要求达到 LV.%d 且注册满 %d 天方可发帖（当前 LV.%d，已注册 %d 天）", b.Name, minLv, minDays, userLv, regDays)
+	case needLv:
+		return false,
+			fmt.Sprintf("需 LV.%d（当前 LV.%d）", minLv, userLv),
+			fmt.Sprintf("「%s」版块要求达到 LV.%d 及以上方可发帖（当前为 LV.%d）", b.Name, minLv, userLv)
+	case needDays:
+		return false,
+			fmt.Sprintf("需注册满 %d 天（已 %d 天）", minDays, regDays),
+			fmt.Sprintf("「%s」版块要求注册满 %d 天方可发帖（当前已注册 %d 天）", b.Name, minDays, regDays)
+	default:
+		return true, "", ""
+	}
+}
+
+// EvaluateReplyAccess 评估指定用户在当前版块是否允许发表回复。
+func (b Board) EvaluateReplyAccess(user *User, isBoardStaff bool) (allowed bool, detailErr string) {
+	if b.AllowReply || isBoardStaff {
+		return true, ""
+	}
+	return false, fmt.Sprintf("「%s」版块仅限管理员与本版版主发表回复", b.Name)
 }
 
 // ModeratorUsernames 返回以英文逗号拼接的版主用户名字符串，供表单回填使用。

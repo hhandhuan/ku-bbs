@@ -1,6 +1,7 @@
 package page
 
 import (
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
@@ -103,10 +104,12 @@ func (h *Handler) Home(c *gin.Context) {
 func (h *Handler) Boards(c *gin.Context) {
 	ctx := c.Request.Context()
 	var uid uint64
-	if u := middleware.CurrentUser(c); u != nil {
-		uid = u.ID
+	viewer := middleware.CurrentUser(c)
+	if viewer != nil {
+		uid = viewer.ID
 	}
 	boards, _ := h.forumSvc.ListBoards(ctx, uid)
+	h.forumSvc.AttachBoardAccess(ctx, boards, viewer)
 	activeCats := h.forumSvc.ListActiveCategories(ctx)
 
 	type boardGroup struct {
@@ -158,8 +161,9 @@ func (h *Handler) Boards(c *gin.Context) {
 func (h *Handler) Board(c *gin.Context) {
 	ctx := c.Request.Context()
 	var uid uint64
-	if u := middleware.CurrentUser(c); u != nil {
-		uid = u.ID
+	viewer := middleware.CurrentUser(c)
+	if viewer != nil {
+		uid = viewer.ID
 	}
 
 	slug := c.Param("slug")
@@ -168,6 +172,7 @@ func (h *Handler) Board(c *gin.Context) {
 		h.RenderError(c, http.StatusNotFound, "版块不存在", "你访问的版块可能已被隐藏或移除。")
 		return
 	}
+	h.forumSvc.PopulateBoardAccess(ctx, board, viewer)
 
 	filter := c.DefaultQuery("filter", "all")
 	keyword := strings.TrimSpace(c.Query("q"))
@@ -253,9 +258,12 @@ func (h *Handler) Thread(c *gin.Context) {
 
 	canModerate := h.forumSvc.CanModerateBoard(ctx, h.rbacSvc, viewerUser, thread.BoardID)
 	h.forumSvc.ResolveThreadContentHTML(ctx, thread, viewerUser, canModerate)
+	canReplyInBoard, boardReplyBlockReason := thread.Board.EvaluateReplyAccess(viewerUser, canModerate)
 
 	data := h.BaseData(c, thread.Title, "home")
 	data["CanModerate"] = canModerate
+	data["CanReplyInBoard"] = canReplyInBoard
+	data["BoardReplyBlockReason"] = boardReplyBlockReason
 	if canModerate {
 		allBoards, _ := h.forumSvc.ListBoards(ctx, viewerID)
 		data["AllBoards"] = allBoards
@@ -289,11 +297,36 @@ func (h *Handler) NewPost(c *gin.Context) {
 		return
 	}
 
-	boards, _ := h.forumSvc.ListBoards(c.Request.Context(), user.ID)
+	ctx := c.Request.Context()
+	boards, _ := h.forumSvc.ListBoards(ctx, user.ID)
+	h.forumSvc.AttachBoardAccess(ctx, boards, user)
+
+	presetBoard := strings.TrimSpace(c.Query("board"))
+	var firstPostableSlug string
+	var blockedNotice string
+	for _, b := range boards {
+		if b.CanViewerPost && firstPostableSlug == "" {
+			firstPostableSlug = b.Slug
+		}
+	}
+	if presetBoard != "" {
+		for _, b := range boards {
+			if b.Slug == presetBoard && !b.CanViewerPost {
+				blockedNotice = fmt.Sprintf("「%s」当前不可发布新主题（%s），已自动为您切换至可发帖版块。", b.Name, b.PostBlockReason)
+				presetBoard = firstPostableSlug
+				break
+			}
+		}
+	} else {
+		presetBoard = firstPostableSlug
+	}
+
 	data := h.BaseData(c, "发表新主题", "home")
 	data["Boards"] = boards
-	data["PostTemplates"] = h.siteSvc.ListActivePostTemplates(c.Request.Context())
-	data["PresetBoard"] = c.Query("board")
+	data["PostTemplates"] = h.siteSvc.ListActivePostTemplates(ctx)
+	data["PresetBoard"] = presetBoard
+	data["BlockedPresetNotice"] = blockedNotice
+	data["NoPostableBoard"] = firstPostableSlug == ""
 	data["IsEdit"] = false
 	c.HTML(http.StatusOK, "front/new_post.html", data)
 }
@@ -314,7 +347,8 @@ func (h *Handler) EditPost(c *gin.Context) {
 		h.RenderError(c, http.StatusNotFound, "主题不存在", "无效的主题编号。")
 		return
 	}
-	thread, _, _, _, _, _, err := h.forumSvc.GetThreadDetail(c.Request.Context(), id, user.ID, "asc", 1, 1)
+	ctx := c.Request.Context()
+	thread, _, _, _, _, _, err := h.forumSvc.GetThreadDetail(ctx, id, user.ID, "asc", 1, 1)
 	if err != nil {
 		h.RenderError(c, http.StatusNotFound, "主题不存在", "未找到要编辑的主题。")
 		return
@@ -324,7 +358,15 @@ func (h *Handler) EditPost(c *gin.Context) {
 		return
 	}
 
-	boards, _ := h.forumSvc.ListBoards(c.Request.Context(), user.ID)
+	boards, _ := h.forumSvc.ListBoards(ctx, user.ID)
+	h.forumSvc.AttachBoardAccess(ctx, boards, user)
+	for i := range boards {
+		if boards[i].ID == thread.BoardID {
+			boards[i].CanViewerPost = true
+			boards[i].PostBlockReason = ""
+		}
+	}
+
 	data := h.BaseData(c, "编辑主题", "home")
 	data["Boards"] = boards
 	data["Thread"] = thread

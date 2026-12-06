@@ -9,14 +9,24 @@
     <main class="col-lg-9">
       <section class="forum-card p-3 p-md-4">
         <h1 class="h5 fw-bold mb-3">{{ if .IsEdit }}编辑主题{{ else }}发表新主题{{ end }}</h1>
+        {{ if .BlockedPresetNotice }}
+        <div class="alert alert-warning py-2 px-3 small mb-3">
+          <i class="bi bi-info-circle me-1"></i>{{ .BlockedPresetNotice }}
+        </div>
+        {{ end }}
+        {{ if .NoPostableBoard }}
+        <div class="alert alert-secondary py-3 px-3 small mb-0">
+          <i class="bi bi-shield-lock me-1"></i>当前账号等级或资历暂未达到任何开放版块的发帖要求，欢迎先参与浏览、签到或回复互动积累威望。
+        </div>
+        {{ else }}
         <form id="postEditorForm" {{ if .IsEdit }}data-edit-id="{{ .Thread.ID }}"{{ end }}>
           <div class="row g-3 mb-3">
             <div class="col-md-5">
               <label for="editorBoard" class="form-label small fw-medium mb-1">发布版块</label>
               <select id="editorBoard" class="form-select form-select-sm" required>
                 {{ range .Boards }}
-                <option value="{{ .Slug }}" {{ if $.IsEdit }}{{ if eq .ID $.Thread.BoardID }}selected{{ end }}{{ else if eq .Slug $.PresetBoard }}selected{{ end }}>
-                  {{ .Name }} · {{ .GroupName }}
+                <option value="{{ .Slug }}" {{ if not .CanViewerPost }}disabled{{ end }} {{ if $.IsEdit }}{{ if eq .ID $.Thread.BoardID }}selected{{ end }}{{ else if eq .Slug $.PresetBoard }}selected{{ end }}>
+                  {{ .Name }} · {{ .GroupName }}{{ if not .CanViewerPost }}（{{ .PostBlockReason }}）{{ end }}
                 </option>
                 {{ end }}
               </select>
@@ -120,6 +130,7 @@
             <button type="submit" class="btn btn-sm forum-btn-primary px-4">{{ if .IsEdit }}保存修改{{ else }}发布主题 (+{{ .SiteConfig.PostCoins }} 铜币){{ end }}</button>
           </div>
         </form>
+        {{ end }}
       </section>
     </main>
 

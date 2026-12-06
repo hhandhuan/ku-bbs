@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -39,24 +40,42 @@ func (h *Handler) APISaveSettings(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"ok": true})
 }
 
-// APISaveSecurity 处理保存注册策略与敏感词风控配置的后台接口请求。
+// APISaveSecurity 处理保存注册策略、人机验证码引擎与敏感词风控配置的后台接口请求。
 func (h *Handler) APISaveSecurity(c *gin.Context) {
-	var req struct {
-		AllowRegister     bool   `json:"allow_register"`
-		RequireInviteCode bool   `json:"require_invite_code"`
-		SensitiveMode     string `json:"sensitive_mode"`
-		SensitiveWords    string `json:"sensitive_words"`
-	}
+	var req service.SecuritySettingsInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		handler.JSONErr(c, service.ErrInvalidInput)
 		return
 	}
-	if err := h.siteSvc.SaveSecuritySettings(c.Request.Context(), middleware.CurrentUser(c),
-		req.AllowRegister, req.RequireInviteCode, req.SensitiveMode, req.SensitiveWords, c.ClientIP()); err != nil {
+	if err := h.siteSvc.SaveSecuritySettings(c.Request.Context(), middleware.CurrentUser(c), req, c.ClientIP()); err != nil {
 		handler.JSONErr(c, err)
 		return
 	}
 	handler.JSONOk(c, gin.H{"ok": true})
+}
+
+// APIPreviewCaptcha 按查询参数在内存中实时渲染全部 4 种样式的真图预览供管理后台对比。
+func (h *Handler) APIPreviewCaptcha(c *gin.Context) {
+	noiseLv, _ := strconv.Atoi(c.DefaultQuery("noise_level", "2"))
+	charLen, _ := strconv.Atoi(c.DefaultQuery("length", "4"))
+	speed, _ := strconv.ParseFloat(c.DefaultQuery("speed", "1.0"), 64)
+	theme := c.DefaultQuery("theme", c.GetString(middleware.CtxTheme))
+
+	bundle, err := h.captchaSvc.RenderPreview(service.CaptchaPreviewInput{
+		Type:       c.DefaultQuery("type", service.CaptchaTypeAlphanum),
+		Style:      c.DefaultQuery("style", service.CaptchaStyleScanAnim),
+		NoiseLevel: noiseLv,
+		Palette:    c.DefaultQuery("palette", service.CaptchaPaletteAdaptive),
+		Length:     charLen,
+		Speed:      speed,
+		Theme:      theme,
+		Freeze:     c.Query("freeze") == "1",
+	})
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, bundle)
 }
 
 // APIUploadBrandAsset 处理上传站点品牌图标资源的后台接口请求。

@@ -45,8 +45,8 @@ func New(cfg *config.Config) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect mysql: %w", err)
 	}
-	if err := db.AutoMigrate(&model.ThreadUnlock{}); err != nil {
-		return nil, fmt.Errorf("migrate thread_unlocks: %w", err)
+	if err := migrateIncrementalSchema(db); err != nil {
+		return nil, err
 	}
 	rdb, err := database.NewRedis(cfg.Redis)
 	if err != nil {
@@ -64,9 +64,10 @@ func New(cfg *config.Config) (*App, error) {
 	siteSvc.EnsureDefaultLevels(context.Background())
 	siteSvc.EnsureDefaultAchievements(context.Background())
 	siteSvc.SyncBadgeStyles(context.Background())
-	captchaSvc := service.NewCaptchaService(rdb)
+	captchaSvc := service.NewCaptchaService(rdb, siteSvc)
 	authSvc := service.NewAuthService(db, rdb, cfg.Session.TTLHours, siteSvc)
 	forumSvc := service.NewForumService(db, rdb, mdRenderer, siteSvc)
+	forumSvc.SetRBACService(rbacSvc)
 	forumSvc.SetRuntimeWindows(cfg.Server.OnlineWindowMinutes, cfg.Server.ViewDedupMinutes)
 	coinSvc := service.NewCoinService(db, rdb, siteSvc)
 	engagementSvc := service.NewEngagementService(db, rdb, coinSvc, siteSvc)
@@ -74,9 +75,9 @@ func New(cfg *config.Config) (*App, error) {
 	adminSvc := service.NewAdminService(db, rdb, rbacSvc, siteSvc)
 	adminSvc.SyncRoleTagConfig(context.Background())
 
-	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, engagementSvc, cfg.Server.SiteName, cfg.Upload)
+	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, captchaSvc, engagementSvc, cfg.Server.SiteName, cfg.Upload)
 	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, rbacSvc, captchaSvc, engagementSvc, cfg.Session, cfg.Upload)
-	adminH := adminhandler.New(pageH, adminSvc, rbacSvc, siteSvc, cfg.Upload)
+	adminH := adminhandler.New(pageH, adminSvc, rbacSvc, siteSvc, captchaSvc, cfg.Upload)
 
 	engine := router.New(router.Deps{
 		Config:   cfg,
@@ -150,6 +151,26 @@ func (a *App) startBackgroundWorkers(ctx context.Context) {
 			a.forumSvc.CleanupOnlineUsers(context.Background())
 		}
 	}
+}
+
+// migrateIncrementalSchema 按需增量补齐新版本引入的数据表与版块准入列，不影响存量唯一索引命名。
+func migrateIncrementalSchema(db *gorm.DB) error {
+	if err := db.AutoMigrate(&model.ThreadUnlock{}); err != nil {
+		return fmt.Errorf("migrate thread_unlocks: %w", err)
+	}
+	migrator := db.Migrator()
+	hadPostPerm := migrator.HasColumn(&model.Board{}, "PostPerm")
+	for _, col := range []string{"PostPerm", "MinPostLevel", "MinPostDays", "AllowReply"} {
+		if !migrator.HasColumn(&model.Board{}, col) {
+			if err := migrator.AddColumn(&model.Board{}, col); err != nil {
+				return fmt.Errorf("add boards.%s: %w", col, err)
+			}
+		}
+	}
+	if !hadPostPerm {
+		_ = db.Model(&model.Board{}).Where("slug = ?", "official-news").Update("post_perm", model.BoardPostPermStaffOnly).Error
+	}
+	return nil
 }
 
 // shutdown 刷出剩余浏览量并依次关闭 HTTP 服务、Redis 与 MySQL 连接。

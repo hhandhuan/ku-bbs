@@ -20,6 +20,7 @@ type ForumService struct {
 	rdb             *redis.Client
 	md              *MarkdownRenderer
 	siteSvc         *SiteService
+	rbacSvc         *RBACService
 	onlineWindow    time.Duration
 	viewDedupWindow time.Duration
 }
@@ -57,6 +58,11 @@ func (s *ForumService) SetRuntimeWindows(onlineMin, dedupMin int) {
 	if dedupMin > 0 {
 		s.viewDedupWindow = time.Duration(dedupMin) * time.Minute
 	}
+}
+
+// SetRBACService 注入 RBAC 权限服务，用于版块发帖与回帖的全局版务豁免判定。
+func (s *ForumService) SetRBACService(rbac *RBACService) {
+	s.rbacSvc = rbac
 }
 
 // siteCfg 读取当前站点配置，未注入 SiteService 时返回默认配置。
@@ -128,6 +134,7 @@ func (s *ForumService) ListBoards(ctx context.Context, userID uint64) ([]model.B
 		boards[i].TodayCount = countMap[boards[i].ID]
 		boards[i].Followed = followedMap[boards[i].ID]
 	}
+	attachBoardModerators(ctx, s.db, boards)
 	return boards, nil
 }
 
@@ -415,6 +422,9 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	if err := s.db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", boardSlug).First(&board).Error; err != nil {
 		return nil, ErrNotFound
 	}
+	if err := s.checkUserCanPostBoard(ctx, userID, &board); err != nil {
+		return nil, err
+	}
 
 	cleanTags := sanitizeThreadTags(tags)
 	tagsBytes, _ := json.Marshal(cleanTags)
@@ -533,6 +543,11 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 	if err := s.db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", boardSlug).First(&board).Error; err != nil {
 		return nil, ErrNotFound
 	}
+	if t.BoardID != board.ID {
+		if err := s.checkUserCanPostBoard(ctx, userID, &board); err != nil {
+			return nil, err
+		}
+	}
 
 	tagsBytes, _ := json.Marshal(sanitizeThreadTags(tags))
 	now := time.Now()
@@ -602,6 +617,12 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 		}
 		if t.IsLocked {
 			return fmt.Errorf("%w: 该主题已锁定，禁止回复", ErrForbidden)
+		}
+		var board model.Board
+		if err := tx.Select("id, name, allow_reply").First(&board, t.BoardID).Error; err == nil && !board.AllowReply {
+			if err := s.checkUserCanReplyBoard(ctx, userID, &board); err != nil {
+				return err
+			}
 		}
 		threadTitle = t.Title
 		threadAuthorID = t.UserID

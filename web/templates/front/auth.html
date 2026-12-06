@@ -19,12 +19,12 @@
               <label for="loginPassword" class="form-label small fw-medium mb-1">密码</label>
               <input type="password" id="loginPassword" class="form-control" required>
             </div>
-            <div class="mb-3">
-              <label for="loginCaptchaInput" class="form-label small fw-medium mb-1">算术验证码</label>
+            <div class="mb-3 {{ if not .LoginCaptchaRequired }}d-none{{ end }}" id="loginCaptchaBlock">
+              <label for="loginCaptchaInput" id="loginCaptchaLabel" class="form-label small fw-medium mb-1">人机验证码</label>
               <div class="d-flex align-items-center gap-2">
                 <input type="hidden" id="loginCaptchaId">
-                <input type="text" id="loginCaptchaInput" class="form-control" inputmode="numeric" autocomplete="off" placeholder="请输入计算结果" required>
-                <img id="loginCaptchaImg" src="" alt="算术验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="login" title="点击刷新验证码">
+                <input type="text" id="loginCaptchaInput" class="form-control" autocomplete="off" placeholder="请输入验证码" {{ if .LoginCaptchaRequired }}required{{ end }}>
+                <img id="loginCaptchaImg" src="" alt="验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="login" title="点击刷新验证码">
               </div>
             </div>
             <button type="submit" class="btn forum-btn-primary w-100">立即登录</button>
@@ -50,12 +50,12 @@
               <div class="form-text small">当前社区已开启邀请制注册，可向老坛友获取（积分商城可兑换）。</div>
             </div>
             {{ end }}
-            <div class="mb-3">
-              <label for="regCaptchaInput" class="form-label small fw-medium mb-1">算术验证码</label>
+            <div class="mb-3" id="regCaptchaBlock">
+              <label for="regCaptchaInput" id="regCaptchaLabel" class="form-label small fw-medium mb-1">人机验证码</label>
               <div class="d-flex align-items-center gap-2">
                 <input type="hidden" id="regCaptchaId">
-                <input type="text" id="regCaptchaInput" class="form-control" inputmode="numeric" autocomplete="off" placeholder="请输入计算结果" required>
-                <img id="regCaptchaImg" src="" alt="算术验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="reg" title="点击刷新验证码">
+                <input type="text" id="regCaptchaInput" class="form-control" autocomplete="off" placeholder="请输入验证码" required>
+                <img id="regCaptchaImg" src="" alt="验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="reg" title="点击刷新验证码">
               </div>
             </div>
             {{ if not .SiteConfig.AllowRegister }}

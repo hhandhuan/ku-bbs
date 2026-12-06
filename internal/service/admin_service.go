@@ -508,13 +508,33 @@ func (s *AdminService) ListAllBoards(ctx context.Context) []model.Board {
 	return boards
 }
 
-// SaveBoard 新增或更新版块信息（含默认图标、色调、分组名称填充与版主名单同步）并记录审计日志。
-func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id uint64, slug, groupName, category, name, desc, notice, icon, tone string, sortOrder int, isHidden bool, moderators *string, ip string) error {
-	slug = strings.TrimSpace(slug)
-	name = strings.TrimSpace(name)
-	category = strings.TrimSpace(category)
-	groupName = strings.TrimSpace(groupName)
-	if slug == "" || name == "" {
+// SaveBoardInput 封装新增或编辑版块的基础属性、版主名单与发帖互动权限参数。
+type SaveBoardInput struct {
+	ID           uint64  `json:"id"`
+	Slug         string  `json:"slug"`
+	GroupName    string  `json:"group_name"`
+	Category     string  `json:"category"`
+	Name         string  `json:"name" binding:"required"`
+	Description  string  `json:"description"`
+	Notice       string  `json:"notice"`
+	Icon         string  `json:"icon"`
+	Tone         string  `json:"tone"`
+	SortOrder    int     `json:"sort_order"`
+	IsHidden     bool    `json:"is_hidden"`
+	PostPerm     string  `json:"post_perm"`
+	MinPostLevel int     `json:"min_post_level"`
+	MinPostDays  int     `json:"min_post_days"`
+	AllowReply   *bool   `json:"allow_reply"`
+	Moderators   *string `json:"moderators"`
+}
+
+// SaveBoard 新增或更新版块信息（含准入规则、默认样式与版主名单同步）并记录审计日志。
+func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, in SaveBoardInput, ip string) error {
+	slug := strings.TrimSpace(in.Slug)
+	name := strings.TrimSpace(in.Name)
+	category := strings.TrimSpace(in.Category)
+	groupName := strings.TrimSpace(in.GroupName)
+	if (in.ID == 0 && slug == "") || name == "" {
 		return fmt.Errorf("%w: 版块 slug 与名称不能为空", ErrInvalidInput)
 	}
 	if category != "" && groupName == "" {
@@ -526,25 +546,38 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 	if groupName == "" {
 		groupName = "默认分区"
 	}
+
+	postPerm := model.NormalizeBoardPostPerm(in.PostPerm)
+	minLv := model.NormalizeBoardMinLevel(in.MinPostLevel)
+	minDays := model.NormalizeBoardMinDays(in.MinPostDays)
+	allowReply := true
+	if in.AllowReply != nil {
+		allowReply = *in.AllowReply
+	}
+
 	var modInput []string
-	if moderators != nil {
-		modInput = parseModeratorUsernames(*moderators)
+	if in.Moderators != nil {
+		modInput = parseModeratorUsernames(*in.Moderators)
 	}
 	now := time.Now()
-	if id == 0 {
+	if in.ID == 0 {
 		b := model.Board{
-			Slug:        slug,
-			GroupName:   strings.TrimSpace(groupName),
-			Category:    strings.TrimSpace(category),
-			Name:        name,
-			Description: strings.TrimSpace(desc),
-			Notice:      strings.TrimSpace(notice),
-			Icon:        strings.TrimSpace(icon),
-			Tone:        strings.TrimSpace(tone),
-			SortOrder:   sortOrder,
-			IsHidden:    isHidden,
-			CreatedAt:   now,
-			UpdatedAt:   now,
+			Slug:         slug,
+			GroupName:    strings.TrimSpace(groupName),
+			Category:     strings.TrimSpace(category),
+			Name:         name,
+			Description:  strings.TrimSpace(in.Description),
+			Notice:       strings.TrimSpace(in.Notice),
+			Icon:         strings.TrimSpace(in.Icon),
+			Tone:         strings.TrimSpace(in.Tone),
+			SortOrder:    in.SortOrder,
+			IsHidden:     in.IsHidden,
+			PostPerm:     postPerm,
+			MinPostLevel: minLv,
+			MinPostDays:  minDays,
+			AllowReply:   allowReply,
+			CreatedAt:    now,
+			UpdatedAt:    now,
 		}
 		if b.Icon == "" {
 			b.Icon = "bi-chat-square-text"
@@ -557,7 +590,7 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 			if err := tx.Create(&b).Error; err != nil {
 				return err
 			}
-			if moderators != nil {
+			if in.Moderators != nil {
 				var txErr error
 				resolvedMods, txErr = replaceBoardModeratorsTx(tx, b.ID, modInput, now)
 				return txErr
@@ -567,17 +600,21 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 			return err
 		}
 		s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.create", "board", &b.ID,
-			fmt.Sprintf("新增版块「%s」(%s) 版主:[%s]", b.Name, b.Slug, strings.Join(resolvedMods, ",")), ip)
+			fmt.Sprintf("新增版块「%s」(%s) 权限:%s 回帖:%v 版主:[%s]", b.Name, b.Slug, b.PostRuleSummary(), b.AllowReply, strings.Join(resolvedMods, ",")), ip)
 		return nil
 	}
 
 	updates := map[string]any{
-		"name":        name,
-		"description": strings.TrimSpace(desc),
-		"notice":      strings.TrimSpace(notice),
-		"sort_order":  sortOrder,
-		"is_hidden":   isHidden,
-		"updated_at":  now,
+		"name":           name,
+		"description":    strings.TrimSpace(in.Description),
+		"notice":         strings.TrimSpace(in.Notice),
+		"sort_order":     in.SortOrder,
+		"is_hidden":      in.IsHidden,
+		"post_perm":      postPerm,
+		"min_post_level": minLv,
+		"min_post_days":  minDays,
+		"allow_reply":    allowReply,
+		"updated_at":     now,
 	}
 	if strings.TrimSpace(groupName) != "" {
 		updates["group_name"] = strings.TrimSpace(groupName)
@@ -585,20 +622,20 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 	if strings.TrimSpace(category) != "" {
 		updates["category"] = strings.TrimSpace(category)
 	}
-	if strings.TrimSpace(icon) != "" {
-		updates["icon"] = strings.TrimSpace(icon)
+	if strings.TrimSpace(in.Icon) != "" {
+		updates["icon"] = strings.TrimSpace(in.Icon)
 	}
-	if strings.TrimSpace(tone) != "" {
-		updates["tone"] = strings.TrimSpace(tone)
+	if strings.TrimSpace(in.Tone) != "" {
+		updates["tone"] = strings.TrimSpace(in.Tone)
 	}
 	var resolvedMods []string
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&model.Board{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		if err := tx.Model(&model.Board{}).Where("id = ?", in.ID).Updates(updates).Error; err != nil {
 			return err
 		}
-		if moderators != nil {
+		if in.Moderators != nil {
 			var txErr error
-			resolvedMods, txErr = replaceBoardModeratorsTx(tx, id, modInput, now)
+			resolvedMods, txErr = replaceBoardModeratorsTx(tx, in.ID, modInput, now)
 			return txErr
 		}
 		return nil
@@ -606,11 +643,12 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, id u
 		return err
 	}
 	modNote := ""
-	if moderators != nil {
+	if in.Moderators != nil {
 		modNote = fmt.Sprintf(" 版主:[%s]", strings.Join(resolvedMods, ","))
 	}
-	s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.update", "board", &id,
-		fmt.Sprintf("编辑版块「%s」(图标:%s 排序:%d 隐藏:%v)%s", name, icon, sortOrder, isHidden, modNote), ip)
+	rulePreview := (model.Board{PostPerm: postPerm, MinPostLevel: minLv, MinPostDays: minDays}).PostRuleSummary()
+	s.rbac.RecordAuditLog(ctx, operator, PermAdminBoardsManage, "board.update", "board", &in.ID,
+		fmt.Sprintf("编辑版块「%s」(权限:%s 回帖:%v 排序:%d 隐藏:%v)%s", name, rulePreview, allowReply, in.SortOrder, in.IsHidden, modNote), ip)
 	return nil
 }
 
