@@ -41,17 +41,3 @@ const (
 	CaptchaPalettePaper    = "paper"
 	CaptchaPaletteObsidian = "obsidian"
 )
-
-type dailyTaskSpec struct {
-	Code        string
-	Title       string
-	Target      int
-	RewardCoins int
-	RewardRep   int
-}
-
-var defaultDailyTaskSpecs = []dailyTaskSpec{
-	{Code: "checkin", Title: "完成今日签到", Target: 1, RewardCoins: 3, RewardRep: 1},
-	{Code: "like_2", Title: "点赞 2 篇主题或回复", Target: 2, RewardCoins: 5, RewardRep: 2},
-	{Code: "interact_1", Title: "发表 1 次发帖或回复", Target: 1, RewardCoins: 8, RewardRep: 2},
-}

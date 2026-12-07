@@ -1,10 +1,7 @@
 {{ define "admin_content" }}
 <!-- 社区实用道具管理（纯读列表 + 弹框编辑） -->
 <section class="forum-card">
-  <div class="forum-card-header d-flex justify-content-between align-items-center">
-    <span class="fw-semibold"><i class="bi bi-box-seam me-1 text-primary"></i>社区实用道具管理</span>
-    <span class="small text-muted">动态调整道具售价、文案、排序与扩展参数</span>
-  </div>
+  <div class="forum-card-header fw-semibold">积分商城道具</div>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
       <thead class="admin-table-head">
@@ -103,13 +100,13 @@
 
             <!-- 自定义头衔专属可视化样式配置面板（仅 custom_role 显示） -->
             <div class="col-12 d-none" id="siRoleStylePanel">
-              <div class="border rounded-3 p-3" style="background:var(--f-surface-muted);border-color:var(--f-border-light)!important;">
+              <div class="border rounded-3 p-3" style="background:var(--f-surface-subtle);">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                  <span class="small fw-semibold">自定义头衔全站样式配置</span>
+                  <span class="small fw-semibold">头衔样式配置</span>
                   <div class="d-flex align-items-center gap-2">
-                    <span class="small text-muted">实时效果：</span>
-                    <span id="siRoleStylePreview" class="forum-role-tag role-indigo role-tier-high">
-                      <i class="bi bi-stars"></i><span>头衔预览</span>
+                    <span class="small text-muted">预览：</span>
+                    <span id="siRoleStylePreview" class="forum-role-tag role-slate">
+                      <span>头衔预览</span>
                     </span>
                   </div>
                 </div>
@@ -154,18 +151,12 @@
                     </div>
                   </div>
 
-                  <div class="col-md-7">
+                  <div class="col-12">
                     <div class="form-label small fw-medium mb-1">边框形态</div>
                     <div class="d-flex flex-wrap gap-2" id="siRoleShapePicker">
                       {{ range .RoleTagShapes }}
                       <button type="button" class="btn btn-sm forum-btn-ghost py-1 px-3 js-pick-role-shape" data-shape="{{ .Value }}" style="font-size:12px;">{{ .Label }}</button>
                       {{ end }}
-                    </div>
-                  </div>
-                  <div class="col-md-5 d-flex align-items-end">
-                    <div class="form-check form-switch mb-1">
-                      <input class="form-check-input" type="checkbox" id="siRoleGlow" checked>
-                      <label class="form-check-label small fw-medium" for="siRoleGlow">开启高阶质感高光</label>
                     </div>
                   </div>
                 </div>

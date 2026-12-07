@@ -1058,28 +1058,6 @@
       applySettingsFilter();
     });
 
-    // Live preview for New Member Onboarding tab
-    const syncMemberPreview = () => {
-      const role = document.getElementById("cfgDefaultRole")?.value.trim() || "注册会员";
-      const coins = document.getElementById("cfgRegisterCoins")?.value || "0";
-      const rep = document.getElementById("cfgRegisterRep")?.value || "0";
-      const bio = document.getElementById("cfgDefaultBio")?.value.trim();
-      const sig = document.getElementById("cfgDefaultSig")?.value.trim();
-      const elRole = document.getElementById("previewDefaultRole");
-      const elCoins = document.getElementById("previewRegCoins");
-      const elRep = document.getElementById("previewRegRep");
-      const elBio = document.getElementById("previewDefaultBio");
-      const elSig = document.getElementById("previewDefaultSig");
-      if (elRole) elRole.textContent = role;
-      if (elCoins) elCoins.textContent = coins;
-      if (elRep) elRep.textContent = rep;
-      if (elBio) elBio.textContent = bio || "（未设置默认简介）";
-      if (elSig) elSig.textContent = sig ? `—— ${sig}` : "（无默认帖尾签名）";
-    };
-    ["cfgDefaultRole", "cfgRegisterCoins", "cfgRegisterRep", "cfgDefaultBio", "cfgDefaultSig"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("input", syncMemberPreview);
-    });
-
     // Dirty state tracking & Ctrl/Cmd+S shortcut
     const snapshot = () => new URLSearchParams(new FormData(form)).toString();
     const initialSnap = snapshot();
@@ -1314,38 +1292,7 @@
       return out;
     };
 
-    const syncAccessPreview = () => {
-      const badge = document.getElementById("accessPreviewBadge");
-      const title = document.getElementById("accessPreviewTitle");
-      const desc = document.getElementById("accessPreviewDesc");
-      const open = allowReg ? allowReg.checked : true;
-      const invite = reqInvite ? reqInvite.checked : false;
-
-      if (!open) {
-        if (badge) {
-          badge.className = "badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle";
-          badge.textContent = "已暂停注册";
-        }
-        if (title) title.textContent = "封闭维护 / 暂停纳新模式";
-        if (desc) desc.textContent = "前台注册按钮已禁用并展示维护提示，仅允许存量会员登录访问社区。";
-      } else if (invite) {
-        if (badge) {
-          badge.className = "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle";
-          badge.textContent = "仅限受邀注册";
-        }
-        if (title) title.textContent = "邀请码准入模式";
-        if (desc) desc.textContent = "新用户必须持有有效单次邀请码并完成验证码校验方可加入，适合高纯粹度圈层防刷。";
-      } else {
-        if (badge) {
-          badge.className = "badge rounded-pill bg-success-subtle text-success border border-success-subtle";
-          badge.textContent = "开放注册中";
-        }
-        if (title) title.textContent = "公开自助注册模式";
-        if (desc) desc.textContent = "新访客通过人机验证码校验后即可直接创建账号，并自动发放初始铜币与默认头衔。";
-      }
-    };
-
-    // 3. 敏感词实时自测沙盒
+    // 3. 敏感词在线测试
     const escRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const syncSensitiveSandbox = () => {
       if (!sandboxInput || !sandboxResult) return;
@@ -1489,7 +1436,6 @@
       if (speedValEl && speedInput) {
         speedValEl.textContent = `${Number(speedInput.value).toFixed(1)}x`;
       }
-      syncAccessPreview();
       syncCaptchaMetrics();
       syncSensitiveSandbox();
     };
@@ -1831,12 +1777,10 @@
       const variant = styleForm?.dataset.variant || "soft";
       const shape = styleForm?.dataset.shape || "pill";
       const showIcon = styleForm ? styleForm.dataset.showIcon !== "0" : true;
-      const shimmer = styleForm?.dataset.shimmer === "1";
       if (previewEl) {
         const cls = ["forum-medal-pill", tone];
         if (variant !== "soft") cls.push("medal-var-" + variant);
         if (shape !== "pill") cls.push("medal-shape-" + shape);
-        if (shimmer && tone === "medal-gold") cls.push("medal-shimmer");
         previewEl.className = cls.join(" ");
         previewEl.innerHTML = `${showIcon ? `<span class="forum-medal-pill-icon">${renderAchIconMarkup(icon, false)}</span>` : ""}<span>${escHTML(name)}</span>`;
       }
@@ -2019,24 +1963,21 @@
     const modeSelect = document.getElementById("siRoleStyleMode");
     const minLenInput = document.getElementById("siRoleMinLen");
     const maxLenInput = document.getElementById("siRoleMaxLen");
-    const glowCheck = document.getElementById("siRoleGlow");
     const previewEl = document.getElementById("siRoleStylePreview");
 
     const roleState = {
       min_len: 2,
       max_len: 8,
       style_mode: "auto",
-      tone: "role-indigo",
-      icon: "auto",
+      tone: "role-slate",
+      icon: "none",
       shape: "rounded",
-      glow: true,
     };
 
     const syncRoleUI = () => {
       if (modeSelect) modeSelect.value = roleState.style_mode;
       if (minLenInput) minLenInput.value = String(roleState.min_len);
       if (maxLenInput) maxLenInput.value = String(roleState.max_len);
-      if (glowCheck) glowCheck.checked = !!roleState.glow;
 
       document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
         b.classList.toggle("active", b.dataset.tone === roleState.tone);
@@ -2056,9 +1997,8 @@
         const classes = ["forum-role-tag", roleState.tone];
         if (roleState.shape === "pill") classes.push("role-shape-pill");
         if (roleState.shape === "square") classes.push("role-shape-square");
-        if (roleState.glow) classes.push("role-tier-high");
         previewEl.className = classes.join(" ");
-        const iconCls = roleState.icon === "auto" ? "bi-stars" : (roleState.icon === "none" ? "" : roleState.icon);
+        const iconCls = (roleState.icon === "none" || roleState.icon === "auto") ? "" : roleState.icon;
         previewEl.innerHTML = `${iconCls ? `<i class="bi ${escHTML(iconCls)}"></i>` : ""}<span>头衔预览</span>`;
       }
       if (configInput && document.getElementById("siFieldCode")?.value === "custom_role") {
@@ -2078,13 +2018,9 @@
       roleState.max_len = Math.max(roleState.min_len, Number(maxLenInput.value) || 8);
       syncRoleUI();
     });
-    glowCheck?.addEventListener("change", () => {
-      roleState.glow = glowCheck.checked;
-      syncRoleUI();
-    });
     document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
       b.addEventListener("click", () => {
-        roleState.tone = b.dataset.tone || "role-indigo";
+        roleState.tone = b.dataset.tone || "role-slate";
         syncRoleUI();
       });
     });
@@ -2124,10 +2060,9 @@
           roleState.min_len = Number(parsed.min_len) || 2;
           roleState.max_len = Number(parsed.max_len) || 8;
           roleState.style_mode = parsed.style_mode || "auto";
-          roleState.tone = parsed.tone || "role-indigo";
-          roleState.icon = parsed.icon || "auto";
+          roleState.tone = parsed.tone || "role-slate";
+          roleState.icon = parsed.icon || "none";
           roleState.shape = parsed.shape || "rounded";
-          roleState.glow = typeof parsed.glow === "boolean" ? parsed.glow : true;
           syncRoleUI();
         }
         bootstrap.Modal.getOrCreateInstance(shopItemModalEl).show();
@@ -2199,10 +2134,8 @@
       variant: form.dataset.variant || "soft",
       shape: form.dataset.shape || "pill",
       show_icon: form.dataset.showIcon !== "0",
-      shimmer: form.dataset.shimmer === "1",
     };
     const showIconCheck = document.getElementById("achStyleShowIcon");
-    const shimmerCheck = document.getElementById("achStyleShimmer");
 
     const sync = () => {
       form.querySelectorAll(".js-ach-style-variant").forEach((b) => {
@@ -2220,7 +2153,6 @@
         const cls = ["forum-medal-pill", tone];
         if (state.variant !== "soft") cls.push("medal-var-" + state.variant);
         if (state.shape !== "pill") cls.push("medal-shape-" + state.shape);
-        if (state.shimmer && tone === "medal-gold") cls.push("medal-shimmer");
         el.className = cls.join(" ");
         const iconSlot = el.querySelector(".forum-medal-pill-icon");
         if (iconSlot) iconSlot.classList.toggle("d-none", !state.show_icon);
@@ -2230,7 +2162,6 @@
     form.querySelectorAll(".js-ach-style-variant").forEach((b) => b.addEventListener("click", () => { state.variant = b.dataset.val; sync(); }));
     form.querySelectorAll(".js-ach-style-shape").forEach((b) => b.addEventListener("click", () => { state.shape = b.dataset.val; sync(); }));
     showIconCheck?.addEventListener("change", () => { state.show_icon = showIconCheck.checked; sync(); });
-    shimmerCheck?.addEventListener("change", () => { state.shimmer = shimmerCheck.checked; sync(); });
     sync();
 
     form.addEventListener("submit", async (e) => {

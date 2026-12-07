@@ -27,12 +27,7 @@
       <button type="button" class="forum-ad-close js-close-ad" title="本次浏览关闭此广告" aria-label="关闭广告">&times;</button>
     </div>
     <a href="{{ .TargetURL }}" class="d-block text-decoration-none">
-      {{ if or .Badge .Headline }}
-      <div class="forum-ad-visual">
-        <span class="small opacity-75">{{ .Badge }}</span>
-        <div class="fw-bold small lh-sm">{{ .Headline }}</div>
-      </div>
-      {{ end }}
+      {{ if .Headline }}<div class="fw-semibold small mb-1 text-primary">{{ .Headline }}</div>{{ end }}
       <div class="fw-semibold small mb-1 text-body">{{ .Title }}</div>
       <div class="text-muted" style="font-size:12px;">{{ .Description }}</div>
     </a>

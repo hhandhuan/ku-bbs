@@ -1,12 +1,9 @@
 {{ define "content" }}
 <div class="container forum-container forum-admin-shell py-3 py-md-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div class="d-flex align-items-center gap-2">
-      <span class="admin-console-mark"><i class="bi bi-shield-lock-fill"></i></span>
-      <div>
-        <h1 class="h6 fw-bold mb-0">{{ .SiteName }} · 管理控制台</h1>
-        <div class="text-muted" style="font-size:11.5px;">当前操作员：<strong>{{ .CurrentUser.Username }}</strong>{{ if .CurrentUser.IsAdmin }}（超级管理员）{{ end }}</div>
-      </div>
+    <div>
+      <h1 class="h6 fw-bold mb-0">{{ .SiteName }} · 后台管理</h1>
+      <div class="text-muted" style="font-size:11.5px;">当前账号：<strong>{{ .CurrentUser.Username }}</strong>{{ if .CurrentUser.IsAdmin }}（管理员）{{ end }}</div>
     </div>
     <div class="d-flex align-items-center gap-2">
       {{ if gt .PendingReports 0 }}
@@ -68,7 +65,7 @@
           <span><i class="bi bi-award"></i>等级与权益</span>
         </a>
         <a href="/admin/achievements" class="admin-nav-item {{ if eq .AdminSection "achievements" }}active{{ end }}">
-          <span><i class="bi bi-trophy"></i>荣誉成就</span>
+          <span><i class="bi bi-trophy"></i>社区成就</span>
         </a>
         <a href="/admin/shop" class="admin-nav-item {{ if eq .AdminSection "shop" }}active{{ end }}">
           <span><i class="bi bi-shop"></i>积分商城</span>
@@ -101,7 +98,7 @@
         {{ end }}
         {{ if index .Perms "admin.rbac.manage" }}
         <a href="/admin/rbac" class="admin-nav-item {{ if eq .AdminSection "rbac" }}active{{ end }}">
-          <span><i class="bi bi-key"></i>权限矩阵</span>
+          <span><i class="bi bi-key"></i>角色权限</span>
         </a>
         {{ end }}
         {{ if index .Perms "admin.logs.view" }}

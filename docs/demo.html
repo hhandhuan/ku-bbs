@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="light" data-palette="warm-teal">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KuBBS · 帖子详情回复列表重构预览 (UI Demo)</title>
+  <link rel="icon" href="../web/static/icons/site-1.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="../web/static/css/forum.css" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       UI Workbench 顶部调试条（仅用于 Demo 切换效果，不侵入论坛业务样式）
+       ========================================================================== */
+    .demo-workbench {
+      background: var(--f-surface);
+      border-bottom: 1px solid var(--f-border);
+      padding: 8px 0;
+      font-size: 12.5px;
+      position: relative;
+      z-index: 1035;
+    }
+
+    .demo-workbench-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .demo-wb-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 650;
+      color: var(--f-brand);
+      background: var(--f-brand-soft);
+      border: 1px solid var(--f-brand-border);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+    }
+
+    .demo-wb-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .demo-wb-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .demo-wb-label {
+      color: var(--f-text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .demo-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--f-surface-subtle);
+      border: 1px solid var(--f-border);
+      gap: 2px;
+    }
+
+    .demo-seg button {
+      border: 0;
+      background: transparent;
+      color: var(--f-text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 6px;
+      line-height: 1.4;
+      transition: all 0.14s ease;
+    }
+
+    .demo-seg button:hover {
+      color: var(--f-text);
+    }
+
+    .demo-seg button[aria-pressed="true"] {
+      background: var(--f-surface);
+      color: var(--f-brand);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    [data-bs-theme="dark"] .demo-seg button[aria-pressed="true"] {
+      background: var(--f-brand-soft);
+      box-shadow: none;
+    }
+
+    .demo-select {
+      height: 28px;
+      padding: 0 24px 0 8px;
+      font-size: 12px;
+      border-radius: 7px;
+      border: 1px solid var(--f-border);
+      background-color: var(--f-surface-subtle);
+      color: var(--f-text);
+    }
+
+      /* ==========================================================================
+       回复列表重构核心样式 (Refactored Reply List v2)
+       设计目标：
+       1. 清晰的三层视觉锚点：身份栏（Who & When）→ 内容区（引用 + Markdown 正文）→ 轻量互动栏（Actions）
+       2. 消除旧版两行 Grid 头部在长昵称 + 多徽章下的挤压换行与操作按钮错位问题
+       3. 去繁就简：无头像下方干扰竖线；最佳答案不额外复刻独立卡片，仅在回复列表原楼层做清晰语义标记
+       ========================================================================== */
+    .forum-replies-v2 {
+      overflow: visible;
+    }
+
+    /* 列表顶栏：统计 + 排序分段器 */
+    .reply-v2-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 11px 18px;
+      background: var(--f-surface-subtle);
+      border-bottom: 1px solid var(--f-border);
+      border-radius: calc(var(--f-radius) - 1px) calc(var(--f-radius) - 1px) 0 0;
+    }
+
+    .reply-v2-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reply-v2-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--f-text);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .reply-v2-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--f-font-mono);
+      background: var(--f-surface);
+      border: 1px solid var(--f-border);
+      color: var(--f-text-secondary);
+    }
+
+    .reply-v2-filter-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--f-surface);
+      border: 1px solid var(--f-border);
+      gap: 2px;
+    }
+
+    .reply-v2-filter-btn {
+      border: 0;
+      background: transparent;
+      color: var(--f-text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 6px;
+      line-height: 1.45;
+      transition: all 0.14s ease;
+    }
+
+    .reply-v2-filter-btn:hover {
+      color: var(--f-text);
+      background: var(--f-surface-hover);
+    }
+
+    .reply-v2-filter-btn.active {
+      background: var(--f-brand-soft);
+      color: var(--f-brand);
+      font-weight: 600;
+    }
+
+    /* 单层回复容器 */
+    .reply-v2-item {
+      position: relative;
+      padding: 18px 20px 15px;
+      scroll-margin-top: 4.5rem;
+      transition: background-color 0.22s ease;
+    }
+
+    .reply-v2-item + .reply-v2-item {
+      border-top: 1px solid var(--f-border-soft);
+    }
+
+    /* 紧凑密度模式（可在顶部调试栏对比） */
+    .forum-replies-v2.is-compact .reply-v2-item {
+      padding: 13px 18px 11px;
+    }
+
+    /* 锚点定位高亮动效 */
+    .reply-v2-item:target,
+    .reply-v2-item.is-highlighted {
+      background: var(--f-brand-soft);
+    }
+
+    /* 最佳答案楼层：不加左侧绿色边框或额外背景，仅通过身份栏的「最佳答案」徽章干净标记 */
+
+    /* 双列骨架：左侧纯粹头像（无下方竖线）+ 右侧内容主干 */
+    .reply-v2-grid {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr);
+      gap: 13px;
+      align-items: start;
+    }
+
+    .reply-v2-avatar-link {
+      position: relative;
+      display: block;
+      flex-shrink: 0;
+      border-radius: 10px;
+      margin-top: 1px;
+    }
+
+    .reply-v2-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: cover;
+      display: block;
+      border: 1px solid var(--f-border-soft);
+      background: var(--f-surface-subtle);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .reply-v2-avatar-link:hover .reply-v2-avatar {
+      transform: translateY(-1px);
+      border-color: var(--f-brand-border);
+    }
+
+    .reply-v2-main {
+      min-width: 0;
+    }
+
+    /* 第一层：头部身份栏（左侧昵称+徽章流，右侧时间+楼层胶囊） */
+    .reply-v2-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin-bottom: 7px;
+    }
+
+    .reply-v2-identity {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      min-width: 0;
+      line-height: 1.35;
+    }
+
+    .reply-v2-author {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--f-text);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+
+    .reply-v2-author:hover {
+      color: var(--f-brand);
+    }
+
+    /* 楼主专属温润胶囊（区别于普通新帖绿标，与品牌主色呼应） */
+    .reply-v2-op-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--f-brand);
+      background: var(--f-brand-soft);
+      border: 1px solid var(--f-brand-border);
+      white-space: nowrap;
+    }
+
+    /* 最佳答案徽章 */
+    .reply-v2-accepted-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1.25;
+      padding: 2px 7px;
+      border-radius: 5px;
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.13);
+      border: 1px solid rgba(22, 163, 74, 0.28);
+      white-space: nowrap;
+    }
+
+    [data-bs-theme="dark"] .reply-v2-accepted-badge {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.16);
+      border-color: rgba(74, 222, 128, 0.32);
+    }
+
+    /* 徽章组微调：保持与昵称的呼吸感，防止文字把胶囊撑破 */
+    .reply-v2-badges {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 5px;
+      min-width: 0;
+    }
+
+    .reply-v2-badges :is(.forum-role-tag, .forum-lv-badge, .forum-medal-pill) {
+      margin: 0;
+    }
+
+    .reply-v2-ach-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      border-radius: 999px;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+
+    .reply-v2-ach-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    /* 右上角：时间与楼层锚点 */
+    .reply-v2-meta-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding-top: 1px;
+    }
+
+    .reply-v2-time {
+      font-size: 12px;
+      color: var(--f-text-muted);
+    }
+
+    .reply-v2-edited {
+      font-size: 11.5px;
+      color: var(--f-text-muted);
+      opacity: 0.82;
+    }
+
+    .reply-v2-floor-pill {
+      font-family: var(--f-font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--f-text-muted);
+      background: var(--f-surface-subtle);
+      border: 1px solid var(--f-border-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: all 0.14s ease;
+    }
+
+    .reply-v2-floor-pill:hover {
+      color: var(--f-brand);
+      border-color: var(--f-brand-border);
+      background: var(--f-brand-soft);
+    }
+
+    /* 热门楼层微标（如高赞） */
+    .reply-v2-floor-pill.is-top1 {
+      color: #b45309;
+      background: rgba(217, 119, 6, 0.1);
+      border-color: rgba(217, 119, 6, 0.24);
+    }
+
+    [data-bs-theme="dark"] .reply-v2-floor-pill.is-top1 {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.28);
+    }
+
+    /* 第二层：跨楼层引用上下文卡（Quote Context Card） */
+    .reply-v2-quote {
+      display: block;
+      margin: 2px 0 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--f-quote-bg);
+      border: 1px solid var(--f-border-soft);
+      border-left: 3px solid var(--f-brand-border);
+      font-size: 12.5px;
+      color: var(--f-text-secondary);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .reply-v2-quote:hover {
+      border-left-color: var(--f-brand);
+    }
+
+    .reply-v2-quote-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .reply-v2-quote-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--f-text-secondary);
+      text-decoration: none;
+    }
+
+    .reply-v2-quote-link:hover {
+      color: var(--f-brand);
+    }
+
+    .reply-v2-quote-floor {
+      font-family: var(--f-font-mono);
+      font-size: 11px;
+      color: var(--f-text-muted);
+    }
+
+    .reply-v2-quote-excerpt {
+      margin: 0;
+      color: var(--f-text-muted);
+      line-height: 1.55;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+
+    .reply-v2-quote.is-deleted {
+      border-left-color: var(--f-border);
+      color: var(--f-text-muted);
+      font-style: italic;
+    }
+
+    /* 正文区微调 */
+    .reply-v2-body {
+      font-size: 14.5px;
+      line-height: 1.78;
+      color: var(--f-text);
+    }
+
+    .reply-v2-body p {
+      margin-bottom: 0.72rem;
+    }
+
+    .reply-v2-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* 第三层：底部轻量操作栏（Action Footer）
+       放在正文左下方，读完一条顺手点赞/回复，不再挤占顶部昵称与徽章空间 */
+    .reply-v2-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      margin-top: 10px;
+    }
+
+    .reply-v2-actions-primary,
+    .reply-v2-actions-secondary {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .reply-v2-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--f-text-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    /* 第一颗按钮负左距对齐正文文本边缘，视觉极度干净 */
+    .reply-v2-actions-primary > .reply-v2-btn:first-child {
+      margin-left: -8px;
+    }
+
+    .reply-v2-btn i {
+      font-size: 13.5px;
+    }
+
+    .reply-v2-btn:hover,
+    .reply-v2-btn.show {
+      background: var(--f-surface-hover);
+      color: var(--f-text);
+    }
+
+    .reply-v2-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 已点赞状态 */
+    .reply-v2-btn.is-liked,
+    .reply-v2-btn[aria-pressed="true"] {
+      color: var(--f-brand);
+      background: var(--f-brand-soft);
+      border-color: var(--f-brand-border);
+      font-weight: 600;
+    }
+
+    /* 有打赏记录时，铜币展示温和金色提示 */
+    .reply-v2-btn.has-tips {
+      color: #b45309;
+      background: rgba(217, 119, 6, 0.08);
+    }
+
+    .reply-v2-btn.has-tips:hover {
+      background: rgba(217, 119, 6, 0.14);
+      color: #92400e;
+    }
+
+    [data-bs-theme="dark"] .reply-v2-btn.has-tips {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.11);
+    }
+
+    /* 桌面端：次要操作（采纳快捷入口 / 更多菜单）平时半透明弱化，悬停当前楼层时清晰浮现，保持界面清爽 */
+    @media (hover: hover) and (min-width: 768px) {
+      .reply-v2-actions-secondary {
+        opacity: 0.45;
+        transition: opacity 0.16s ease;
+      }
+
+      .reply-v2-item:hover .reply-v2-actions-secondary,
+      .reply-v2-item:focus-within .reply-v2-actions-secondary {
+        opacity: 1;
+      }
+    }
+
+    .reply-v2-accept-quick {
+      color: #15803d;
+    }
+
+    .reply-v2-accept-quick:hover {
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.1);
+    }
+
+    [data-bs-theme="dark"] .reply-v2-accept-quick {
+      color: #4ade80;
+    }
+
+    [data-bs-theme="dark"] .reply-v2-accept-quick:hover {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.14);
+    }
+
+    /* 打赏浮层与成就详情浮层 */
+    .reply-v2-tip-popover {
+      width: 224px;
+      padding: 10px;
+    }
+
+    .reply-v2-tip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .reply-v2-tip-choice {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--f-border);
+      background: var(--f-surface-subtle);
+      color: var(--f-text);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+
+    .reply-v2-tip-choice:hover {
+      border-color: rgba(217, 119, 6, 0.45);
+      background: rgba(217, 119, 6, 0.1);
+      color: #b45309;
+    }
+
+    [data-bs-theme="dark"] .reply-v2-tip-choice:hover {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+    }
+
+    /* 列表顶栏内的「最佳答案楼层快捷定位胶囊」（替代原先占空间的重复复刻卡片） */
+    .reply-v2-accepted-anchor {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.12);
+      border: 1px solid rgba(22, 163, 74, 0.26);
+      text-decoration: none;
+      transition: background-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .reply-v2-accepted-anchor:hover {
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.18);
+      transform: translateY(-1px);
+    }
+
+    [data-bs-theme="dark"] .reply-v2-accepted-anchor {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.14);
+      border-color: rgba(74, 222, 128, 0.3);
+    }
+
+    [data-bs-theme="dark"] .reply-v2-accepted-anchor:hover {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.22);
+    }
+
+    /* 底部发表回复框的引用预览条升级 */
+    .composer-quote-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 11px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      background: var(--f-brand-soft);
+      border: 1px solid var(--f-brand-border);
+      font-size: 12.5px;
+      color: var(--f-text);
+    }
+
+    /* ==========================================================================
+       旧版对比布局（用于在 Demo 中一键切换 A/B 对比，直观看见重构收益）
+       ========================================================================== */
+    .legacy-reply-floor {
+      padding: 15px 16px;
+    }
+
+    .legacy-reply-floor + .legacy-reply-floor {
+      border-top: 1px solid var(--f-border-soft);
+    }
+
+    /* 移动端精细响应式适配 */
+    @media (max-width: 575.98px) {
+      .reply-v2-toolbar {
+        padding: 10px 14px;
+      }
+
+      .reply-v2-item {
+        padding: 14px 13px 12px;
+      }
+
+      .reply-v2-grid {
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 10px;
+      }
+
+      .reply-v2-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+      }
+
+      .reply-v2-head {
+        margin-bottom: 5px;
+      }
+
+      .reply-v2-body {
+        font-size: 14px;
+      }
+
+      .reply-v2-btn {
+        height: 32px;
+        padding: 0 8px;
+      }
+
+      .reply-v2-actions-primary > .reply-v2-btn:first-child {
+        margin-left: -6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- UI 工程师预览控制台（仅 Demo 存在） -->
+  <div class="demo-workbench">
+    <div class="container forum-container demo-workbench-inner">
+      <div class="d-flex align-items-center gap-2">
+        <span class="demo-wb-badge"><i class="bi bi-layers-half"></i>回复列表重构 Demo</span>
+        <span class="text-muted d-none d-xl-inline">点击下方楼层可体验点赞、多档打赏、引用跳转、最佳答案采纳、编辑与版务移除</span>
+      </div>
+      <div class="demo-wb-controls">
+        <div class="demo-wb-group">
+          <span class="demo-wb-label">方案对比</span>
+          <div class="demo-seg" role="group" aria-label="布局方案对比">
+            <button type="button" data-demo-layout="v2" aria-pressed="true">重构新版</button>
+            <button type="button" data-demo-layout="legacy" aria-pressed="false">旧版布局</button>
+          </div>
+        </div>
+        <div class="demo-wb-group" id="densityGroup">
+          <span class="demo-wb-label">间距</span>
+          <div class="demo-seg" role="group" aria-label="楼层密度">
+            <button type="button" data-demo-density="comfortable" aria-pressed="true">舒展</button>
+            <button type="button" data-demo-density="compact" aria-pressed="false">紧凑</button>
+          </div>
+        </div>
+        <div class="demo-wb-group">
+          <label class="demo-wb-label" for="demoRoleSelect">视角</label>
+          <select id="demoRoleSelect" class="form-select form-select-sm demo-select">
+            <option value="combined">楼主 + 版主</option>
+            <option value="author">仅楼主（可采纳）</option>
+            <option value="moderator">版主（可管楼层）</option>
+            <option value="member">普通登录坛友</option>
+            <option value="guest">未登录访客</option>
+          </select>
+        </div>
+        <div class="demo-wb-group">
+          <label class="demo-wb-label" for="demoPaletteSelect">配色</label>
+          <select id="demoPaletteSelect" class="form-select form-select-sm demo-select">
+            <option value="warm-teal">温润青瓷（默认）</option>
+            <option value="modern-blue">现代通透蓝</option>
+            <option value="classic">经典藏蓝</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 站点标准吸顶导航（1:1 还原真实站点环境） -->
+  <header class="forum-header sticky-top">
+    <nav class="navbar navbar-expand-lg py-0" aria-label="主导航">
+      <div class="container forum-container">
+        <a class="navbar-brand forum-brand d-flex align-items-center gap-2 me-4" href="#top">
+          <img src="../web/static/icons/site-1.svg" alt="KuBBS" class="forum-logo-img">
+          <span class="forum-logo-name">KuBBS</span>
+        </a>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <ul class="navbar-nav d-none d-lg-flex flex-row me-3 gap-1">
+            <li class="nav-item"><a class="nav-link active" href="#top">社区首页</a></li>
+            <li class="nav-item"><a class="nav-link" href="#replies">全部版块</a></li>
+            <li class="nav-item"><a class="nav-link" href="#replies">精华区</a></li>
+            <li class="nav-item"><a class="nav-link" href="#replies">积分商城</a></li>
+          </ul>
+          <button type="button" class="forum-icon-btn" id="btnToggleTheme" title="切换浅色/深色模式" aria-label="切换主题">
+            <i class="bi bi-moon-stars"></i>
+          </button>
+          <button type="button" class="forum-icon-btn" title="消息通知" aria-label="消息通知">
+            <i class="bi bi-bell"></i>
+            <span class="forum-unread-dot">3</span>
+          </button>
+          <div class="btn btn-sm forum-btn-ghost d-none d-sm-inline-flex align-items-center gap-2 py-1 px-2">
+            <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-mini-avatar forum-avatar-img">
+            <span class="small fw-medium" id="navCurrentUser">青栀</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <div class="forum-page-wrap" id="top">
+    <div class="container forum-container py-3 py-md-4">
+      <nav class="forum-breadcrumb mb-3">
+        <a href="#top">首页</a> <span class="mx-1">/</span>
+        <a href="#top">Go 与后端架构</a> <span class="mx-1">/</span>
+        <span>主题正文</span>
+      </nav>
+
+      <div class="row g-3 g-lg-4 align-items-start">
+        <main class="col-lg-9">
+          <!-- 版务快捷条（根据视角动态显隐） -->
+          <section class="forum-mod-bar mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" id="modToolbar">
+            <div class="d-flex align-items-center gap-2 small fw-semibold">
+              <i class="bi bi-shield-lock-fill text-primary"></i>
+              <span>版务快捷操作</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1">
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2" data-demo-toast="已模拟置顶切换"><i class="bi bi-pin-angle me-1"></i>置顶</button>
+              <button type="button" class="btn btn-sm forum-btn-primary py-0 px-2" data-demo-toast="当前已是精华主题"><i class="bi bi-award me-1"></i>取消精华</button>
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2" data-demo-toast="已模拟锁定状态切换"><i class="bi bi-lock me-1"></i>锁定回复</button>
+            </div>
+          </section>
+
+          <!-- 1楼主题正文（保持现有卡片风格，用于衬托下方重构后的回复区衔接感） -->
+          <article class="forum-card mb-3">
+            <div class="p-3 p-md-4 border-bottom">
+              <div class="mb-2 d-flex flex-wrap align-items-center gap-1">
+                <span class="f-badge f-badge-digest me-0">精华</span>
+                <span class="f-badge f-badge-bounty me-0" id="threadBountyBadge"><i class="bi bi-coin me-1"></i>悬赏 50 铜币</span>
+              </div>
+              <h1 class="h4 fw-bold mb-3">高并发读多写少场景下，Redis 本地缓存失效广播怎么设计更稳妥？</h1>
+              <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
+                <a href="#top" class="d-inline-flex align-items-center gap-2 fw-semibold">
+                  <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-mini-avatar forum-avatar-img">
+                  <span>青栀</span>
+                </a>
+                <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
+                <span class="forum-lv-badge lv-rose">LV7</span>
+                <span class="forum-medal-pill medal-gold">
+                  <span class="forum-medal-pill-icon"><img src="../web/static/medals/medal-patron.svg" alt=""></span>
+                  <span>创始元老</span>
+                </span>
+                <span class="forum-dot">·</span>
+                <span>今天 09:05</span>
+                <span class="forum-dot">·</span>
+                <span class="forum-num">1,428 次浏览</span>
+              </div>
+            </div>
+
+            <div class="p-3 p-md-4">
+              <div class="forum-post-content">
+                <p>目前社区配置和版块元数据做了进程内 <code>sync.Map</code> + Redis 二级缓存。多实例部署时，后台改了配置希望所有节点在 1 秒内感知刷新。</p>
+                <p>大家线上是直接用 Redis Pub/Sub 推失效 key，还是直接上 Redis 6+ 的 Client-Side Caching (Tracking)？主要担心网络抖动断连期间丢广播导致节点脏数据驻留过久。</p>
+              </div>
+              <div class="d-flex flex-wrap gap-1 mt-3">
+                <a href="#top" class="forum-tag-btn"># Go</a>
+                <a href="#top" class="forum-tag-btn"># Redis</a>
+                <a href="#top" class="forum-tag-btn"># 缓存架构</a>
+              </div>
+            </div>
+
+            <div class="px-3 px-md-4 py-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:var(--f-surface-subtle);">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm forum-btn-ghost" id="btnThreadLike">
+                  <i class="bi bi-hand-thumbs-up me-1"></i>点赞 <span class="forum-num" id="threadLikeNum">18</span>
+                </button>
+                <button type="button" class="btn btn-sm forum-btn-ghost" data-demo-toast="已加入收藏夹">
+                  <i class="bi bi-bookmark me-1"></i>收藏
+                </button>
+                <button type="button" class="btn btn-sm forum-btn-ghost" data-demo-toast="帖子链接已复制到剪贴板">
+                  <i class="bi bi-link-45deg me-1"></i>复制链接
+                </button>
+              </div>
+              <a href="#replyBox" class="btn btn-sm forum-btn-primary"><i class="bi bi-reply me-1"></i>参与回复</a>
+            </div>
+          </article>
+
+          <!-- =================================================================
+               核心重构区域：帖子详情回复列表（最佳答案仅在列表中标记，不重复独立卡片）
+               ================================================================= -->
+          <section class="forum-card forum-replies-v2 mb-3" id="replies" aria-labelledby="replies-heading">
+            <header class="reply-v2-toolbar">
+              <div class="reply-v2-title-wrap flex-wrap">
+                <h2 class="reply-v2-title" id="replies-heading">
+                  全部回复
+                  <span class="reply-v2-count" id="replyTotalCount">0</span>
+                </h2>
+                <a href="#floor-2" class="reply-v2-accepted-anchor" id="acceptedQuickAnchor" hidden title="定位至已采纳楼层">
+                  <i class="bi bi-check-circle-fill"></i>
+                  <span id="acceptedQuickAnchorText">最佳答案 #2楼</span>
+                </a>
+              </div>
+              <div class="reply-v2-filter-seg" role="group" aria-label="回复排序与筛选">
+                <button type="button" class="reply-v2-filter-btn active" data-sort="asc">正序</button>
+                <button type="button" class="reply-v2-filter-btn" data-sort="desc">倒序</button>
+                <button type="button" class="reply-v2-filter-btn" data-sort="hot">热门赞同</button>
+                <button type="button" class="reply-v2-filter-btn" data-sort="author">只看楼主</button>
+              </div>
+            </header>
+
+            <div id="replyListContainer"></div>
+
+            <!-- 底部分页栏示意 -->
+            <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="text-muted small">共 <strong class="forum-num" id="pagerTotalNum">7</strong> 条回复 · 第 1 / 2 页</span>
+              <nav aria-label="回复分页">
+                <ul class="pagination pagination-sm forum-pagination mb-0">
+                  <li class="page-item disabled"><span class="page-link">上一页</span></li>
+                  <li class="page-item active"><a class="page-link" href="#replies">1</a></li>
+                  <li class="page-item"><a class="page-link" href="#replies" data-demo-toast="模拟切换至第 2 页">2</a></li>
+                  <li class="page-item"><a class="page-link" href="#replies" data-demo-toast="模拟切换至第 2 页">下一页</a></li>
+                </ul>
+              </nav>
+            </div>
+          </section>
+
+          <!-- 发表回复编辑器 -->
+          <section class="forum-card p-3 p-md-4" id="replyBox">
+            <div id="replyQuotePreview" class="composer-quote-bar" hidden>
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <i class="bi bi-reply-fill" style="color:var(--f-brand);"></i>
+                <span class="text-truncate" id="replyQuoteText"></span>
+              </div>
+              <button type="button" id="btnClearQuote" class="btn btn-link btn-sm p-0 text-muted text-decoration-none flex-shrink-0">
+                <i class="bi bi-x-lg me-1"></i>取消引用
+              </button>
+            </div>
+
+            <form id="demoReplyForm" novalidate>
+              <div class="forum-md-shell" data-mode="compact">
+                <div class="forum-md-bar">
+                  <div class="forum-md-tools">
+                    <button type="button" class="forum-tb-btn" data-insert="**加粗文字**" title="加粗"><i class="bi bi-type-bold"></i></button>
+                    <button type="button" class="forum-tb-btn" data-insert="`inline_code`" title="行内代码"><i class="bi bi-code"></i></button>
+                    <button type="button" class="forum-tb-btn" data-insert="\n```go\n// 示例代码\n```\n" title="插入代码块"><i class="bi bi-code-square"></i></button>
+                    <button type="button" class="forum-tb-btn" data-insert="@北窗 " title="提及用户"><i class="bi bi-at"></i></button>
+                    <button type="button" class="forum-tb-btn" data-demo-toast="Demo 环境：支持粘贴截图上传" title="上传图片"><i class="bi bi-image"></i></button>
+                  </div>
+                  <div class="forum-md-actions">
+                    <span class="text-muted" style="font-size:11.5px;">支持 Markdown 与 @提及</span>
+                  </div>
+                </div>
+                <div class="forum-md-body">
+                  <textarea id="replyTextarea" class="form-control forum-editor-textarea" rows="3" placeholder="写下你的回复（点击任意楼层的「回复」可带引用上下文测试）..."></textarea>
+                </div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-2 pt-1">
+                <span class="text-muted" style="font-size:12px;">回复奖励 <span class="forum-num">+2</span> 铜币</span>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-muted d-none d-sm-inline" style="font-size:12px;">Ctrl + Enter</span>
+                  <button type="submit" class="btn btn-sm forum-btn-primary px-3">发表回复</button>
+                </div>
+              </div>
+            </form>
+          </section>
+        </main>
+
+        <!-- 右侧边栏（还原真实双栏比例，检验回复列表在 9 栅格宽度下的真实换行表现） -->
+        <aside class="col-lg-3 d-flex flex-column gap-3">
+          <div class="forum-card p-3 text-center">
+            <a href="#top" class="d-inline-block mb-2">
+              <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-avatar forum-avatar-lg forum-avatar-img">
+            </a>
+            <div class="fw-bold">青栀</div>
+            <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
+              <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
+              <span class="forum-lv-badge lv-rose">LV7 · 宗师</span>
+            </div>
+            <p class="small text-muted mt-2 mb-3">专注 Go 微服务、存储引擎与高可用社区基础设施。</p>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm forum-btn-ghost flex-grow-1" data-demo-toast="已关注作者"><i class="bi bi-plus me-1"></i>关注</button>
+              <button type="button" class="btn btn-sm forum-btn-primary flex-grow-1" data-demo-toast="打开私信窗口">发私信</button>
+            </div>
+          </div>
+
+          <div class="forum-card">
+            <div class="forum-card-header fw-semibold">本次重构核心改进点</div>
+            <ul class="list-unstyled mb-0 p-3 small d-flex flex-column gap-2 text-secondary" style="line-height:1.6;">
+              <li><strong class="text-body">1. 极致纯净身份栏：</strong>回复列表隐藏等级、头衔与成就勋章，仅保留「昵称 + 楼主/最佳答案 + 时间楼层」，阅读零视觉噪音。</li>
+              <li><strong class="text-body">2. 点击弹出个人名片：</strong>点击楼层头像或用户名（非悬停）按需弹出封面名片，集中展示头衔/等级/成就、数据统计与关注/私信操作。</li>
+              <li><strong class="text-body">3. 最佳答案极简标记：</strong>不复刻独立卡片、不加左侧绿边或头像下竖线，仅在原楼层展示「最佳答案」胶囊。</li>
+              <li><strong class="text-body">4. 渐进式互动与引用：</strong>双行截断引用卡支持点击平滑定位；底部互动栏一键触达。</li>
+            </ul>
+          </div>
+
+          <div class="forum-card">
+            <div class="forum-card-header fw-semibold">同版块热门讨论</div>
+            <ul class="forum-hot-list list-unstyled mb-0">
+              <li><span class="forum-hot-idx top">1</span><a href="#top">Go 1.24 SwissTable Map 在生产环境的内存收益实测</a></li>
+              <li><span class="forum-hot-idx top">2</span><a href="#top">MySQL 8.0 二级索引页分裂排查记录与主键选型</a></li>
+              <li><span class="forum-hot-idx top">3</span><a href="#top">单体论坛承载日均百万 PV 的极简部署清单</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑回复 Modal -->
+  <div class="modal fade" id="demoEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content forum-modal">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-1"></i>编辑回复内容</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <form id="demoEditForm">
+          <div class="modal-body">
+            <textarea id="demoEditTextarea" class="form-control form-control-sm" rows="5" required></textarea>
+          </div>
+          <div class="modal-footer py-2">
+            <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-sm forum-btn-primary">保存修改</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图片灯箱 Modal -->
+  <div class="modal fade" id="demoLightboxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-transparent border-0 shadow-none">
+        <div class="d-flex justify-content-end mb-2">
+          <button type="button" class="btn btn-sm btn-dark bg-opacity-75" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="text-center">
+          <img id="demoLightboxImg" src="" alt="预览大图" class="img-fluid rounded shadow-lg" style="max-height:80vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 复用站点一致的左下角/右下角轻提示 Toast -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1095;">
+    <div id="demoToast" class="toast forum-tip-toast tip-info align-items-center border shadow-sm" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex align-items-center px-3 py-2 gap-2">
+        <i id="demoToastIcon" class="bi bi-check-circle-fill fs-6 flex-shrink-0" style="color:var(--f-brand);"></i>
+        <div class="toast-body p-0 small fw-medium" id="demoToastBody">操作已生效</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const users = {
+        author: {
+          id: "author", uid: 4, joined: "2026-01-12", cover: "../web/static/covers/cover-p1.jpg",
+          bio: "专注 Go 微服务、存储引擎与高可用社区基础设施。",
+          threads: 42, repliesCount: 318, followers: 186, rep: 1280, following: false,
+          name: "青栀",
+          avatar: "../web/static/avatars/avatar-4.svg",
+          roleTitle: "版主",
+          roleClass: "role-admin",
+          roleIcon: "bi-shield-fill-check",
+          lv: "LV7 一代宗师",
+          lvClass: "lv-rose",
+          medal: { name: "创始元老", tone: "medal-gold", img: "../web/static/medals/medal-patron.svg", desc: "前 100 号注册社区创始成员" }
+        },
+        beichuang: {
+          id: "beichuang", uid: 12, joined: "2026-02-03", cover: "../web/static/covers/cover-p4.jpg",
+          bio: "分布式缓存与高并发网关实践者，喜欢拆源码。",
+          threads: 29, repliesCount: 245, followers: 134, rep: 760, following: true,
+          name: "北窗",
+          avatar: "../web/static/avatars/avatar-2.svg",
+          roleTitle: "架构师",
+          roleClass: "role-teal",
+          roleIcon: "bi-cpu",
+          lv: "LV6 坛中名宿",
+          lvClass: "lv-amber",
+          medal: { name: "热心解答", tone: "medal-teal", img: "../web/static/medals/medal-helper.svg", desc: "累计 10 次技术回复被楼主采纳为最佳答案" }
+        },
+        shanque: {
+          id: "shanque", uid: 58, joined: "2026-05-19", cover: "../web/static/covers/cover-p5.jpg",
+          bio: "主写 Go / Rust，偶尔折腾家庭 NAS。",
+          threads: 8, repliesCount: 67, followers: 19, rep: 95, following: false,
+          name: "山雀",
+          avatar: "../web/static/avatars/avatar-3.svg",
+          roleTitle: "常驻坛友",
+          roleClass: "role-slate",
+          roleIcon: "",
+          lv: "LV3 活跃坛友",
+          lvClass: "lv-blue",
+          medal: null
+        },
+        nightwalker: {
+          id: "nightwalker", uid: 31, joined: "2026-03-27", cover: "../web/static/covers/cover-p6.jpg",
+          bio: "深夜读 Go Runtime 与 Linux 内核笔记，欢迎交流性能调优。",
+          threads: 19, repliesCount: 152, followers: 87, rep: 390, following: false,
+          name: "灯下看书的夜行人_GoRuntime",
+          avatar: "../web/static/avatars/avatar-6.svg",
+          roleTitle: "深夜技术交流区特邀撰稿人",
+          roleClass: "role-indigo role-shape-pill",
+          roleIcon: "bi-stars",
+          lv: "LV5 社区中坚",
+          lvClass: "lv-purple",
+          medal: { name: "精华写手", tone: "medal-rose", img: "../web/static/medals/medal-writer.svg", desc: "发表 3 篇以上主题入选社区精华区" }
+        },
+        fumu: {
+          id: "fumu", uid: 76, joined: "2026-06-14", cover: "../web/static/covers/cover-p7.jpg",
+          bio: "后端研发，关注可观测性与压测体系。",
+          threads: 11, repliesCount: 89, followers: 24, rep: 165, following: false,
+          name: "浮木",
+          avatar: "../web/static/avatars/avatar-5.svg",
+          roleTitle: "注册会员",
+          roleClass: "role-slate",
+          roleIcon: "",
+          lv: "LV4 资深玩家",
+          lvClass: "lv-indigo",
+          medal: { name: "持之以恒", tone: "medal-slate", img: "../web/static/medals/medal-owl.svg", desc: "连续社区签到达到 30 天" }
+        },
+        member: {
+          id: "member", uid: 142, joined: "2026-10-08", cover: "../web/static/covers/cover-p8.jpg",
+          bio: "刚入坑 Go 后端开发，努力学习社区前辈经验中！",
+          threads: 2, repliesCount: 14, followers: 3, rep: 28, following: false,
+          name: "纸飞机",
+          avatar: "../web/static/avatars/avatar-7.svg",
+          roleTitle: "新晋坛友",
+          roleClass: "role-green",
+          roleIcon: "",
+          lv: "LV2 社区新人",
+          lvClass: "lv-teal",
+          medal: { name: "首帖破冰", tone: "medal-indigo", img: "../web/static/medals/medal-pioneer.svg", desc: "发表第 1 篇社区主题" }
+        },
+        moderator: {
+          id: "moderator", uid: 9, joined: "2026-01-20", cover: "../web/static/covers/cover-p2.jpg",
+          bio: "维护理性友善的技术讨论氛围。",
+          threads: 23, repliesCount: 410, followers: 112, rep: 680, following: false,
+          name: "松风",
+          avatar: "../web/static/avatars/avatar-8.svg",
+          roleTitle: "分区版主",
+          roleClass: "role-admin",
+          roleIcon: "bi-shield-check",
+          lv: "LV6 坛中名宿",
+          lvClass: "lv-amber",
+          medal: null
+        }
+      };
+
+      const replies = [
+        {
+          id: 102,
+          floor: 2,
+          userKey: "beichuang",
+          time: "今天 09:14",
+          likes: 26,
+          liked: true,
+          tips: 35,
+          quoteFloor: null,
+          rawMD: "生产环境建议 **Pub/Sub 广播失效 + 本地短 TTL 兜底 + 版本号（Epoch）对齐** 组合拳，比单纯依赖 Redis Tracking 连接状态更可控：\n\n1. 写操作更新 DB 与 Redis 后，`PUBLISH cache:inv <key>:<ver>`，同时在 Redis 维护一个全局递增的 `cfg:epoch`。\n2. 节点重连 Pub/Sub 时对比本地 `lastEpoch` 与 Redis `cfg:epoch`，不一致直接清空本地 L1 缓存，彻底堵死断连窗口期的脏数据。",
+          html: `<p>生产环境建议 <strong>Pub/Sub 广播失效 + 本地短 TTL 兜底 + 版本号（Epoch）对齐</strong> 组合拳，比单纯依赖 Redis Tracking 连接状态更可控：</p>
+<ol>
+  <li>写操作更新 DB 与 Redis 后，<code>PUBLISH cache:inv &lt;key&gt;:&lt;ver&gt;</code>，同时在 Redis 维护一个全局递增的 <code>cfg:epoch</code>。</li>
+  <li>节点重连 Pub/Sub 时对比本地 <code>lastEpoch</code> 与 Redis <code>cfg:epoch</code>，不一致直接清空本地 L1 缓存，彻底堵死断连窗口期的脏数据。</li>
+</ol>
+<pre><code>func (c *LayeredCache) OnReconnect(ctx context.Context) {
+    remoteVer, err := c.rdb.Get(ctx, "kubbs:cfg:epoch").Uint64()
+    if err != nil || remoteVer != c.localEpoch.Load() {
+        c.l1.Clear() // 断连期间发生过变更，全量驱逐本地缓存
+        c.localEpoch.Store(remoteVer)
+    }
+}</code></pre>`
+        },
+        {
+          id: 103,
+          floor: 3,
+          userKey: "shanque",
+          time: "今天 09:21",
+          likes: 5,
+          liked: false,
+          tips: 0,
+          quoteFloor: null,
+          rawMD: "如果用了 `rueidis` 客户端，它原生封装了 Client-Side Caching（BCAST 模式），断线重连时客户端内部会自动 flush 本地缓存表，代码量少很多。",
+          html: `<p>如果用了 <code>rueidis</code> 客户端，它原生封装了 Client-Side Caching（BCAST 模式），断线重连时客户端内部会自动 flush 本地缓存表，代码量少很多。</p>`
+        },
+        {
+          id: 104,
+          floor: 4,
+          userKey: "author",
+          time: "今天 09:29",
+          likes: 8,
+          liked: false,
+          tips: 0,
+          quoteFloor: 2,
+          rawMD: "@北窗 这个 `cfg:epoch` 重连校验的思路非常干净！我们现在用的还是 `go-redis/v9`，加一个重连钩子成本很低，也不怕后台低频改配置时恰好遇到网络闪断了。",
+          html: `<p><a href="#floor-2" class="forum-mention">@北窗</a> 这个 <code>cfg:epoch</code> 重连校验的思路非常干净！我们现在用的还是 <code>go-redis/v9</code>，加一个重连钩子成本很低，也不怕后台低频改配置时恰好遇到网络闪断了。</p>`
+        },
+        {
+          id: 105,
+          floor: 5,
+          userKey: "nightwalker",
+          time: "今天 09:42",
+          likes: 11,
+          liked: false,
+          tips: 10,
+          quoteFloor: 3,
+          rawMD: "补充一个踩坑细节（顺便测试**超长昵称 + 自定义胶囊头衔 + 等级 + 成就徽章**在同一行的自适应表现）：\n\n如果用 BCAST 按前缀订阅，注意别把高频写入的计数器 key（比如帖子浏览量）混进同一个前缀，否则广播风暴会把网卡和 CPU 唤醒打满。建议严格隔离 `cfg:` 与 `stat:` 命名空间。",
+          html: `<p>补充一个踩坑细节（顺便测试<strong>超长昵称 + 自定义胶囊头衔 + 等级 + 成就徽章</strong>在同一行的自适应表现）：</p>
+<p>如果用 BCAST 按前缀订阅，注意别把高频写入的计数器 key（比如帖子浏览量）混进同一个前缀，否则广播风暴会把网卡和 CPU 唤醒打满。建议严格隔离 <code>cfg:</code> 与 <code>stat:</code> 命名空间。</p>`
+        },
+        {
+          id: 106,
+          floor: 6,
+          userKey: "fumu",
+          time: "今天 10:05",
+          likes: 4,
+          liked: false,
+          tips: 5,
+          quoteFloor: null,
+          rawMD: "附上我们压测二级缓存加了 `singleflight` 防击穿后的延迟对比截图（点击缩略图可体验灯箱预览）：",
+          html: `<p>附上我们压测二级缓存加了 <code>singleflight</code> 防击穿后的延迟对比截图（点击缩略图可体验灯箱预览）：</p>
+<p><img src="../web/static/covers/cover-p3.jpg" alt="压测延迟监控示意图" class="js-demo-lightbox"></p>`
+        },
+        {
+          id: 107,
+          floor: 7,
+          userKey: "member",
+          time: "今天 10:18",
+          edited: true,
+          likes: 1,
+          liked: false,
+          tips: 0,
+          quoteFloor: 99, // 模拟引用了一个已被删除的楼层
+          rawMD: "收藏学习了！顺便问下本地 L1 大家一般设多少秒的硬过期时间？5 分钟够短吗？（切换至「普通登录坛友」视角可编辑或删除本楼）",
+          html: `<p>收藏学习了！顺便问下本地 L1 大家一般设多少秒的硬过期时间？5 分钟够短吗？（切换至「普通登录坛友」视角可编辑或删除本楼）</p>`
+        }
+      ];
+
+      const state = {
+        layout: "v2",          // 'v2' | 'legacy'
+        density: "comfortable",// 'comfortable' | 'compact'
+        role: "combined",      // 'combined' | 'author' | 'moderator' | 'member' | 'guest'
+        sort: "asc",           // 'asc' | 'desc' | 'hot' | 'author'
+        acceptedFloor: 2,
+        quoteTarget: null,
+        editingFloor: null
+      };
+
+      const esc = (str) => String(str || "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+
+      const plainExcerpt = (md) => String(md || "")
+        .replace(/```[\s\S]*?```/g, "[代码块]")
+        .replace(/[*_`>#]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      function showToast(msg, tone = "info") {
+        const toastEl = document.getElementById("demoToast");
+        const iconEl = document.getElementById("demoToastIcon");
+        const bodyEl = document.getElementById("demoToastBody");
+        toastEl.classList.remove("tip-success", "tip-error", "tip-warning", "tip-info");
+        toastEl.classList.add(`tip-${tone}`);
+        const icons = {
+          success: ["bi-check-circle-fill", "#16a34a"],
+          warning: ["bi-exclamation-triangle-fill", "#d97706"],
+          error: ["bi-x-circle-fill", "#dc2626"],
+          info: ["bi-info-circle-fill", "var(--f-brand)"]
+        };
+        const [ic, color] = icons[tone] || icons.info;
+        iconEl.className = `bi ${ic} fs-6 flex-shrink-0`;
+        iconEl.style.color = color;
+        bodyEl.textContent = msg;
+        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 2500 }).show();
+      }
+
+      function currentViewerKey() {
+        if (state.role === "combined" || state.role === "author") return "author";
+        if (state.role === "moderator") return "moderator";
+        if (state.role === "member") return "member";
+        return null;
+      }
+
+      function renderBadgesHTML(user) {
+        const roleIcon = user.roleIcon ? `<i class="bi ${user.roleIcon}"></i>` : "";
+        const roleTag = `<span class="forum-role-tag ${user.roleClass}">${roleIcon}<span>${esc(user.roleTitle)}</span></span>`;
+        const lvTag = `<span class="forum-lv-badge ${user.lvClass}">${esc(user.lv)}</span>`;
+        let medalTag = "";
+        if (user.medal) {
+          medalTag = `
+            <div class="dropdown d-inline-flex">
+              <button type="button" class="reply-v2-ach-btn" data-bs-toggle="dropdown" aria-expanded="false" title="查看成就：${esc(user.medal.name)}">
+                <span class="forum-medal-pill ${user.medal.tone}">
+                  <span class="forum-medal-pill-icon"><img src="${user.medal.img}" alt=""></span>
+                  <span>${esc(user.medal.name)}</span>
+                </span>
+              </button>
+              <div class="dropdown-menu shadow-sm p-2 small" style="width:210px;">
+                <div class="fw-semibold text-body mb-1">${esc(user.medal.name)}</div>
+                <div class="text-muted" style="font-size:12px;line-height:1.5;">${esc(user.medal.desc)}</div>
+              </div>
+            </div>`;
+        }
+        return `${roleTag}${lvTag}${medalTag}`;
+      }
+
+      function renderQuoteV2(reply) {
+        if (!reply.quoteFloor) return "";
+        const target = replies.find((r) => r.floor === reply.quoteFloor && !r.removed);
+        if (!target) {
+          return `<div class="reply-v2-quote is-deleted"><i class="bi bi-slash-circle me-1"></i>引用的 #${reply.quoteFloor}楼 回复已删除或不可见</div>`;
+        }
+        const targetUser = users[target.userKey];
+        return `
+          <div class="reply-v2-quote">
+            <div class="reply-v2-quote-head">
+              <a href="#floor-${target.floor}" class="reply-v2-quote-link js-jump-floor" data-target-floor="${target.floor}">
+                <i class="bi bi-reply-fill" style="transform: scaleX(-1);"></i>
+                <span>${esc(targetUser.name)}</span>
+                <span class="reply-v2-quote-floor">#${target.floor}楼</span>
+              </a>
+              <a href="#floor-${target.floor}" class="text-muted text-decoration-none small js-jump-floor" data-target-floor="${target.floor}" title="定位至原楼层">
+                <i class="bi bi-arrow-up-right"></i>
+              </a>
+            </div>
+            <p class="reply-v2-quote-excerpt">${esc(plainExcerpt(target.rawMD))}</p>
+          </div>`;
+      }
+
+      /* 重构新版单楼层模板 */
+      function renderReplyV2(reply) {
+        const user = users[reply.userKey];
+        const viewerKey = currentViewerKey();
+        const isLoggedIn = state.role !== "guest";
+        const isThreadAuthorViewer = state.role === "combined" || state.role === "author";
+        const canModerate = state.role === "combined" || state.role === "moderator";
+        const isOP = reply.userKey === "author";
+        const isOwnReply = viewerKey && reply.userKey === viewerKey;
+        const isAccepted = state.acceptedFloor === reply.floor;
+        const isHot = reply.likes >= 20;
+
+        const opBadge = isOP ? `<span class="reply-v2-op-badge">楼主</span>` : "";
+        const acceptedBadge = isAccepted
+          ? `<span class="reply-v2-accepted-badge"><i class="bi bi-check-circle-fill"></i>最佳答案</span>`
+          : "";
+        const editedMark = reply.edited ? `<span class="reply-v2-edited" title="该回复曾被编辑">(已编辑)</span>` : "";
+
+        // 楼主采纳按钮：未采纳任何楼层时可一键快捷采纳，也可从更多菜单切换
+        const canAcceptThis = isThreadAuthorViewer && !isOP;
+        const quickAcceptBtn = (canAcceptThis && !state.acceptedFloor)
+          ? `<button type="button" class="reply-v2-btn reply-v2-accept-quick" data-action="accept" data-floor="${reply.floor}" title="采纳此楼为最佳答案并发放悬赏">
+               <i class="bi bi-check2-circle"></i><span>采纳</span>
+             </button>`
+          : "";
+
+        // 更多下拉菜单项
+        let menuItems = "";
+        if (canAcceptThis) {
+          menuItems += isAccepted
+            ? `<li><button type="button" class="dropdown-item text-success" data-action="accept" data-floor="${reply.floor}"><i class="bi bi-check-circle-fill me-2"></i>取消最佳答案采纳</button></li>`
+            : `<li><button type="button" class="dropdown-item text-success" data-action="accept" data-floor="${reply.floor}"><i class="bi bi-check-circle me-2"></i>采纳为最佳答案</button></li>`;
+          menuItems += `<li><hr class="dropdown-divider my-1"></li>`;
+        }
+        if (isOwnReply) {
+          menuItems += `
+            <li><button type="button" class="dropdown-item" data-action="edit" data-floor="${reply.floor}"><i class="bi bi-pencil me-2"></i>编辑回复</button></li>
+            <li><button type="button" class="dropdown-item text-danger" data-action="delete" data-floor="${reply.floor}"><i class="bi bi-trash3 me-2"></i>删除回复</button></li>`;
+        } else if (isLoggedIn) {
+          if (canModerate) {
+            menuItems += `<li><button type="button" class="dropdown-item text-danger" data-action="mod-remove" data-floor="${reply.floor}"><i class="bi bi-shield-x me-2"></i>版务移除此楼</button></li>`;
+          }
+          menuItems += `<li><button type="button" class="dropdown-item" data-action="report" data-floor="${reply.floor}"><i class="bi bi-flag me-2"></i>${reply.reported ? "已提交举报" : "举报违规"}</button></li>`;
+        }
+        menuItems += `<li><button type="button" class="dropdown-item" data-action="copy-link" data-floor="${reply.floor}"><i class="bi bi-link-45deg me-2"></i>复制本楼链接</button></li>`;
+
+        return `
+          <article class="reply-v2-item ${isOP ? "is-op" : ""} ${isAccepted ? "is-accepted" : ""}" id="floor-${reply.floor}" data-floor="${reply.floor}">
+            <div class="reply-v2-grid">
+              <a href="#user-${user.id}" class="reply-v2-avatar-link js-demo-user-card" data-user-key="${user.id}" aria-haspopup="dialog" aria-label="点击查看 ${esc(user.name)} 的个人信息卡片">
+                <img src="${user.avatar}" alt="" class="reply-v2-avatar">
+              </a>
+
+              <div class="reply-v2-main">
+                <header class="reply-v2-head">
+                  <div class="reply-v2-identity">
+                    <a href="#user-${user.id}" class="reply-v2-author js-demo-user-card" data-user-key="${user.id}" aria-haspopup="dialog">${esc(user.name)}</a>
+                    ${opBadge}
+                    ${acceptedBadge}
+                  </div>
+                  <div class="reply-v2-meta-right">
+                    ${editedMark}
+                    <time class="reply-v2-time">${esc(reply.time)}</time>
+                    <a href="#floor-${reply.floor}" class="reply-v2-floor-pill ${isHot ? "is-top1" : ""}" title="本楼固定链接">#${reply.floor}楼</a>
+                  </div>
+                </header>
+
+                ${renderQuoteV2(reply)}
+
+                <div class="forum-post-content reply-v2-body">${reply.html}</div>
+
+                <footer class="reply-v2-foot">
+                  <div class="reply-v2-actions-primary">
+                    <button type="button" class="reply-v2-btn ${reply.liked ? "is-liked" : ""}" data-action="like" data-floor="${reply.floor}" aria-pressed="${reply.liked}">
+                      <i class="bi ${reply.liked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"}"></i>
+                      <span class="forum-num">${reply.likes > 0 ? reply.likes : "赞"}</span>
+                    </button>
+
+                    <div class="dropdown d-inline-flex">
+                      <button type="button" class="reply-v2-btn ${reply.tips > 0 ? "has-tips" : ""}" data-bs-toggle="dropdown" aria-expanded="false" title="打赏铜币鼓励答主">
+                        <i class="bi bi-coin"></i>
+                        <span class="forum-num">${reply.tips > 0 ? reply.tips : "打赏"}</span>
+                      </button>
+                      <div class="dropdown-menu reply-v2-tip-popover shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center">
+                          <span class="small fw-semibold">打赏 #${reply.floor}楼 · ${esc(user.name)}</span>
+                          <i class="bi bi-coin text-warning"></i>
+                        </div>
+                        <div class="reply-v2-tip-grid">
+                          <button type="button" class="reply-v2-tip-choice" data-action="tip" data-floor="${reply.floor}" data-amount="5">+5<span class="fw-normal text-muted" style="font-size:10.5px;">铜币</span></button>
+                          <button type="button" class="reply-v2-tip-choice" data-action="tip" data-floor="${reply.floor}" data-amount="10">+10<span class="fw-normal text-muted" style="font-size:10.5px;">铜币</span></button>
+                          <button type="button" class="reply-v2-tip-choice" data-action="tip" data-floor="${reply.floor}" data-amount="20">+20<span class="fw-normal text-muted" style="font-size:10.5px;">铜币</span></button>
+                        </div>
+                        ${reply.tips > 0 ? `<div class="text-muted mt-2 pt-1 border-top" style="font-size:11px;">本楼已累计获赏 <strong class="forum-num">${reply.tips}</strong> 铜币</div>` : ""}
+                      </div>
+                    </div>
+
+                    <button type="button" class="reply-v2-btn" data-action="quote" data-floor="${reply.floor}">
+                      <i class="bi bi-reply"></i>
+                      <span>回复</span>
+                    </button>
+                  </div>
+
+                  <div class="reply-v2-actions-secondary">
+                    ${quickAcceptBtn}
+                    <div class="dropdown d-inline-flex">
+                      <button type="button" class="reply-v2-btn px-2" data-bs-toggle="dropdown" aria-expanded="false" aria-label="第 ${reply.floor} 楼更多操作" title="更多操作">
+                        <i class="bi bi-three-dots"></i>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-end forum-reply-menu shadow-sm">
+                        ${menuItems}
+                      </ul>
+                    </div>
+                  </div>
+                </footer>
+              </div>
+            </div>
+          </article>`;
+      }
+
+      /* 旧版布局渲染（用于直观切换对比重构前后的信息层级差异） */
+      function renderReplyLegacy(reply) {
+        const user = users[reply.userKey];
+        const isOP = reply.userKey === "author";
+        const isAccepted = state.acceptedFloor === reply.floor;
+        const target = reply.quoteFloor ? replies.find((r) => r.floor === reply.quoteFloor && !r.removed) : null;
+        return `
+          <article class="forum-reply-floor legacy-reply-floor" id="floor-${reply.floor}" data-floor="${reply.floor}">
+            <div class="forum-reply-layout">
+              <a href="#floor-${reply.floor}"><img src="${user.avatar}" alt="" class="forum-avatar forum-avatar-img"></a>
+              <div>
+                <div class="forum-reply-header">
+                  <div class="forum-reply-byline">
+                    <a href="#floor-${reply.floor}" class="fw-semibold small text-break">${esc(user.name)}</a>
+                    ${isOP ? '<span class="f-badge f-badge-new me-0">楼主</span>' : ""}
+                    ${isAccepted ? '<span class="f-badge f-badge-accepted me-0"><i class="bi bi-check-circle-fill me-1"></i>最佳答案</span>' : ""}
+                  </div>
+                  <div class="forum-reply-actions">
+                    <button type="button" class="btn forum-reply-action" data-action="like" data-floor="${reply.floor}" aria-pressed="${reply.liked}">
+                      <i class="bi ${reply.liked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"}"></i>
+                      ${reply.likes ? `<span class="forum-num">${reply.likes}</span>` : ""}
+                    </button>
+                    <button type="button" class="btn forum-reply-action" data-action="tip" data-floor="${reply.floor}" data-amount="5" title="打赏 5 铜币">
+                      <i class="bi bi-coin"></i>
+                    </button>
+                    <button type="button" class="btn forum-reply-action" data-action="quote" data-floor="${reply.floor}" title="回复此楼">
+                      <i class="bi bi-reply"></i>
+                    </button>
+                  </div>
+                  <div class="forum-reply-details">
+                    <div class="forum-reply-meta">${renderBadgesHTML(user)}</div>
+                    <div class="forum-reply-position">
+                      <time>${esc(reply.time)}</time>
+                      <a class="forum-floor-num" href="#floor-${reply.floor}">#${reply.floor}楼</a>
+                    </div>
+                  </div>
+                </div>
+                ${reply.quoteFloor ? `<blockquote class="forum-quote-box forum-reply-quote">${target ? `<a href="#floor-${target.floor}">引用 ${esc(users[target.userKey].name)} · #${target.floor}楼</a><p>${esc(plainExcerpt(target.rawMD))}</p>` : "<span>引用的回复已删除</span>"}</blockquote>` : ""}
+                <div class="forum-post-content">${reply.html}</div>
+              </div>
+            </div>
+          </article>`;
+      }
+
+      function syncAcceptedStateUI() {
+        const bountyBadge = document.getElementById("threadBountyBadge");
+        const quickAnchor = document.getElementById("acceptedQuickAnchor");
+        const quickAnchorText = document.getElementById("acceptedQuickAnchorText");
+        const accepted = replies.find((r) => !r.removed && r.floor === state.acceptedFloor);
+
+        if (!accepted) {
+          quickAnchor.hidden = true;
+          bountyBadge.className = "f-badge f-badge-bounty me-0";
+          bountyBadge.innerHTML = '<i class="bi bi-coin me-1"></i>悬赏 50 铜币';
+          return;
+        }
+
+        quickAnchor.hidden = false;
+        quickAnchor.href = `#floor-${accepted.floor}`;
+        quickAnchor.dataset.targetFloor = accepted.floor;
+        quickAnchorText.textContent = `最佳答案 #${accepted.floor}楼`;
+
+        bountyBadge.className = "f-badge f-badge-accepted me-0";
+        bountyBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>已结悬赏 50 铜币';
+      }
+
+      function renderAll() {
+        // 同步视角关联的版务栏与顶部昵称
+        const canMod = state.role === "combined" || state.role === "moderator";
+        document.getElementById("modToolbar").classList.toggle("d-none", !canMod);
+        const viewer = currentViewerKey();
+        document.getElementById("navCurrentUser").textContent = viewer ? users[viewer].name : "未登录访客";
+        document.getElementById("densityGroup").style.opacity = state.layout === "v2" ? "1" : "0.4";
+
+        const section = document.getElementById("replies");
+        section.classList.toggle("is-compact", state.layout === "v2" && state.density === "compact");
+
+        let list = replies.filter((r) => !r.removed);
+        const activeTotal = list.length;
+        if (state.sort === "author") {
+          list = list.filter((r) => r.userKey === "author");
+        } else if (state.sort === "desc") {
+          list = [...list].reverse();
+        } else if (state.sort === "hot") {
+          list = [...list].sort((a, b) => (b.likes * 2 + b.tips) - (a.likes * 2 + a.tips));
+        }
+
+        document.getElementById("replyTotalCount").textContent = activeTotal;
+        document.getElementById("pagerTotalNum").textContent = list.length;
+
+        const container = document.getElementById("replyListContainer");
+        if (list.length === 0) {
+          container.innerHTML = `<div class="text-center py-5 text-muted small"><i class="bi bi-chat-square-dots d-block fs-3 mb-2 opacity-50"></i>当前筛选条件下暂无回复</div>`;
+        } else {
+          container.innerHTML = list.map((r) => state.layout === "v2" ? renderReplyV2(r) : renderReplyLegacy(r)).join("");
+        }
+
+        syncAcceptedStateUI();
+      }
+
+      function highlightFloor(floor) {
+        const el = document.getElementById(`floor-${floor}`);
+        if (!el) return;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("is-highlighted");
+        void el.offsetWidth;
+        el.classList.add("is-highlighted");
+        setTimeout(() => el.classList.remove("is-highlighted"), 1800);
+      }
+
+      // 事件委托：楼层内所有交互
+      document.getElementById("replyListContainer").addEventListener("click", (e) => {
+        const jump = e.target.closest(".js-jump-floor");
+        if (jump) {
+          e.preventDefault();
+          highlightFloor(jump.dataset.targetFloor);
+          return;
+        }
+
+        const img = e.target.closest(".js-demo-lightbox");
+        if (img) {
+          document.getElementById("demoLightboxImg").src = img.src;
+          bootstrap.Modal.getOrCreateModal(document.getElementById("demoLightboxModal")).show();
+          return;
+        }
+
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+
+        const floor = Number(btn.dataset.floor);
+        const reply = replies.find((r) => r.floor === floor);
+        if (!reply) return;
+        const action = btn.dataset.action;
+
+        if (state.role === "guest" && action !== "copy-link") {
+          showToast("当前为「未登录访客」预览视角，请先在顶部切换登录视角", "warning");
+          return;
+        }
+
+        switch (action) {
+          case "like":
+            reply.liked = !reply.liked;
+            reply.likes += reply.liked ? 1 : -1;
+            renderAll();
+            break;
+
+          case "tip": {
+            const amount = Number(btn.dataset.amount || 5);
+            reply.tips += amount;
+            renderAll();
+            showToast(`已向 #${reply.floor}楼（${users[reply.userKey].name}）打赏 +${amount} 铜币`, "success");
+            break;
+          }
+
+          case "quote":
+            state.quoteTarget = reply;
+            document.getElementById("replyQuoteText").textContent = `正在回复 ${users[reply.userKey].name} · #${reply.floor}楼：${plainExcerpt(reply.rawMD).slice(0, 46)}`;
+            document.getElementById("replyQuotePreview").hidden = false;
+            document.getElementById("replyBox").scrollIntoView({ behavior: "smooth", block: "nearest" });
+            setTimeout(() => document.getElementById("replyTextarea").focus(), 180);
+            break;
+
+          case "accept":
+            state.acceptedFloor = state.acceptedFloor === reply.floor ? null : reply.floor;
+            renderAll();
+            showToast(state.acceptedFloor ? `已采纳 #${reply.floor}楼 为最佳答案` : "已取消最佳答案采纳", "success");
+            break;
+
+          case "edit":
+            state.editingFloor = reply.floor;
+            document.getElementById("demoEditTextarea").value = reply.rawMD;
+            bootstrap.Modal.getOrCreateModal(document.getElementById("demoEditModal")).show();
+            break;
+
+          case "delete":
+          case "mod-remove":
+            reply.removed = true;
+            if (state.acceptedFloor === reply.floor) state.acceptedFloor = null;
+            if (state.quoteTarget?.floor === reply.floor) {
+              state.quoteTarget = null;
+              document.getElementById("replyQuotePreview").hidden = true;
+            }
+            renderAll();
+            showToast(action === "mod-remove" ? `版务已移除 #${reply.floor}楼 并记入审计日志` : `已删除 #${reply.floor}楼 回复`, "info");
+            break;
+
+          case "report":
+            reply.reported = true;
+            renderAll();
+            showToast(`已提交 #${reply.floor}楼 的模拟举报`, "success");
+            break;
+
+          case "copy-link":
+            navigator.clipboard?.writeText(`${location.origin}${location.pathname}#floor-${reply.floor}`).catch(() => {});
+            showToast(`已复制 #${reply.floor}楼 锚点链接`);
+            break;
+        }
+      });
+
+      // 列表顶栏最佳答案快捷定位胶囊
+      document.getElementById("acceptedQuickAnchor").addEventListener("click", (e) => {
+        e.preventDefault();
+        if (state.sort === "author") {
+          const accepted = replies.find((r) => !r.removed && r.floor === state.acceptedFloor);
+          if (accepted && accepted.userKey !== "author") {
+            state.sort = "asc";
+            document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === "asc"));
+            renderAll();
+          }
+        }
+        highlightFloor(e.currentTarget.dataset.targetFloor);
+      });
+
+      // 排序与只看楼主
+      document.querySelectorAll("[data-sort]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.sort = btn.dataset.sort;
+          document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderAll();
+        });
+      });
+
+      // 发表模拟回复
+      document.getElementById("btnClearQuote").addEventListener("click", () => {
+        state.quoteTarget = null;
+        document.getElementById("replyQuotePreview").hidden = true;
+      });
+
+      document.querySelectorAll("[data-insert]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ta = document.getElementById("replyTextarea");
+          ta.value += btn.dataset.insert.replace(/\\n/g, "\n");
+          ta.focus();
+        });
+      });
+
+      function submitNewReply() {
+        if (state.role === "guest") {
+          showToast("访客视角不可回帖，请在顶部切换至登录视角", "warning");
+          return;
+        }
+        const ta = document.getElementById("replyTextarea");
+        const content = ta.value.trim();
+        if (!content) {
+          showToast("请输入回复内容", "warning");
+          ta.focus();
+          return;
+        }
+        const nextFloor = Math.max(...replies.map((r) => r.floor)) + 1;
+        const userKey = currentViewerKey() || "member";
+        const paragraphs = content.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+
+        replies.push({
+          id: 100 + nextFloor,
+          floor: nextFloor,
+          userKey,
+          time: "刚刚",
+          likes: 0,
+          liked: false,
+          tips: 0,
+          quoteFloor: state.quoteTarget ? state.quoteTarget.floor : null,
+          rawMD: content,
+          html: paragraphs
+        });
+
+        ta.value = "";
+        state.quoteTarget = null;
+        document.getElementById("replyQuotePreview").hidden = true;
+        if (state.sort === "author" && userKey !== "author") {
+          state.sort = "asc";
+          document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === "asc"));
+        }
+        renderAll();
+        highlightFloor(nextFloor);
+        showToast(`回复成功！已发布至 #${nextFloor}楼（铜币 +2）`, "success");
+      }
+
+      document.getElementById("demoReplyForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitNewReply();
+      });
+
+      document.getElementById("replyTextarea").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          submitNewReply();
+        }
+      });
+
+      // 编辑弹窗保存
+      document.getElementById("demoEditForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const reply = replies.find((r) => r.floor === state.editingFloor);
+        const val = document.getElementById("demoEditTextarea").value.trim();
+        if (reply && val) {
+          reply.rawMD = val;
+          reply.html = val.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+          reply.edited = true;
+          renderAll();
+          showToast(`#${reply.floor}楼 修改已保存`, "success");
+        }
+        bootstrap.Modal.getInstance(document.getElementById("demoEditModal"))?.hide();
+      });
+
+      // 顶部 Workbench 控件：新旧切换、密度、身份、色板、昼夜模式
+      document.querySelectorAll("[data-demo-layout]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.layout = btn.dataset.demoLayout;
+          btn.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll("[data-demo-density]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.density = btn.dataset.demoDensity;
+          btn.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderAll();
+        });
+      });
+
+      document.getElementById("demoRoleSelect").addEventListener("change", (e) => {
+        state.role = e.target.value;
+        renderAll();
+        showToast(`已切换预览视角：${e.target.options[e.target.selectedIndex].text}`);
+      });
+
+      document.getElementById("demoPaletteSelect").addEventListener("change", (e) => {
+        document.documentElement.setAttribute("data-palette", e.target.value);
+      });
+
+      document.getElementById("btnToggleTheme").addEventListener("click", (e) => {
+        const cur = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+        const next = cur === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-bs-theme", next);
+        e.currentTarget.innerHTML = next === "dark"
+          ? '<i class="bi bi-sun-fill text-warning"></i>'
+          : '<i class="bi bi-moon-stars"></i>';
+      });
+
+      document.getElementById("btnThreadLike").addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        const active = btn.classList.toggle("forum-btn-primary");
+        btn.classList.toggle("forum-btn-ghost", !active);
+        document.getElementById("threadLikeNum").textContent = active ? 19 : 18;
+      });
+
+      document.querySelectorAll("[data-demo-toast]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          showToast(btn.dataset.demoToast);
+        });
+      });
+
+      // 点击头像或用户名弹出个人信息卡片（严格仅在 Click 时触发）
+      let demoCardEl = null;
+      let demoCardTrigger = null;
+
+      function closeDemoUserCard() {
+        if (demoCardEl) {
+          demoCardEl.remove();
+          demoCardEl = null;
+        }
+        demoCardTrigger = null;
+      }
+
+      function openDemoUserCard(trigger, userKey) {
+        const u = users[userKey];
+        if (!u) return;
+        closeDemoUserCard();
+        demoCardTrigger = trigger;
+
+        const isSelf = currentViewerKey() === userKey;
+        const pop = document.createElement("div");
+        pop.className = "forum-user-popover";
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", `${u.name} 的个人信息卡片`);
+
+        const actionsHTML = isSelf
+          ? `<button type="button" class="btn btn-sm forum-btn-primary" data-card-toast="进入我的个人主页">我的主页</button>
+             <button type="button" class="btn btn-sm forum-btn-ghost" data-card-toast="打开账号设置">账号设置</button>`
+          : `<button type="button" class="btn btn-sm ${u.following ? "forum-btn-primary" : "forum-btn-ghost"}" data-card-follow="${u.id}">
+               ${u.following ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注'}
+             </button>
+             <button type="button" class="btn btn-sm forum-btn-ghost" data-card-toast="打开与 ${esc(u.name)} 的私信对话">发私信</button>
+             <button type="button" class="btn btn-sm forum-btn-ghost" data-card-toast="访问 ${esc(u.name)} 的个人主页" title="访问个人主页" style="flex:0 0 auto;padding-inline:10px;"><i class="bi bi-box-arrow-up-right"></i></button>`;
+
+        pop.innerHTML = `
+          <div class="forum-user-card-cover" style="background-image:url('${u.cover}');">
+            <button type="button" class="forum-user-card-close" data-card-close aria-label="关闭名片"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <div class="forum-user-card-body">
+            <div class="forum-user-card-top">
+              <img src="${u.avatar}" alt="${esc(u.name)}" class="forum-user-card-avatar">
+              <span class="forum-user-card-no">No.${u.uid}</span>
+            </div>
+            <a href="#top" class="forum-user-card-name" data-card-toast="访问 ${esc(u.name)} 的个人主页">${esc(u.name)}</a>
+            <div class="forum-user-card-badges">${renderBadgesHTML(u)}</div>
+            <p class="forum-user-card-bio">${esc(u.bio)}</p>
+            <div class="forum-user-card-joined">加入于 ${u.joined}</div>
+            <div class="forum-user-card-stats">
+              <div><div class="forum-user-card-stat-val">${u.threads}</div><div class="forum-user-card-stat-lbl">主题</div></div>
+              <div><div class="forum-user-card-stat-val">${u.repliesCount}</div><div class="forum-user-card-stat-lbl">回复</div></div>
+              <div><div class="forum-user-card-stat-val" data-demo-followers>${u.followers}</div><div class="forum-user-card-stat-lbl">粉丝</div></div>
+              <div><div class="forum-user-card-stat-val">${u.rep}</div><div class="forum-user-card-stat-lbl">威望</div></div>
+            </div>
+            <div class="forum-user-card-actions">${actionsHTML}</div>
+          </div>`;
+
+        document.body.appendChild(pop);
+        demoCardEl = pop;
+
+        const rect = trigger.getBoundingClientRect();
+        const cardW = pop.offsetWidth || 312;
+        const cardH = pop.offsetHeight || 260;
+        const margin = 12;
+        let left = rect.left + window.scrollX;
+        const maxLeft = window.scrollX + document.documentElement.clientWidth - cardW - margin;
+        if (left > maxLeft) left = Math.max(window.scrollX + margin, maxLeft);
+
+        let top = rect.bottom + window.scrollY + 8;
+        if (top + cardH > window.scrollY + window.innerHeight - margin && rect.top - cardH - 8 > margin) {
+          top = rect.top + window.scrollY - cardH - 8;
+        }
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+      }
+
+      document.addEventListener("click", (e) => {
+        if (e.target.closest("[data-card-close]")) {
+          closeDemoUserCard();
+          return;
+        }
+        const followBtn = e.target.closest("[data-card-follow]");
+        if (followBtn) {
+          if (state.role === "guest") {
+            showToast("请先切换至登录视角后再关注坛友", "warning");
+            return;
+          }
+          const u = users[followBtn.dataset.cardFollow];
+          u.following = !u.following;
+          u.followers += u.following ? 1 : -1;
+          followBtn.className = `btn btn-sm ${u.following ? "forum-btn-primary" : "forum-btn-ghost"}`;
+          followBtn.innerHTML = u.following ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
+          demoCardEl?.querySelector("[data-demo-followers]")?.replaceChildren(document.createTextNode(String(u.followers)));
+          showToast(u.following ? `已关注 ${u.name}` : `已取消关注 ${u.name}`, "success");
+          return;
+        }
+        const toastTrigger = e.target.closest("[data-card-toast]");
+        if (toastTrigger) {
+          e.preventDefault();
+          showToast(toastTrigger.dataset.cardToast);
+          return;
+        }
+
+        const trigger = e.target.closest(".js-demo-user-card");
+        if (trigger) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (demoCardEl && demoCardTrigger === trigger) {
+            closeDemoUserCard();
+          } else {
+            openDemoUserCard(trigger, trigger.dataset.userKey);
+          }
+          return;
+        }
+
+        if (demoCardEl && !e.target.closest(".forum-user-popover")) {
+          closeDemoUserCard();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && demoCardEl) closeDemoUserCard();
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

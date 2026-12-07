@@ -304,31 +304,64 @@
     }
   });
 
-  // Reply floor actions: like, tip, quote
+  // Reply floor actions: like, tip (5/10/20), quote, copy floor link
   let activeQuoteReplyId = null;
   document.addEventListener("click", async (e) => {
     const likeReply = e.target.closest(".js-like-reply");
-    if (likeReply) {
+    if (likeReply && !likeReply.disabled) {
       const id = likeReply.dataset.replyId;
+      likeReply.disabled = true;
       try {
         const data = await apiFetch(`/api/v1/replies/${id}/like`, "POST");
-        likeReply.className = `btn btn-link btn-sm p-0 text-decoration-none ${data.liked ? "text-primary fw-semibold" : "text-muted"} js-like-reply`;
-        likeReply.innerHTML = `<i class="bi ${data.liked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"} me-1"></i>赞 (${data.count})`;
+        likeReply.classList.toggle("is-liked", Boolean(data.liked));
+        likeReply.setAttribute("aria-pressed", String(data.liked));
+        likeReply.setAttribute("aria-label", `点赞，${data.count} 个赞`);
+        const icon = likeReply.querySelector(".bi");
+        if (icon) {
+          icon.classList.toggle("bi-hand-thumbs-up-fill", Boolean(data.liked));
+          icon.classList.toggle("bi-hand-thumbs-up", !data.liked);
+        }
+        const label = likeReply.querySelector("[data-reply-like-label]");
+        if (label) {
+          label.textContent = data.count > 0 ? String(data.count) : "赞";
+        }
       } catch {
         // handled
+      } finally {
+        likeReply.disabled = false;
       }
       return;
     }
 
     const tipReply = e.target.closest(".js-tip-reply");
-    if (tipReply) {
+    if (tipReply && !tipReply.disabled) {
       const id = tipReply.dataset.replyId;
+      const amount = Number(tipReply.dataset.amount || 5);
+      const dropdown = tipReply.closest(".dropdown");
+      const toggleBtn = dropdown?.querySelector("[data-reply-tip-btn]");
+      tipReply.disabled = true;
+      toggleBtn?.focus({ preventScroll: true });
       try {
-        const data = await apiFetch(`/api/v1/replies/${id}/tip`, "POST");
-        tipReply.innerHTML = `<i class="bi bi-coin text-warning me-1"></i>打赏 5 铜币 (${data.tips_total})`;
-        showToast(`已打赏该楼层 5 铜币，剩余 ${data.balance} 铜币`, "success");
+        const data = await apiFetch(`/api/v1/replies/${id}/tip`, "POST", { amount });
+        if (toggleBtn) {
+          toggleBtn.classList.toggle("has-tips", data.tips_total > 0);
+          const label = toggleBtn.querySelector("[data-reply-tip-label]");
+          if (label) label.textContent = data.tips_total > 0 ? String(data.tips_total) : "打赏";
+        }
+        const summary = dropdown?.querySelector("[data-reply-tip-summary]");
+        if (summary) {
+          const totalEl = summary.querySelector("[data-reply-tip-total]");
+          if (totalEl) totalEl.textContent = String(data.tips_total);
+          summary.hidden = data.tips_total === 0;
+        }
+        if (toggleBtn) {
+          bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+        }
+        showToast(`已打赏该楼层 +${amount} 铜币，剩余 ${data.balance} 铜币`, "success");
       } catch {
         // handled
+      } finally {
+        tipReply.disabled = false;
       }
       return;
     }
@@ -339,11 +372,46 @@
       const box = document.getElementById("replyQuotePreview");
       if (box) {
         box.classList.remove("d-none");
-        box.classList.add("d-flex");
-        document.getElementById("replyQuoteText").textContent = `正在回复 ${quoteBtn.dataset.author} (#${quoteBtn.dataset.floor}楼)`;
+        const excerpt = (quoteBtn.dataset.excerpt || "").trim();
+        const suffix = excerpt ? `：${excerpt}` : "";
+        document.getElementById("replyQuoteText").textContent = `正在回复 ${quoteBtn.dataset.author} · #${quoteBtn.dataset.floor}楼${suffix}`;
       }
-      document.getElementById("replyTextarea")?.focus();
-      document.getElementById("replyBox")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById("replyBox")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setTimeout(() => document.getElementById("replyTextarea")?.focus(), 180);
+      return;
+    }
+
+    const copyFloorBtn = e.target.closest(".js-copy-floor-link");
+    if (copyFloorBtn) {
+      const floor = copyFloorBtn.dataset.floor;
+      const url = new URL(window.location.href);
+      url.searchParams.set("floor", floor);
+      if (url.searchParams.get("sort") === "author" || url.searchParams.get("sort") === "hot") {
+        url.searchParams.set("sort", "asc");
+      }
+      url.hash = `floor-${floor}`;
+      navigator.clipboard?.writeText(url.toString()).catch(() => {});
+      showToast(`已复制 #${floor}楼 固定链接`, "success");
+      return;
+    }
+
+    // 同页内引用楼层或最佳答案快捷锚点平滑滚动高亮
+    const samePageAnchor = e.target.closest('.forum-reply-quote a[href*="#floor-"], .forum-accepted-anchor[href*="#floor-"]');
+    if (samePageAnchor) {
+      const hashIdx = samePageAnchor.href.indexOf("#floor-");
+      if (hashIdx !== -1) {
+        const targetId = samePageAnchor.href.slice(hashIdx + 1);
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) {
+          e.preventDefault();
+          history.replaceState?.(null, "", `#${targetId}`);
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetEl.classList.remove("is-highlighted");
+          void targetEl.offsetWidth;
+          targetEl.classList.add("is-highlighted");
+          setTimeout(() => targetEl.classList.remove("is-highlighted"), 1800);
+        }
+      }
     }
   });
 
@@ -357,8 +425,14 @@
     e.preventDefault();
     const form = e.currentTarget;
     const threadId = form.dataset.threadId;
-    const content = document.getElementById("replyTextarea").value.trim();
-    if (!content) return;
+    const ta = document.getElementById("replyTextarea");
+    const content = ta?.value.trim() || "";
+    if (!content) {
+      ensureEditorWritable(ta);
+      showToast("请输入回复内容", "warning");
+      ta?.focus();
+      return;
+    }
     try {
       const data = await apiFetch(`/api/v1/threads/${threadId}/replies`, "POST", {
         content,
@@ -379,10 +453,72 @@
     }
   });
 
-  // Poll builder on new_post page
-  document.getElementById("togglePollBuilder")?.addEventListener("change", (e) => {
-    document.getElementById("pollBuilderBox")?.classList.toggle("d-none", !e.target.checked);
-  });
+  // 发帖页折叠式附加项（标签 / 铜币悬赏 / 附加投票）
+  (() => {
+    const syncPostExtraPills = () => {
+      const tagsVal = document.getElementById("editorTags")?.value.trim() || "";
+      const tagsPanel = document.getElementById("postExtraPanel-tags");
+      const tagsBtn = document.querySelector('.js-toggle-post-extra[data-extra="tags"]');
+      const tagsLbl = document.getElementById("postExtraTagsLabel");
+      if (tagsBtn && tagsPanel) {
+        const open = !tagsPanel.classList.contains("d-none");
+        tagsBtn.classList.toggle("active", open || !!tagsVal);
+        if (tagsLbl) tagsLbl.textContent = tagsVal ? "标签已设置" : "添加标签";
+      }
+
+      const bountyVal = Number(document.getElementById("editorBounty")?.value || 0);
+      const bountyPanel = document.getElementById("postExtraPanel-bounty");
+      const bountyBtn = document.querySelector('.js-toggle-post-extra[data-extra="bounty"]');
+      const bountyLbl = document.getElementById("postExtraBountyLabel");
+      if (bountyBtn && bountyPanel) {
+        const open = !bountyPanel.classList.contains("d-none");
+        bountyBtn.classList.toggle("active", open || bountyVal > 0);
+        if (bountyLbl) bountyLbl.textContent = bountyVal > 0 ? `悬赏 ${bountyVal} 币` : "铜币悬赏";
+      }
+
+      const pollChk = document.getElementById("togglePollBuilder");
+      const pollPanel = document.getElementById("postExtraPanel-poll");
+      const pollBtn = document.querySelector('.js-toggle-post-extra[data-extra="poll"]');
+      const pollLbl = document.getElementById("postExtraPollLabel");
+      if (pollBtn && pollPanel && pollChk) {
+        pollBtn.classList.toggle("active", pollChk.checked);
+        if (pollLbl) pollLbl.textContent = pollChk.checked ? "已开启投票" : "附加投票";
+      }
+    };
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".js-toggle-post-extra");
+      if (btn) {
+        const kind = btn.dataset.extra;
+        const panel = document.getElementById(`postExtraPanel-${kind}`);
+        if (!panel) return;
+        const willShow = panel.classList.contains("d-none");
+        panel.classList.toggle("d-none", !willShow);
+        if (kind === "poll") {
+          const chk = document.getElementById("togglePollBuilder");
+          if (chk) chk.checked = willShow;
+        }
+        syncPostExtraPills();
+        if (willShow) {
+          panel.querySelector("input:not([type='checkbox']), select")?.focus();
+        }
+        return;
+      }
+
+      if (e.target.closest(".js-close-post-poll")) {
+        const chk = document.getElementById("togglePollBuilder");
+        const panel = document.getElementById("postExtraPanel-poll");
+        if (chk) chk.checked = false;
+        panel?.classList.add("d-none");
+        syncPostExtraPills();
+      }
+    });
+
+    document.getElementById("editorTags")?.addEventListener("input", syncPostExtraPills);
+    document.getElementById("editorBounty")?.addEventListener("change", syncPostExtraPills);
+    window.syncPostExtraPills = syncPostExtraPills;
+    syncPostExtraPills();
+  })();
 
   document.getElementById("btnAddPollOption")?.addEventListener("click", () => {
     const list = document.getElementById("pollOptionsList");
@@ -424,13 +560,26 @@
     e.preventDefault();
     const form = e.currentTarget;
     const editId = form.dataset.editId;
+    const titleEl = document.getElementById("editorTitle");
+    const contentEl = document.getElementById("editorContent");
     const payload = {
       board_slug: document.getElementById("editorBoard").value,
-      title: document.getElementById("editorTitle").value.trim(),
-      tags: document.getElementById("editorTags").value.trim(),
-      content: document.getElementById("editorContent").value.trim(),
+      title: titleEl?.value.trim() || "",
+      tags: document.getElementById("editorTags")?.value.trim() || "",
+      content: contentEl?.value.trim() || "",
       bounty_coins: Number(document.getElementById("editorBounty")?.value || 0),
     };
+    if (!payload.title) {
+      showToast("请输入主题标题", "warning");
+      titleEl?.focus();
+      return;
+    }
+    if (!payload.content) {
+      ensureEditorWritable(contentEl);
+      showToast("请输入正文内容", "warning");
+      contentEl?.focus();
+      return;
+    }
     const pollEnabled = document.getElementById("togglePollBuilder")?.checked;
     if (!editId && pollEnabled) {
       const pollTitle = document.getElementById("pollTitleInput")?.value.trim() || "";
@@ -568,15 +717,9 @@
     tabBtns.forEach((btn) => btn.addEventListener("click", () => activateSettingsTab(btn.dataset.tab)));
     activateSettingsTab(curTab);
 
-    // 荣耀展台内：展开/收起头衔定制抽屉 + 实时预览与兑换
-    const roleDrawer = document.getElementById("honorRoleDrawer");
+    // 等级与成就分栏：头衔实时预览与兑换
     const roleInput = document.getElementById("settingsCustomRoleInput");
     const rolePreview = document.getElementById("settingsRolePreviewText");
-    document.getElementById("btnToggleRoleEditor")?.addEventListener("click", () => {
-      if (!roleDrawer) return;
-      const hidden = roleDrawer.classList.toggle("d-none");
-      if (!hidden) roleInput?.focus();
-    });
     if (roleInput && rolePreview) {
       const defRole = rolePreview.dataset.default || rolePreview.textContent || "";
       roleInput.addEventListener("input", () => {
@@ -713,6 +856,8 @@
     const btn = e.target.closest(".js-upload-image-btn");
     if (!btn) return;
     activeUploadTargetId = btn.dataset.target;
+    const ta = activeUploadTargetId ? document.getElementById(activeUploadTargetId) : null;
+    ensureEditorWritable(ta);
     sharedFileInput.value = "";
     sharedFileInput.click();
   });
@@ -728,18 +873,38 @@
 
   document.addEventListener("paste", async (e) => {
     const textarea = e.target?.closest?.(".js-md-editor");
-    if (!textarea || !e.clipboardData?.items) return;
+    if (!textarea || !e.clipboardData) return;
     const imgFiles = [];
-    for (const item of e.clipboardData.items) {
+    for (const item of e.clipboardData.items || []) {
       if (item.kind === "file" && item.type.startsWith("image/")) {
         const f = item.getAsFile();
         if (f) imgFiles.push(f);
       }
     }
-    if (!imgFiles.length) return;
-    e.preventDefault();
-    for (const file of imgFiles) {
-      await uploadEditorImageFile(file, textarea);
+    if (imgFiles.length) {
+      e.preventDefault();
+      for (const file of imgFiles) {
+        await uploadEditorImageFile(file, textarea);
+      }
+      return;
+    }
+
+    // 智能粘贴链接：选中文字时直接粘贴 URL 自动包裹为 [文字](URL)
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? 0;
+    if (start !== end) {
+      const selected = textarea.value.slice(start, end);
+      const clipText = (e.clipboardData.getData("text/plain") || "").trim();
+      if (
+        /^https?:\/\/[^\s<>()]+$/i.test(clipText) &&
+        !selected.includes("\n") &&
+        !/^https?:\/\//i.test(selected.trim())
+      ) {
+        e.preventDefault();
+        const mdLink = `[${selected}](${clipText})`;
+        textarea.setRangeText(mdLink, start, end, "end");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     }
   });
 
@@ -986,7 +1151,8 @@
 
   window.ForumCore = { apiFetch, showToast, flashTip, showConfirmModal, csrfToken, escHTML };
 
-  function applyMarkdownFormat(ta, action) {
+  function applyMarkdownFormat(ta, action, extraArg) {
+    ensureEditorWritable(ta);
     const start = ta.selectionStart ?? ta.value.length;
     const end = ta.selectionEnd ?? ta.value.length;
     const selected = ta.value.slice(start, end);
@@ -1035,6 +1201,9 @@
       case "ol":
         prefixLines((i) => `${i + 1}. `, "列表项");
         break;
+      case "task":
+        prefixLines("- [ ] ", "待办事项");
+        break;
       case "code":
         wrap("`", "`", "code");
         break;
@@ -1056,16 +1225,28 @@
           wrap("[", "](https://)", "链接文字");
         }
         break;
+      case "table": {
+        const lead = start > 0 && ta.value[start - 1] !== "\n" ? "\n\n" : "";
+        const tbl = "| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n";
+        ta.setRangeText(lead + tbl, start, end, "end");
+        const colStart = start + lead.length + 2;
+        ta.setSelectionRange(colStart, colStart + 3);
+        break;
+      }
       case "hr": {
         const lead = start > 0 && ta.value[start - 1] !== "\n" ? "\n\n" : "\n";
         ta.setRangeText(`${lead}---\n\n`, start, end, "end");
         break;
       }
       case "hide-reply":
+      case "hide-coin":
       case "hide-coin-10":
       case "hide-coin-30": {
-        const marker = action === "hide-reply" ? ":::reply" : action === "hide-coin-30" ? ":::coin=30" : ":::coin=10";
-        const placeholder = action === "hide-reply" ? "在此输入参与回复后可见的隐藏内容..." : "在此输入支付铜币解锁后可见的隐藏内容（如提取码、详细配置）...";
+        let coins = Number(extraArg) || 10;
+        if (action === "hide-coin-30") coins = 30;
+        coins = Math.max(1, Math.min(1000, Math.round(coins)));
+        const marker = action === "hide-reply" ? ":::reply" : `:::coin=${coins}`;
+        const placeholder = action === "hide-reply" ? "在此输入回复后可见的隐藏内容..." : "在此输入付费解锁后可见的内容...";
         const inner = selected || placeholder;
         const lead = start > 0 && ta.value[start - 1] !== "\n" ? "\n" : "";
         const next = `${lead}${marker}\n${inner}\n:::\n`;
@@ -1219,6 +1400,7 @@
       if (trigger) {
         const ta = document.getElementById(trigger.dataset.target);
         if (!ta) return;
+        ensureEditorWritable(ta);
         const start = ta.selectionStart ?? ta.value.length;
         const end = ta.selectionEnd ?? ta.value.length;
         const needSpace = start > 0 && !/[\s([{"'，。！？；：]/.test(ta.value[start - 1]) ? " " : "";
@@ -1234,28 +1416,398 @@
   })();
 
 
-  // 编辑器快捷键（发帖与回复通用）：Ctrl/Cmd + B 加粗，Ctrl/Cmd + I 斜体
-  document.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const ta = e.target?.closest?.(".js-md-editor");
+  // =========================================================================
+  // 一体化 Markdown 编辑器引擎（默认简洁模式 ↔ 全功能模式 / 分栏预览 / 全屏 / 键盘手感）
+  // =========================================================================
+  function autoResizeEditor(ta) {
     if (!ta) return;
-    const key = e.key.toLowerCase();
-    if (key === "b") {
-      e.preventDefault();
-      applyMarkdownFormat(ta, "bold");
-    } else if (key === "i") {
-      e.preventDefault();
-      applyMarkdownFormat(ta, "italic");
+    const shell = ta.closest("[data-md-shell]");
+    if (shell && (shell.classList.contains("is-fullscreen") || shell.dataset.view === "split" || shell.dataset.view === "preview")) {
+      ta.style.height = "";
+      return;
+    }
+    const minRows = Math.max(2, Number(ta.dataset.minRows || 4));
+    const scope = shell?.dataset.scope || "reply";
+    const minPx = minRows * 24 + 20;
+    const maxPx = scope === "post" ? 560 : 380;
+    ta.style.height = "auto";
+    const nextPx = Math.min(maxPx, Math.max(minPx, ta.scrollHeight + 2));
+    ta.style.height = `${nextPx}px`;
+  }
+
+  function syncEditorShellMeta(shell) {
+    if (!shell) return;
+    const ta = document.getElementById(shell.dataset.target);
+    const countEl = shell.querySelector(".js-md-char-count");
+    if (ta && countEl) {
+      const len = Array.from(ta.value.replace(/\s+/g, "")).length;
+      countEl.textContent = `${len} 字`;
+    }
+    const statusEl = shell.querySelector(".forum-md-status");
+    const clearBtn = shell.querySelector("#btnClearPostDraft");
+    const hasStatus = !!(statusEl?.textContent.trim() || (clearBtn && !clearBtn.classList.contains("d-none")));
+    shell.classList.toggle("has-status", hasStatus);
+  }
+
+  const mdPreviewTimers = new WeakMap();
+  const mdPreviewCache = new WeakMap();
+
+  async function renderShellPreview(shell, force) {
+    if (!shell) return;
+    const ta = document.getElementById(shell.dataset.target);
+    const previewEl = document.getElementById(shell.dataset.preview);
+    if (!ta || !previewEl) return;
+    const md = ta.value.trim();
+    if (!md) {
+      mdPreviewCache.set(shell, "");
+      previewEl.innerHTML = '<div class="text-muted small py-3">输入内容后将在此实时显示渲染预览...</div>';
+      return;
+    }
+    if (!force && mdPreviewCache.get(shell) === md) return;
+    mdPreviewCache.set(shell, md);
+    try {
+      const data = await apiFetch("/api/v1/markdown/preview", "POST", { content: md });
+      if (ta.value.trim() !== md && !force) return;
+      previewEl.innerHTML = data.html || '<span class="text-muted small">暂无内容</span>';
+      highlightCodeBlocks(previewEl);
+    } catch {}
+  }
+
+  function scheduleSplitPreview(shell) {
+    if (!shell || shell.dataset.view !== "split") return;
+    const prev = mdPreviewTimers.get(shell);
+    if (prev) clearTimeout(prev);
+    mdPreviewTimers.set(
+      shell,
+      setTimeout(() => renderShellPreview(shell, false), 260)
+    );
+  }
+
+  async function setEditorView(shell, nextView) {
+    if (!shell) return;
+    const ta = document.getElementById(shell.dataset.target);
+    const previewEl = document.getElementById(shell.dataset.preview);
+    if (!ta || !previewEl) return;
+
+    if (nextView === "split" && window.innerWidth < 768) {
+      nextView = "preview";
+    }
+    if (nextView === "preview" && !ta.value.trim()) {
+      showToast("请先输入内容再预览", "info");
+      return;
+    }
+
+    if (nextView === "preview" || nextView === "split") {
+      await renderShellPreview(shell, true);
+    }
+
+    shell.dataset.view = nextView;
+    ta.classList.toggle("d-none", nextView === "preview");
+    previewEl.classList.toggle("d-none", nextView === "write");
+
+    shell.querySelectorAll(".js-md-set-view").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.view === nextView);
+    });
+    const quickBtn = shell.querySelector(".js-md-quick-preview");
+    if (quickBtn) {
+      const isPrev = nextView === "preview";
+      quickBtn.classList.toggle("active", isPrev);
+      quickBtn.innerHTML = isPrev
+        ? '<i class="bi bi-pencil"></i><span>编辑</span>'
+        : '<i class="bi bi-eye"></i><span>预览</span>';
+    }
+
+    if (nextView === "write") {
+      autoResizeEditor(ta);
+    } else {
+      ta.style.height = "";
+    }
+  }
+
+  function setEditorFullscreen(shell, active) {
+    if (!shell) return;
+    const ta = document.getElementById(shell.dataset.target);
+    shell.classList.toggle("is-fullscreen", active);
+    document.body.classList.toggle("has-md-fullscreen", active);
+    shell.closest(".modal")?.classList.toggle("has-md-fullscreen", active);
+    const fsBtn = shell.querySelector(".js-md-fullscreen");
+    if (fsBtn) {
+      fsBtn.classList.toggle("active", active);
+      fsBtn.title = active ? "退出全屏 (Esc)" : "全屏写作 (Esc 退出)";
+      fsBtn.innerHTML = active ? '<i class="bi bi-fullscreen-exit"></i>' : '<i class="bi bi-arrows-fullscreen"></i>';
+    }
+    if (!active && ta) {
+      autoResizeEditor(ta);
+    }
+    ta?.focus();
+  }
+
+  function applyEditorMode(shell, mode, persist) {
+    if (!shell) return;
+    const nextMode = mode === "full" ? "full" : "compact";
+    shell.dataset.mode = nextMode;
+    const labelEl = shell.querySelector(".js-md-mode-label");
+    if (labelEl) {
+      labelEl.textContent = nextMode === "full" ? "简洁" : "全功能";
+    }
+    if (nextMode === "compact") {
+      if (shell.classList.contains("is-fullscreen")) {
+        setEditorFullscreen(shell, false);
+      }
+      if (shell.dataset.view === "split") {
+        setEditorView(shell, "write");
+      }
+    }
+    syncEditorShellMeta(shell);
+    const ta = document.getElementById(shell.dataset.target);
+    autoResizeEditor(ta);
+
+    if (persist) {
+      const scope = shell.dataset.scope || "reply";
+      try {
+        localStorage.setItem(`kubbs_md_mode_${scope}`, nextMode);
+      } catch {}
+    }
+  }
+
+  function ensureEditorWritable(ta) {
+    if (!ta) return;
+    const shell = ta.closest("[data-md-shell]");
+    if (shell && shell.dataset.view === "preview") {
+      setEditorView(shell, "write");
+    }
+  }
+
+  // 初始化页面上所有 Markdown 编辑器实例
+  document.querySelectorAll("[data-md-shell]").forEach((shell) => {
+    const scope = shell.dataset.scope || "reply";
+    let savedMode = "compact";
+    try {
+      if (localStorage.getItem(`kubbs_md_mode_${scope}`) === "full") {
+        savedMode = "full";
+      }
+    } catch {}
+    applyEditorMode(shell, savedMode, false);
+
+    const ta = document.getElementById(shell.dataset.target);
+    const previewEl = document.getElementById(shell.dataset.preview);
+    if (ta) {
+      ta.addEventListener("input", () => {
+        autoResizeEditor(ta);
+        syncEditorShellMeta(shell);
+        scheduleSplitPreview(shell);
+      });
+      // 分栏模式下按比例联动预览滚动位置
+      ta.addEventListener("scroll", () => {
+        if (shell.dataset.view !== "split" || !previewEl) return;
+        const maxTa = ta.scrollHeight - ta.clientHeight;
+        const maxPv = previewEl.scrollHeight - previewEl.clientHeight;
+        if (maxTa > 0 && maxPv > 0) {
+          previewEl.scrollTop = (ta.scrollTop / maxTa) * maxPv;
+        }
+      });
     }
   });
 
-  // Markdown live preview toggle (new_post & reply box)
+  document.getElementById("editReplyModal")?.addEventListener("shown.bs.modal", () => {
+    const ta = document.getElementById("editReplyContent");
+    const shell = ta?.closest("[data-md-shell]");
+    if (shell) {
+      setEditorView(shell, "write");
+      syncEditorShellMeta(shell);
+    }
+    autoResizeEditor(ta);
+    ta?.focus();
+  });
+
+  document.getElementById("editReplyModal")?.addEventListener("hidden.bs.modal", () => {
+    const shell = document.querySelector("#editReplyModal [data-md-shell]");
+    if (shell?.classList.contains("is-fullscreen")) {
+      setEditorFullscreen(shell, false);
+    }
+  });
+
+  function isInsideCodeFence(text, pos) {
+    const before = text.slice(0, pos);
+    const fences = before.match(/^[ \t]*(?:```|~~~)/gm);
+    return !!(fences && fences.length % 2 === 1);
+  }
+
+  // 编辑器键盘手感增强：Ctrl/Cmd+Enter 提交、Ctrl/Cmd+B/I/K 格式化、列表智能续行、Tab 缩进、Esc 退出全屏
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+
+    if (e.key === "Escape") {
+      const fsShell = document.querySelector(".forum-md-shell.is-fullscreen");
+      const mentionOpen = document.querySelector(".forum-mention-popover:not(.d-none)");
+      const emojiOpen = document.querySelector(".forum-emoji-popover");
+      if (fsShell && !mentionOpen && !emojiOpen) {
+        e.preventDefault();
+        setEditorFullscreen(fsShell, false);
+        return;
+      }
+    }
+
+    const ta = e.target?.closest?.(".js-md-editor");
+    if (!ta) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        ta.closest("form")?.requestSubmit();
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "b") {
+        e.preventDefault();
+        applyMarkdownFormat(ta, "bold");
+        return;
+      }
+      if (key === "i") {
+        e.preventDefault();
+        applyMarkdownFormat(ta, "italic");
+        return;
+      }
+      if (key === "k") {
+        e.preventDefault();
+        applyMarkdownFormat(ta, "link");
+        return;
+      }
+    }
+
+    // 若 @mention 联想浮层正在开启，优先让浮层处理 Enter / Tab
+    if (document.querySelector(".forum-mention-popover:not(.d-none)")) return;
+
+    // 智能列表与引用续行（Enter）
+    if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const start = ta.selectionStart ?? 0;
+      const end = ta.selectionEnd ?? 0;
+      if (start === end && !isInsideCodeFence(ta.value, start)) {
+        const val = ta.value;
+        const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+        const lineEndIdx = val.indexOf("\n", start);
+        const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+        const lineBefore = val.slice(lineStart, start);
+        const lineAfter = val.slice(start, lineEnd);
+
+        const m = lineBefore.match(/^([ \t]*)([-*+]\s+\[[ xX]\]\s+|[-*+]\s+|(\d+)\.\s+|>\s+)(.*)$/);
+        if (m && !lineAfter.trim()) {
+          e.preventDefault();
+          const indent = m[1];
+          const rawPrefix = m[2];
+          const numStr = m[3];
+          const body = m[4];
+          if (!body.trim()) {
+            // 空列表项再按回车：自动清除前缀退出列表
+            ta.setRangeText("", lineStart, lineEnd, "end");
+          } else {
+            let nextPrefix = rawPrefix;
+            if (numStr) {
+              nextPrefix = `${Number(numStr) + 1}. `;
+            } else if (/\[[xX]\]/.test(rawPrefix)) {
+              nextPrefix = rawPrefix.replace(/\[[xX]\]/, "[ ]");
+            }
+            ta.setRangeText(`\n${indent}${nextPrefix}`, start, end, "end");
+          }
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          return;
+        }
+      }
+    }
+
+    // 代码块、列表或选中多行时的 Tab / Shift+Tab 缩进
+    if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const start = ta.selectionStart ?? 0;
+      const end = ta.selectionEnd ?? 0;
+      const val = ta.value;
+      const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+      const curLinePrefix = val.slice(lineStart, start);
+      const shouldIndent =
+        start !== end ||
+        e.shiftKey ||
+        /^[ \t]*([-*+]|\d+\.)\s/.test(val.slice(lineStart)) ||
+        /^[ \t]+$/.test(curLinePrefix) ||
+        isInsideCodeFence(val, start);
+
+      if (shouldIndent) {
+        e.preventDefault();
+        if (start === end && !e.shiftKey) {
+          ta.setRangeText("  ", start, end, "end");
+        } else {
+          const lineEndIdx = val.indexOf("\n", end);
+          const blockEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+          const block = val.slice(lineStart, blockEnd);
+          const lines = block.split("\n");
+          const updated = lines
+            .map((ln) => (e.shiftKey ? ln.replace(/^(?: {1,2}|\t)/, "") : `  ${ln}`))
+            .join("\n");
+          ta.setRangeText(updated, lineStart, blockEnd, "select");
+        }
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+  });
+
+  // Markdown 工具栏点击事件（格式按钮、隐藏块、模式切换、视图切换、全屏、发帖模板）
   document.addEventListener("click", async (e) => {
     const fmtBtn = e.target.closest(".js-md-format");
     if (fmtBtn) {
       const ta = document.getElementById(fmtBtn.dataset.target);
       if (!ta) return;
       applyMarkdownFormat(ta, fmtBtn.dataset.md);
+      const openDrop = fmtBtn.closest(".dropdown-menu");
+      if (openDrop) {
+        const toggle = openDrop.parentElement?.querySelector('[data-bs-toggle="dropdown"]');
+        if (toggle) bootstrap.Dropdown.getInstance(toggle)?.hide();
+      }
+      return;
+    }
+
+    const coinHideBtn = e.target.closest(".js-insert-coin-hide");
+    if (coinHideBtn) {
+      const ta = document.getElementById(coinHideBtn.dataset.target);
+      if (!ta) return;
+      const drop = coinHideBtn.closest(".dropdown-menu");
+      const coinVal = drop?.querySelector(".js-hidden-coin-val")?.value || "10";
+      applyMarkdownFormat(ta, "hide-coin", coinVal);
+      const toggle = drop?.parentElement?.querySelector('[data-bs-toggle="dropdown"]');
+      if (toggle) bootstrap.Dropdown.getInstance(toggle)?.hide();
+      return;
+    }
+
+    const modeBtn = e.target.closest(".js-md-mode-toggle");
+    if (modeBtn) {
+      const shell = modeBtn.closest("[data-md-shell]");
+      if (!shell) return;
+      const next = shell.dataset.mode === "full" ? "compact" : "full";
+      const scope = shell.dataset.scope || "reply";
+      document.querySelectorAll(`[data-md-shell][data-scope="${scope}"]`).forEach((s) => {
+        applyEditorMode(s, next, s === shell);
+      });
+      return;
+    }
+
+    const viewBtn = e.target.closest(".js-md-set-view");
+    if (viewBtn) {
+      const shell = viewBtn.closest("[data-md-shell]");
+      if (shell) await setEditorView(shell, viewBtn.dataset.view || "write");
+      return;
+    }
+
+    const quickPrevBtn = e.target.closest(".js-md-quick-preview");
+    if (quickPrevBtn) {
+      const shell = quickPrevBtn.closest("[data-md-shell]");
+      if (shell) {
+        const next = shell.dataset.view === "preview" ? "write" : "preview";
+        await setEditorView(shell, next);
+      }
+      return;
+    }
+
+    const fsBtn = e.target.closest(".js-md-fullscreen");
+    if (fsBtn) {
+      const shell = fsBtn.closest("[data-md-shell]");
+      if (shell) setEditorFullscreen(shell, !shell.classList.contains("is-fullscreen"));
       return;
     }
 
@@ -1267,6 +1819,7 @@
       const titleHint = tplBtn.dataset.titleHint || "";
       if (!ta || !content) return;
       const fill = () => {
+        ensureEditorWritable(ta);
         ta.value = content;
         ta.dispatchEvent(new Event("input", { bubbles: true }));
         ta.focus();
@@ -1289,55 +1842,24 @@
       return;
     }
 
-    const toggleBtn = e.target.closest(".js-md-preview-toggle");
-    if (toggleBtn) {
-      const srcEl = document.getElementById(toggleBtn.dataset.source);
-      const previewEl = document.getElementById(toggleBtn.dataset.preview);
-      if (!srcEl || !previewEl) return;
-      const iconOnly = toggleBtn.dataset.iconOnly === "1";
-      const showingPreview = !previewEl.classList.contains("d-none");
-      if (showingPreview) {
-        previewEl.classList.add("d-none");
-        srcEl.classList.remove("d-none");
-        toggleBtn.classList.remove("active");
-        toggleBtn.title = "实时预览";
-        toggleBtn.innerHTML = iconOnly ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye me-1"></i>预览';
-        return;
-      }
-      const md = srcEl.value.trim();
-      if (!md) {
-        showToast("请先输入内容再预览", "info");
-        return;
-      }
-      toggleBtn.disabled = true;
-      try {
-        const data = await apiFetch("/api/v1/markdown/preview", "POST", { content: md });
-        previewEl.innerHTML = data.html || '<span class="text-muted small">暂无内容</span>';
-        highlightCodeBlocks(previewEl);
-        srcEl.classList.add("d-none");
-        previewEl.classList.remove("d-none");
-        toggleBtn.classList.add("active");
-        toggleBtn.title = "返回编辑";
-        toggleBtn.innerHTML = iconOnly ? '<i class="bi bi-pencil"></i>' : '<i class="bi bi-pencil me-1"></i>返回编辑';
-      } catch {
-      } finally {
-        toggleBtn.disabled = false;
-      }
-      return;
-    }
-
     // Follow / unfollow user
     const followUserBtn = e.target.closest(".js-follow-user");
     if (followUserBtn) {
       const uname = followUserBtn.dataset.username;
       try {
         const data = await apiFetch(`/api/v1/users/${encodeURIComponent(uname)}/follow`, "POST");
-        followUserBtn.className = `btn btn-sm ${data.followed ? "forum-btn-primary" : "forum-btn-ghost"} ${followUserBtn.classList.contains("flex-grow-1") ? "flex-grow-1" : ""} js-follow-user`;
-        followUserBtn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
+        document.querySelectorAll(`.js-follow-user[data-username="${CSS.escape(uname)}"]`).forEach((btn) => {
+          btn.className = `btn btn-sm ${data.followed ? "forum-btn-primary" : "forum-btn-ghost"} ${btn.classList.contains("flex-grow-1") ? "flex-grow-1" : ""} js-follow-user`;
+          btn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
+        });
         const cntEl = document.getElementById("profileFollowersCount");
         if (cntEl && typeof data.followers_count === "number") {
           cntEl.textContent = String(data.followers_count);
         }
+        document.querySelectorAll(`[data-card-followers="${CSS.escape(uname)}"]`).forEach((el) => {
+          if (typeof data.followers_count === "number") el.textContent = String(data.followers_count);
+        });
+        window.ForumUserCardCache?.updateFollow(uname, data.followed, data.followers_count);
         showToast(data.followed ? `已关注 ${uname}` : `已取消关注 ${uname}`, "success");
       } catch {}
       return;
@@ -1409,9 +1931,15 @@
         if (saved && (saved.title || saved.content)) {
           if (titleEl && !titleEl.value && saved.title) titleEl.value = saved.title;
           if (contentEl && !contentEl.value && saved.content) contentEl.value = saved.content;
-          if (tagsEl && !tagsEl.value && saved.tags) tagsEl.value = saved.tags;
+          if (tagsEl && !tagsEl.value && saved.tags) {
+            tagsEl.value = saved.tags;
+            document.getElementById("postExtraPanel-tags")?.classList.remove("d-none");
+            window.syncPostExtraPills?.();
+          }
           if (statusEl) statusEl.textContent = "已恢复上次未发布草稿";
           clearBtn?.classList.remove("d-none");
+          autoResizeEditor(contentEl);
+          syncEditorShellMeta(contentEl?.closest("[data-md-shell]"));
         }
       } catch {}
 
@@ -1419,15 +1947,18 @@
         const title = titleEl?.value || "";
         const content = contentEl?.value || "";
         const tags = tagsEl?.value || "";
+        const shell = contentEl?.closest("[data-md-shell]");
         if (!title.trim() && !content.trim()) {
           localStorage.removeItem(DRAFT_KEY);
           clearBtn?.classList.add("d-none");
           if (statusEl) statusEl.textContent = "";
+          syncEditorShellMeta(shell);
           return;
         }
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, content, tags, ts: Date.now() }));
         if (statusEl) statusEl.textContent = "草稿已自动保存";
         clearBtn?.classList.remove("d-none");
+        syncEditorShellMeta(shell);
       };
 
       titleEl?.addEventListener("input", savePostDraft);
@@ -1437,17 +1968,21 @@
       clearBtn?.addEventListener("click", () => {
         localStorage.removeItem(DRAFT_KEY);
         if (titleEl) titleEl.value = "";
+        const shell = contentEl?.closest("[data-md-shell]");
         if (contentEl) {
           contentEl.value = "";
-          contentEl.classList.remove("d-none");
         }
-        if (tagsEl) tagsEl.value = "";
-        const previewEl = document.getElementById("editorPreviewBox");
-        if (previewEl) previewEl.classList.add("d-none");
-        const toggleBtn = postForm.querySelector(".js-md-preview-toggle");
-        if (toggleBtn) toggleBtn.innerHTML = '<i class="bi bi-eye me-1"></i>实时预览';
+        if (tagsEl) {
+          tagsEl.value = "";
+          window.syncPostExtraPills?.();
+        }
         if (statusEl) statusEl.textContent = "";
         clearBtn.classList.add("d-none");
+        if (shell) {
+          setEditorView(shell, "write");
+          syncEditorShellMeta(shell);
+        }
+        autoResizeEditor(contentEl);
         showToast("已清空本地草稿", "info");
       });
     }
@@ -1458,19 +1993,23 @@
       const DRAFT_KEY = `kubbs_draft_reply_${tid}`;
       const ta = document.getElementById("replyTextarea");
       const hint = document.getElementById("replyDraftHint");
+      const shell = ta?.closest("[data-md-shell]");
       const saved = localStorage.getItem(DRAFT_KEY);
       if (ta && saved && !ta.value) {
         ta.value = saved;
-        if (hint) hint.textContent = "已恢复上次回复草稿";
+        if (hint) hint.textContent = "已恢复回复草稿";
+        autoResizeEditor(ta);
+        syncEditorShellMeta(shell);
       }
       ta?.addEventListener("input", () => {
         if (ta.value.trim()) {
           localStorage.setItem(DRAFT_KEY, ta.value);
-          if (hint) hint.textContent = "回复草稿已自动保存";
+          if (hint) hint.textContent = "草稿已自动保存";
         } else {
           localStorage.removeItem(DRAFT_KEY);
-          if (hint) hint.textContent = "支持自动暂存草稿";
+          if (hint) hint.textContent = "";
         }
+        syncEditorShellMeta(shell);
       });
     }
   })();
@@ -1572,7 +2111,7 @@
         title: replyID > 0 ? "采纳为最佳答案" : "取消最佳答案",
         message:
           replyID > 0
-            ? "确定要将该楼层采纳为最佳答案吗？该回答将置顶高亮展示，并向答主发放系统奖励。"
+            ? "确定要将该楼层采纳为最佳答案吗？该楼层将在回复列表中标记为最佳答案，并向答主发放系统奖励。"
             : "确定要取消当前的最佳答案标记吗？",
         confirmText: replyID > 0 ? "确认采纳" : "确认取消",
         danger: false,
@@ -1591,8 +2130,14 @@
   document.getElementById("editReplyForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = document.getElementById("editReplyId").value;
-    const content = document.getElementById("editReplyContent").value.trim();
-    if (!content) return;
+    const ta = document.getElementById("editReplyContent");
+    const content = ta?.value.trim() || "";
+    if (!content) {
+      ensureEditorWritable(ta);
+      showToast("回复内容不能为空", "warning");
+      ta?.focus();
+      return;
+    }
     try {
       await apiFetch(`/api/v1/replies/${id}`, "PUT", { content });
       bootstrap.Modal.getInstance(document.getElementById("editReplyModal"))?.hide();
@@ -1808,19 +2353,8 @@
     });
   })();
 
-  // Claim daily community task, equip achievement, pin profile thread
+  // Equip achievement, pin profile thread
   document.addEventListener("click", async (e) => {
-    const claimBtn = e.target.closest(".js-claim-task");
-    if (claimBtn) {
-      const code = claimBtn.dataset.code || "";
-      try {
-        const res = await apiFetch("/api/v1/tasks/claim", "POST", { code });
-        flashTip(`任务奖励已领取：+${res.reward_coins} 铜币、+${res.reward_rep} 威望`, "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
     const achCard = e.target.closest(".js-equip-achievement");
     if (achCard) {
       const code = achCard.dataset.code || "";
@@ -1906,11 +2440,7 @@
         e.stopPropagation();
         const ta = document.getElementById(activeTargetId);
         if (ta) {
-          // If preview mode is currently active, switch back to textarea
-          if (ta.classList.contains("d-none")) {
-            const previewToggle = ta.closest("form")?.querySelector(".js-md-preview-toggle");
-            previewToggle?.click();
-          }
+          ensureEditorWritable(ta);
           const emoji = emojiBtn.dataset.emoji || "";
           const start = ta.selectionStart ?? ta.value.length;
           const end = ta.selectionEnd ?? ta.value.length;
@@ -1929,5 +2459,202 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && activePopover) closePopover();
     });
+  })();
+
+  // Click-only user profile popover card on reply list avatars & usernames
+  (() => {
+    const cache = new Map();
+    let cardEl = null;
+    let activeTrigger = null;
+    let reqSeq = 0;
+
+    window.ForumUserCardCache = {
+      updateFollow(username, followed, followersCount) {
+        const item = cache.get(username);
+        if (item) {
+          item.is_following = Boolean(followed);
+          if (typeof followersCount === "number") item.followers_count = followersCount;
+        }
+      },
+    };
+
+    function closeCard(restoreFocus = false) {
+      if (cardEl) {
+        cardEl.remove();
+        cardEl = null;
+      }
+      if (restoreFocus && activeTrigger) {
+        activeTrigger.focus({ preventScroll: true });
+      }
+      activeTrigger = null;
+    }
+
+    function positionCard(trigger) {
+      if (!cardEl || !trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      const cardW = cardEl.offsetWidth || 312;
+      const cardH = cardEl.offsetHeight || 250;
+      const margin = 12;
+
+      let left = rect.left + scrollX;
+      const maxLeft = scrollX + document.documentElement.clientWidth - cardW - margin;
+      if (left > maxLeft) left = Math.max(scrollX + margin, maxLeft);
+
+      let top = rect.bottom + scrollY + 8;
+      const viewportBottom = scrollY + window.innerHeight;
+      if (top + cardH > viewportBottom - margin && rect.top - cardH - 8 > margin) {
+        top = rect.top + scrollY - cardH - 8;
+      }
+
+      cardEl.style.left = `${Math.round(left)}px`;
+      cardEl.style.top = `${Math.round(top)}px`;
+    }
+
+    function renderCardBadges(d) {
+      const parts = [];
+      if (d.role_title) {
+        const icon = d.role_tag_icon ? `<i class="bi ${escHTML(d.role_tag_icon)}"></i>` : "";
+        parts.push(`<span class="forum-role-tag ${escHTML(d.role_tag_class || "")}">${icon}<span>${escHTML(d.role_title)}</span></span>`);
+      }
+      if (d.level_label) {
+        const lvIcon = d.level_badge_icon ? `<i class="bi ${escHTML(d.level_badge_icon)} me-1"></i>` : "";
+        parts.push(`<span class="forum-lv-badge ${escHTML(d.level_badge_class || "")}">${lvIcon}${escHTML(d.level_label)}</span>`);
+      }
+      if (d.medal && d.medal.name) {
+        let iconHTML = "";
+        if (d.medal.show_icon) {
+          let inner = `<span>${escHTML(d.medal.icon)}</span>`;
+          if (d.medal.icon_type === "image") {
+            inner = `<img src="${escHTML(d.medal.icon)}" alt="">`;
+          } else if (d.medal.icon_type === "bi") {
+            inner = `<i class="bi ${escHTML(d.medal.icon)}"></i>`;
+          }
+          iconHTML = `<span class="forum-medal-pill-icon">${inner}</span>`;
+        }
+        const tip = d.medal.description ? `${d.medal.name}：${d.medal.description}` : d.medal.name;
+        parts.push(`<span class="forum-medal-pill ${escHTML(d.medal.badge_class || "")}" title="${escHTML(tip)}">${iconHTML}<span>${escHTML(d.medal.name)}</span></span>`);
+      }
+      return parts.join("");
+    }
+
+    function renderCardInner(d) {
+      const profileURL = `/u/${encodeURIComponent(d.username)}`;
+      const dmURL = `/notifications?tab=messages&to=${encodeURIComponent(d.username)}`;
+      const bioHTML = d.bio
+        ? `<p class="forum-user-card-bio">${escHTML(d.bio)}</p>`
+        : `<p class="forum-user-card-bio text-muted">这位坛友很低调，暂未填写个人简介。</p>`;
+
+      let actionsHTML = "";
+      if (d.is_self) {
+        actionsHTML = `
+          <a href="${profileURL}" class="btn btn-sm forum-btn-primary">我的主页</a>
+          <a href="/settings" class="btn btn-sm forum-btn-ghost">账号设置</a>`;
+      } else {
+        const followCls = d.is_following ? "forum-btn-primary" : "forum-btn-ghost";
+        const followText = d.is_following ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
+        actionsHTML = `
+          <button type="button" class="btn btn-sm ${followCls} js-follow-user" data-username="${escHTML(d.username)}">${followText}</button>
+          <a href="${dmURL}" class="btn btn-sm forum-btn-ghost">发私信</a>
+          <a href="${profileURL}" class="btn btn-sm forum-btn-ghost" title="访问个人主页" aria-label="访问个人主页" style="flex:0 0 auto;padding-inline:10px;"><i class="bi bi-box-arrow-up-right"></i></a>`;
+      }
+
+      return `
+        <div class="forum-user-card-cover" style="background-image:url('${escHTML(d.cover_url)}');background-position:center ${Number(d.cover_pos_y ?? 50)}%;">
+          <button type="button" class="forum-user-card-close js-close-user-card" aria-label="关闭名片"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="forum-user-card-body">
+          <div class="forum-user-card-top">
+            <a href="${profileURL}">
+              <img src="${escHTML(d.avatar_url)}" alt="${escHTML(d.username)}" class="forum-user-card-avatar">
+            </a>
+            <span class="forum-user-card-no">No.${Number(d.id || 0)}</span>
+          </div>
+          <a href="${profileURL}" class="forum-user-card-name">${escHTML(d.username)}</a>
+          <div class="forum-user-card-badges">${renderCardBadges(d)}</div>
+          ${bioHTML}
+          <div class="forum-user-card-joined">加入于 ${escHTML(d.joined_at || "")}</div>
+          <div class="forum-user-card-stats">
+            <div><div class="forum-user-card-stat-val">${Number(d.threads_count || 0)}</div><div class="forum-user-card-stat-lbl">主题</div></div>
+            <div><div class="forum-user-card-stat-val">${Number(d.replies_count || 0)}</div><div class="forum-user-card-stat-lbl">回复</div></div>
+            <div><div class="forum-user-card-stat-val" data-card-followers="${escHTML(d.username)}">${Number(d.followers_count || 0)}</div><div class="forum-user-card-stat-lbl">粉丝</div></div>
+            <div><div class="forum-user-card-stat-val">${Number(d.reputation || 0)}</div><div class="forum-user-card-stat-lbl">威望</div></div>
+          </div>
+          <div class="forum-user-card-actions">${actionsHTML}</div>
+        </div>`;
+    }
+
+    document.addEventListener("click", async (e) => {
+      if (e.target.closest(".js-close-user-card")) {
+        closeCard(true);
+        return;
+      }
+
+      const trigger = e.target.closest(".js-user-card-trigger");
+      if (trigger) {
+        // 保留按住 Cmd/Ctrl/Shift 或鼠标中键新标签打开主页的原生浏览器体验
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (cardEl && activeTrigger === trigger) {
+          closeCard(false);
+          return;
+        }
+
+        const username = (trigger.dataset.username || "").trim();
+        if (!username) return;
+
+        closeCard(false);
+        activeTrigger = trigger;
+
+        const pop = document.createElement("div");
+        pop.className = "forum-user-popover";
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", `${username} 的个人信息卡片`);
+
+        if (cache.has(username)) {
+          pop.innerHTML = renderCardInner(cache.get(username));
+          document.body.appendChild(pop);
+          cardEl = pop;
+          positionCard(trigger);
+          return;
+        }
+
+        pop.innerHTML = `<div class="p-4 text-center text-muted small"><div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>正在加载名片...</div>`;
+        document.body.appendChild(pop);
+        cardEl = pop;
+        positionCard(trigger);
+
+        const seq = ++reqSeq;
+        try {
+          const data = await apiFetch(`/api/v1/users/${encodeURIComponent(username)}/card`, "GET");
+          cache.set(username, data);
+          if (seq !== reqSeq || !cardEl || activeTrigger !== trigger) return;
+          cardEl.innerHTML = renderCardInner(data);
+          positionCard(trigger);
+        } catch {
+          if (seq === reqSeq) closeCard(false);
+        }
+        return;
+      }
+
+      if (cardEl && !e.target.closest(".forum-user-popover")) {
+        closeCard(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && cardEl) {
+        closeCard(true);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (cardEl && activeTrigger) positionCard(activeTrigger);
+    }, { passive: true });
   })();
 })();

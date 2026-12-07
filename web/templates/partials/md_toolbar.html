@@ -1,62 +1,107 @@
 {{ define "md_toolbar.html" }}
-<div class="forum-editor-toolbar d-flex flex-wrap justify-content-between align-items-center gap-1">
-  <div class="d-flex flex-wrap align-items-center gap-1 position-relative">
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="heading" title="二级标题" aria-label="二级标题"><i class="bi bi-type-h2"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="bold" title="加粗 (Ctrl/⌘+B)" aria-label="加粗"><i class="bi bi-type-bold"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="italic" title="斜体 (Ctrl/⌘+I)" aria-label="斜体"><i class="bi bi-type-italic"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="strike" title="删除线" aria-label="删除线"><i class="bi bi-type-strikethrough"></i></button>
-    <span class="forum-tb-sep" aria-hidden="true"></span>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="quote" title="引用" aria-label="引用"><i class="bi bi-quote"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="ul" title="无序列表" aria-label="无序列表"><i class="bi bi-list-ul"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="ol" title="有序列表" aria-label="有序列表"><i class="bi bi-list-ol"></i></button>
-    <span class="forum-tb-sep" aria-hidden="true"></span>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="code" title="行内代码" aria-label="行内代码"><i class="bi bi-code"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="codeblock" title="代码块" aria-label="代码块"><i class="bi bi-code-square"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="link" title="插入链接" aria-label="插入链接"><i class="bi bi-link-45deg"></i></button>
-    <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .Target }}" data-md="hr" title="分割线" aria-label="分割线"><i class="bi bi-hr"></i></button>
-    <span class="forum-tb-sep" aria-hidden="true"></span>
-    <button type="button" class="forum-tb-btn js-emoji-toggle" data-target="{{ .Target }}" title="插入表情" aria-label="插入表情"><i class="bi bi-emoji-smile"></i></button>
-    <button type="button" class="forum-tb-btn js-mention-btn" data-target="{{ .Target }}" title="提及用户 (@用户名)" aria-label="提及用户"><i class="bi bi-at"></i></button>
-    <button type="button" class="forum-tb-btn js-upload-image-btn" data-target="{{ .Target }}" title="上传图片（支持 Ctrl+V 粘贴截图与拖拽上传）" aria-label="上传图片"><i class="bi bi-image"></i></button>
-    {{ if .AllowHidden }}
-    <span class="forum-tb-sep" aria-hidden="true"></span>
-    <div class="dropdown d-inline-block">
-      <button type="button" class="forum-tb-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="插入隐藏内容（回复可见 / 铜币可见）" aria-label="插入隐藏内容">
-        <i class="bi bi-eye-slash"></i>
-      </button>
-      <ul class="dropdown-menu shadow-sm small">
-        <li>
-          <button type="button" class="dropdown-item js-md-format" data-target="{{ .Target }}" data-md="hide-reply">
-            <i class="bi bi-chat-dots text-primary me-2"></i>插入「回复可见」内容块
+<div class="forum-md-shell"
+     data-md-shell
+     data-scope="{{ if .Scope }}{{ .Scope }}{{ else }}reply{{ end }}"
+     data-mode="compact"
+     data-view="write"
+     data-target="{{ .ID }}"
+     data-preview="{{ .PreviewID }}">
+  <div class="forum-md-bar">
+    <div class="forum-md-tools">
+      <div class="forum-md-full-only">
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="heading" title="二级标题" aria-label="二级标题"><i class="bi bi-type-h2"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="bold" title="加粗 (Ctrl/⌘+B)" aria-label="加粗"><i class="bi bi-type-bold"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="italic" title="斜体 (Ctrl/⌘+I)" aria-label="斜体"><i class="bi bi-type-italic"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="strike" title="删除线" aria-label="删除线"><i class="bi bi-type-strikethrough"></i></button>
+        <span class="forum-tb-sep" aria-hidden="true"></span>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="quote" title="引用" aria-label="引用"><i class="bi bi-quote"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="ul" title="无序列表" aria-label="无序列表"><i class="bi bi-list-ul"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="ol" title="有序列表" aria-label="有序列表"><i class="bi bi-list-ol"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="task" title="任务清单" aria-label="任务清单"><i class="bi bi-check2-square"></i></button>
+        <span class="forum-tb-sep" aria-hidden="true"></span>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="code" title="行内代码" aria-label="行内代码"><i class="bi bi-code"></i></button>
+      </div>
+
+      <!-- 简洁模式与全功能模式常驻高频项 -->
+      <button type="button" class="forum-tb-btn js-upload-image-btn" data-target="{{ .ID }}" title="上传图片（支持粘贴截图与拖拽）" aria-label="上传图片"><i class="bi bi-image"></i></button>
+      <div class="position-relative d-inline-flex">
+        <button type="button" class="forum-tb-btn js-emoji-toggle" data-target="{{ .ID }}" title="插入表情" aria-label="插入表情"><i class="bi bi-emoji-smile"></i></button>
+      </div>
+      <button type="button" class="forum-tb-btn js-mention-btn" data-target="{{ .ID }}" title="提及用户 (@用户名)" aria-label="提及用户"><i class="bi bi-at"></i></button>
+      <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="codeblock" title="插入代码块" aria-label="代码块"><i class="bi bi-code-square"></i></button>
+
+      <div class="forum-md-full-only">
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="link" title="插入链接 (Ctrl/⌘+K)" aria-label="插入链接"><i class="bi bi-link-45deg"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="table" title="插入表格" aria-label="插入表格"><i class="bi bi-table"></i></button>
+        <button type="button" class="forum-tb-btn js-md-format" data-target="{{ .ID }}" data-md="hr" title="分割线" aria-label="分割线"><i class="bi bi-hr"></i></button>
+        {{ if .AllowHidden }}
+        <span class="forum-tb-sep" aria-hidden="true"></span>
+        <div class="dropdown d-inline-flex">
+          <button type="button" class="forum-tb-btn dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="插入隐藏内容" aria-label="插入隐藏内容">
+            <i class="bi bi-eye-slash"></i>
           </button>
-        </li>
-        <li>
-          <button type="button" class="dropdown-item js-md-format" data-target="{{ .Target }}" data-md="hide-coin-10">
-            <i class="bi bi-coin text-warning me-2"></i>插入「10 铜币解锁」内容块
-          </button>
-        </li>
-        <li>
-          <button type="button" class="dropdown-item js-md-format" data-target="{{ .Target }}" data-md="hide-coin-30">
-            <i class="bi bi-coin text-warning me-2"></i>插入「30 铜币解锁」内容块
-          </button>
-        </li>
-      </ul>
+          <div class="dropdown-menu p-2 shadow-sm small" style="min-width:216px;">
+            <button type="button" class="dropdown-item rounded px-2 py-1 js-md-format" data-target="{{ .ID }}" data-md="hide-reply">
+              <i class="bi bi-chat-dots text-primary me-2"></i>回复可见内容块
+            </button>
+            <hr class="dropdown-divider my-2">
+            <div class="px-2 pb-1">
+              <div class="text-muted mb-1" style="font-size:11.5px;">铜币解锁内容块（1~1000 币）</div>
+              <div class="input-group input-group-sm">
+                <input type="number" class="form-control forum-num js-hidden-coin-val" min="1" max="1000" value="10" aria-label="解锁铜币数">
+                <span class="input-group-text">币</span>
+                <button type="button" class="btn forum-btn-primary js-insert-coin-hide" data-target="{{ .ID }}">插入</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {{ end }}
+      </div>
     </div>
-    {{ end }}
+
+    <div class="forum-md-actions">
+      <!-- 全功能模式：编辑 / 分栏 / 预览 + 全屏 -->
+      <div class="forum-md-view-group forum-md-full-only" role="group" aria-label="编辑与预览切换">
+        <button type="button" class="forum-md-view-btn active js-md-set-view" data-view="write">编辑</button>
+        <button type="button" class="forum-md-view-btn d-none d-md-inline-flex js-md-set-view" data-view="split">分栏</button>
+        <button type="button" class="forum-md-view-btn js-md-set-view" data-view="preview">预览</button>
+      </div>
+      <button type="button" class="forum-tb-btn forum-md-full-only js-md-fullscreen" title="全屏写作 (Esc 退出)" aria-label="全屏写作">
+        <i class="bi bi-arrows-fullscreen"></i>
+      </button>
+
+      <!-- 简洁模式：轻量预览切换 -->
+      <button type="button" class="forum-md-text-btn forum-md-compact-only js-md-quick-preview" title="预览效果">
+        <i class="bi bi-eye"></i><span>预览</span>
+      </button>
+
+      <!-- 模式切换：简洁 ↔ 全功能 -->
+      <button type="button" class="forum-md-mode-btn js-md-mode-toggle" title="切换简洁 / 全功能编辑器">
+        <i class="bi bi-sliders2"></i><span class="js-md-mode-label">全功能</span>
+      </button>
+    </div>
   </div>
-  <div class="d-flex align-items-center gap-2">
-    {{ if .HintID }}
-    <span class="small text-muted d-none d-sm-inline" id="{{ .HintID }}" style="font-size:11.5px;">{{ .HintText }}</span>
-    {{ end }}
-    <div class="d-flex align-items-center gap-1">
-      <button type="button" class="forum-tb-btn js-md-preview-toggle" data-icon-only="1" data-source="{{ .Target }}" data-preview="{{ .Preview }}" title="实时预览" aria-label="实时预览">
-        <i class="bi bi-eye"></i>
-      </button>
+
+  <div class="forum-md-body">
+    <textarea id="{{ .ID }}"
+              class="form-control forum-editor-textarea js-md-editor"
+              {{ if .ThreadID }}data-thread-id="{{ .ThreadID }}"{{ end }}
+              data-min-rows="{{ if .Rows }}{{ .Rows }}{{ else }}4{{ end }}"
+              rows="{{ if .Rows }}{{ .Rows }}{{ else }}4{{ end }}"
+              placeholder="{{ .Placeholder }}">{{ .Value }}</textarea>
+    <div id="{{ .PreviewID }}" class="forum-md-preview forum-post-content {{ if .ReplyPreviewClass }}forum-reply-content{{ end }} d-none"></div>
+  </div>
+
+  <div class="forum-md-foot">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+      {{ if .StatusID }}<span class="forum-md-status text-truncate" id="{{ .StatusID }}"></span>{{ end }}
       {{ if .ShowClearDraft }}
-      <button type="button" id="btnClearPostDraft" class="forum-tb-btn text-danger d-none" title="清空本地草稿" aria-label="清空本地草稿">
-        <i class="bi bi-trash3"></i>
-      </button>
+      <button type="button" id="btnClearPostDraft" class="btn btn-link btn-sm p-0 text-danger text-decoration-none d-none" style="font-size:11.5px;">清空草稿</button>
       {{ end }}
+    </div>
+    <div class="d-flex align-items-center gap-3 ms-auto flex-shrink-0">
+      <span class="forum-md-full-only text-muted d-none d-sm-inline" style="font-size:11.5px;">支持粘贴/拖拽传图 · Ctrl+Enter 提交</span>
+      <span class="forum-md-full-only forum-md-chars forum-num js-md-char-count">0 字</span>
     </div>
   </div>
 </div>

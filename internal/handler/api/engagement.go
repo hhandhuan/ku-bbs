@@ -52,24 +52,6 @@ func (h *Handler) RetroCheckIn(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"streak": streak, "balance": balance, "coins_spent": spent})
 }
 
-// ClaimDailyTask 处理领取每日任务奖励的 JSON API 请求。
-func (h *Handler) ClaimDailyTask(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	var req struct {
-		Code string `json:"code" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	coins, rep, balance, err := h.engagementSvc.ClaimDailyTask(c.Request.Context(), user.ID, req.Code)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"reward_coins": coins, "reward_rep": rep, "balance": balance})
-}
-
 // UnlockThreadContent 处理使用铜币解锁主题隐藏内容的 JSON API 请求。
 func (h *Handler) UnlockThreadContent(c *gin.Context) {
 	user := middleware.CurrentUser(c)

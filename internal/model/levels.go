@@ -207,17 +207,3 @@ func (l UserLevel) PerkSummary() string {
 	}
 	return res
 }
-
-// AvatarFrameClass 为高等级用户（LV6 及以上）返回对应的荣誉头像框 CSS 类名。
-func (u User) AvatarFrameClass() string {
-	switch lv := u.Level(); {
-	case lv >= 8:
-		return "forum-avatar-frame-gold"
-	case lv == 7:
-		return "forum-avatar-frame-rose"
-	case lv == 6:
-		return "forum-avatar-frame-amber"
-	default:
-		return ""
-	}
-}

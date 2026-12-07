@@ -297,6 +297,8 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 	switch sort {
 	case "desc":
 		rq = rq.Order("floor_num DESC")
+	case "hot":
+		rq = rq.Order("likes_count DESC, tips_total DESC, floor_num ASC")
 	case "author":
 		rq = rq.Where("user_id = ?", t.UserID).Order("floor_num ASC")
 	default:

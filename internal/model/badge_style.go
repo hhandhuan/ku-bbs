@@ -31,12 +31,11 @@ type LevelBadgeConfig struct {
 	CompactName bool   `json:"compact_name"` // 帖内紧凑场景是否一并显示等级称号
 }
 
-// AchievementBadgeConfig 定义全站荣誉成就佩戴徽章的动态视觉样式配置（存储于 site_settings[achievement_badge_style]）。
+// AchievementBadgeConfig 定义全站成就佩戴徽章的视觉样式配置（存储于 site_settings[achievement_badge_style]）。
 type AchievementBadgeConfig struct {
 	Variant  string `json:"variant"`   // soft / outline / solid
 	Shape    string `json:"shape"`     // pill / rounded / square
 	ShowIcon bool   `json:"show_icon"` // 是否展示成就图标
-	Shimmer  bool   `json:"shimmer"`   // 鎏金成就微弱流光开关（默认关闭）
 }
 
 var (
@@ -95,7 +94,6 @@ func DefaultAchievementBadgeConfig() AchievementBadgeConfig {
 		Variant:  "soft",
 		Shape:    "pill",
 		ShowIcon: true,
-		Shimmer:  false,
 	}
 }
 
@@ -181,7 +179,7 @@ func formatLevelBadgeClass(tone string) string {
 	return strings.Join(parts, " ")
 }
 
-// BadgeClass 返回成就佩戴徽章的完整 CSS 类名（配色 + 风格 + 形态 + 流光开关）。
+// BadgeClass 返回成就佩戴徽章的完整 CSS 类名（配色 + 风格 + 形态）。
 func (a Achievement) BadgeClass() string {
 	cfg := ActiveAchievementBadgeConfig()
 	tone := a.Tone
@@ -195,9 +193,6 @@ func (a Achievement) BadgeClass() string {
 	if cfg.Shape != "" && cfg.Shape != "pill" {
 		parts = append(parts, "medal-shape-"+cfg.Shape)
 	}
-	if cfg.Shimmer && tone == "medal-gold" {
-		parts = append(parts, "medal-shimmer")
-	}
 	return strings.Join(parts, " ")
 }
 
@@ -206,13 +201,12 @@ func (a Achievement) ShowBadgeIcon() bool {
 	return ActiveAchievementBadgeConfig().ShowIcon
 }
 
-// RoleTagConfig 定义全站自定义头衔的动态视觉样式配置（存储于 shop_items[custom_role].config_json）。
+// RoleTagConfig 定义全站自定义头衔的视觉样式配置（存储于 shop_items[custom_role].config_json）。
 type RoleTagConfig struct {
 	StyleMode string `json:"style_mode"` // auto / level / achievement / fixed
 	Tone      string `json:"tone"`       // fixed 模式或默认兜底配色
-	Icon      string `json:"icon"`       // auto / none / bi-*
+	Icon      string `json:"icon"`       // none / auto / bi-*
 	Shape     string `json:"shape"`      // rounded / pill / square
-	Glow      bool   `json:"glow"`       // 是否启用高阶高光质感
 }
 
 // RoleTagOption 描述管理后台自定义头衔样式的单选项。
@@ -223,40 +217,36 @@ type RoleTagOption struct {
 
 // RoleTagModes 管理后台可选的自定义头衔配色联动模式。
 var RoleTagModes = []RoleTagOption{
-	{Value: "auto", Label: "智能联动（管理员 > 成就 > 等级）"},
-	{Value: "level", Label: "仅跟随当前等级色阶"},
-	{Value: "achievement", Label: "优先跟随已佩戴荣誉成就"},
-	{Value: "fixed", Label: "全站统一固定样式"},
+	{Value: "auto", Label: "跟随身份与等级"},
+	{Value: "level", Label: "仅跟随等级色阶"},
+	{Value: "achievement", Label: "跟随佩戴成就"},
+	{Value: "fixed", Label: "统一固定配色"},
 }
 
 // RoleTagTones 管理后台可选的自定义头衔配色方案。
 var RoleTagTones = []BoardToneOption{
-	{Tone: "role-admin", Label: "玫金"},
-	{Tone: "role-gold", Label: "鎏金"},
-	{Tone: "role-amber", Label: "琥珀"},
+	{Tone: "role-admin", Label: "深红"},
+	{Tone: "role-gold", Label: "金色"},
+	{Tone: "role-amber", Label: "橙色"},
 	{Tone: "role-rose", Label: "玫红"},
-	{Tone: "role-purple", Label: "紫韵"},
+	{Tone: "role-purple", Label: "紫色"},
 	{Tone: "role-indigo", Label: "靛蓝"},
-	{Tone: "role-blue", Label: "天蓝"},
+	{Tone: "role-blue", Label: "蓝色"},
 	{Tone: "role-teal", Label: "青绿"},
-	{Tone: "role-green", Label: "翠绿"},
-	{Tone: "role-slate", Label: "冷灰"},
+	{Tone: "role-green", Label: "绿色"},
+	{Tone: "role-slate", Label: "灰色"},
 }
 
 // RoleTagIcons 管理后台可选的自定义头衔前缀图标。
 var RoleTagIcons = []BoardIconOption{
-	{Icon: "auto", Label: "自动匹配"},
 	{Icon: "none", Label: "无图标"},
+	{Icon: "auto", Label: "仅管理员显示盾牌"},
 	{Icon: "bi-tag-fill", Label: "标签"},
-	{Icon: "bi-stars", Label: "星辉"},
-	{Icon: "bi-gem", Label: "宝石"},
 	{Icon: "bi-award-fill", Label: "勋章"},
 	{Icon: "bi-shield-fill-check", Label: "盾牌"},
 	{Icon: "bi-patch-check-fill", Label: "认证"},
-	{Icon: "bi-lightning-fill", Label: "闪电"},
-	{Icon: "bi-fire", Label: "烈焰"},
+	{Icon: "bi-star-fill", Label: "星标"},
 	{Icon: "bi-trophy-fill", Label: "奖杯"},
-	{Icon: "bi-heart-fill", Label: "红心"},
 }
 
 // RoleTagShapes 管理后台可选的自定义头衔边框形态。
@@ -275,10 +265,9 @@ var (
 func DefaultRoleTagConfig() RoleTagConfig {
 	return RoleTagConfig{
 		StyleMode: "auto",
-		Tone:      "role-indigo",
-		Icon:      "auto",
+		Tone:      "role-slate",
+		Icon:      "none",
 		Shape:     "rounded",
-		Glow:      true,
 	}
 }
 
@@ -327,9 +316,6 @@ func ApplyRoleTagConfigJSON(raw json.RawMessage) {
 			if v, ok := m["shape"].(string); ok && v != "" {
 				cfg.Shape = v
 			}
-			if v, ok := m["glow"].(bool); ok {
-				cfg.Glow = v
-			}
 		}
 	}
 	SetRoleTagConfig(cfg)
@@ -373,7 +359,7 @@ func (u User) RoleTagTone() string {
 	}
 }
 
-// RoleTagClass 返回自定义头衔的完整样式类名（配色 + 形态 + 阶梯质感修饰）。
+// RoleTagClass 返回自定义头衔的完整样式类名（配色 + 形态）。
 func (u User) RoleTagClass() string {
 	cfg := ActiveRoleTagConfig()
 	parts := []string{u.RoleTagTone()}
@@ -383,40 +369,20 @@ func (u User) RoleTagClass() string {
 	case "square":
 		parts = append(parts, "role-shape-square")
 	}
-	if cfg.Glow {
-		ach := u.EquippedAchievementDef()
-		lv := u.Level()
-		switch {
-		case cfg.StyleMode == "fixed" || u.IsAdmin || lv >= 7 || (ach != nil && ach.Tone == "medal-gold"):
-			parts = append(parts, "role-tier-high")
-		case lv >= 4 || ach != nil:
-			parts = append(parts, "role-tier-mid")
-		}
-	}
 	return strings.Join(parts, " ")
 }
 
-// RoleTagIcon 根据后台图标配置及身份、佩戴成就与当前等级返回头衔前缀图标类名，隐藏时返回空串。
+// RoleTagIcon 根据后台图标配置返回头衔前缀图标类名，隐藏时返回空串。
 func (u User) RoleTagIcon() string {
 	cfg := ActiveRoleTagConfig()
 	switch cfg.Icon {
-	case "none":
+	case "", "none":
 		return ""
-	case "", "auto":
+	case "auto":
 		if u.IsAdmin {
 			return "bi-shield-fill-check"
 		}
-		if u.EquippedAchievementDef() != nil {
-			return "bi-stars"
-		}
-		lv := u.Level()
-		if lv >= 7 {
-			return "bi-gem"
-		}
-		if lv >= 4 {
-			return "bi-award-fill"
-		}
-		return "bi-tag-fill"
+		return ""
 	default:
 		return cfg.Icon
 	}

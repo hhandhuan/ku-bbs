@@ -38,10 +38,7 @@
     <div class="row g-3">
       <div class="col-lg-7">
         <section class="forum-card h-100">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-card-heading me-1 text-primary"></i>站点标识与 SEO 信息</span>
-            <span class="small text-muted">导航栏标题与搜索引擎收录元信息</span>
-          </div>
+          <div class="forum-card-header fw-semibold">站点标识与 SEO</div>
           <div class="p-3 d-flex flex-column gap-3">
             <div class="row g-3">
               <div class="col-sm-7 js-setting-item" data-keywords="站点名称 标题 论坛名字 site_name">
@@ -67,7 +64,7 @@
             <div class="row g-3">
               <div class="col-sm-6 js-setting-item" data-keywords="页脚 版权 footer 文案">
                 <label for="cfgFooterText" class="form-label small fw-medium mb-1">页脚版权文案</label>
-                <input type="text" id="cfgFooterText" name="footer_text" class="form-control form-control-sm" value="{{ .SiteConfig.FooterText }}" placeholder="KuBBS · 回归纯粹交流的中文社区">
+                <input type="text" id="cfgFooterText" name="footer_text" class="form-control form-control-sm" value="{{ .SiteConfig.FooterText }}" placeholder="© 2026 KuBBS">
               </div>
               <div class="col-sm-6 js-setting-item" data-keywords="icp 备案号 工信部 页脚">
                 <label for="cfgICPNumber" class="form-label small fw-medium mb-1">ICP 备案号 <span class="text-muted fw-normal">（选填）</span></label>
@@ -81,8 +78,8 @@
       <div class="col-lg-5 d-flex flex-column gap-3">
         <section class="forum-card js-setting-item" data-keywords="首页公告 顶部横幅 通知栏 site_announcement">
           <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-megaphone me-1 text-primary"></i>首页顶部公告栏</span>
-            <span class="small text-muted">留空自动收起</span>
+            <span class="fw-semibold">首页顶部公告栏</span>
+            <span class="small text-muted">留空不显示</span>
           </div>
           <div class="p-3">
             <textarea id="cfgSiteAnn" name="site_announcement" class="form-control form-control-sm" rows="3" placeholder="例如：欢迎来到 KuBBS 社区！发帖前请先阅读对应版块置顶版规。">{{ .SiteConfig.SiteAnnouncement }}</textarea>
@@ -91,10 +88,7 @@
         </section>
 
         <section class="forum-card flex-grow-1 js-setting-item" data-keywords="统计代码 head 脚本 umami 百度统计 验证标签 custom_head_html">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-code-slash me-1 text-primary"></i>站长统计与 &lt;head&gt; 注入</span>
-            <span class="small text-muted">全站页面生效</span>
-          </div>
+          <div class="forum-card-header fw-semibold">统计代码与 &lt;head&gt; 注入</div>
           <div class="p-3">
             <textarea id="cfgCustomHead" name="custom_head_html" class="form-control form-control-sm font-monospace" rows="4" placeholder="&lt;script defer src=&quot;https://analytics.example.com/script.js&quot; data-website-id=&quot;...&quot;&gt;&lt;/script&gt;">{{ .SiteConfig.CustomHeadHTML }}</textarea>
             <div class="form-text mt-1" style="font-size:11.5px;">仅限受信任管理员填写（如 Umami / Google Analytics / 搜索引擎站点验证 meta）。</div>
@@ -108,10 +102,7 @@
   <div class="admin-settings-pane d-none" data-pane="brand">
     <div class="d-flex flex-column gap-3">
       <section class="forum-card js-setting-item" data-keywords="网站图标 logo favicon 品牌 导航栏图标 上传">
-        <div class="forum-card-header d-flex justify-content-between align-items-center">
-          <span class="fw-semibold"><i class="bi bi-image me-1 text-primary"></i>品牌图标（Logo 与浏览器 Favicon）</span>
-          <span class="small text-muted">支持内置矢量图标库或自定义上传</span>
-        </div>
+        <div class="forum-card-header fw-semibold">站点图标（Logo 与 Favicon）</div>
         <div class="p-3">
           <input type="hidden" id="cfgSiteLogo" name="site_logo" value="{{ .SiteConfig.SiteLogo }}">
           <input type="hidden" id="cfgSiteFavicon" name="site_favicon" value="{{ .SiteConfig.SiteFavicon }}">
@@ -159,19 +150,16 @@
 
       <div class="row g-3">
         <div class="col-lg-8">
-          <section class="forum-card h-100 js-setting-item" data-keywords="主题配色 色板 风格 青瓷 现代蓝 靛蓝 经典 theme_palette">
-            <div class="forum-card-header d-flex justify-content-between align-items-center">
-              <span class="fw-semibold"><i class="bi bi-swatchbook me-1 text-primary"></i>全站主题色板</span>
-              <span class="small text-muted">点击即可实时预览当前页面配色</span>
-            </div>
+          <section class="forum-card h-100 js-setting-item" data-keywords="主题配色 色板 风格 青绿 蓝色 藏蓝 theme_palette">
+            <div class="forum-card-header fw-semibold">主题配色</div>
             <div class="p-3">
               <input type="hidden" id="cfgThemePalette" name="theme_palette" value="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
               <div class="row g-2" id="adminPalettePicker">
-                <div class="col-6">
+                <div class="col-sm-4">
                   <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if or (eq .SiteConfig.ThemePalette "") (eq .SiteConfig.ThemePalette "warm-teal") }}active{{ end }}" data-palette="warm-teal">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="forum-tone-dot" style="background:#0f766e;"></span>
-                      <span class="small fw-semibold">温润青瓷人文</span>
+                      <span class="small fw-semibold">青绿</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f6f5f1;"></span>
@@ -180,11 +168,11 @@
                     </div>
                   </button>
                 </div>
-                <div class="col-6">
+                <div class="col-sm-4">
                   <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "modern-blue" }}active{{ end }}" data-palette="modern-blue">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="forum-tone-dot" style="background:#2563eb;"></span>
-                      <span class="small fw-semibold">现代通透蓝</span>
+                      <span class="small fw-semibold">蓝色</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f5f7fb;"></span>
@@ -193,24 +181,11 @@
                     </div>
                   </button>
                 </div>
-                <div class="col-6">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "modern-indigo" }}active{{ end }}" data-palette="modern-indigo">
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                      <span class="forum-tone-dot" style="background:#4f46e5;"></span>
-                      <span class="small fw-semibold">极客靛蓝紫</span>
-                    </div>
-                    <div class="d-flex gap-1">
-                      <span class="forum-pal-chip" style="background:#f6f6fb;"></span>
-                      <span class="forum-pal-chip" style="background:#4f46e5;"></span>
-                      <span class="forum-pal-chip" style="background:#818cf8;"></span>
-                    </div>
-                  </button>
-                </div>
-                <div class="col-6">
+                <div class="col-sm-4">
                   <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "classic" }}active{{ end }}" data-palette="classic">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="forum-tone-dot" style="background:#1f5699;"></span>
-                      <span class="small fw-semibold">经典沉稳藏蓝</span>
+                      <span class="small fw-semibold">藏蓝</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f2f4f7;"></span>
@@ -254,90 +229,52 @@
 
   <!-- ==================== Tab 3: 新成员默认项 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="member">
-    <div class="row g-3">
-      <div class="col-lg-7">
-        <section class="forum-card h-100">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-person-plus me-1 text-primary"></i>新注册会员初始资料与资产</span>
-            <span class="small text-muted">仅对保存后新注册的账号生效</span>
-          </div>
-          <div class="p-3 d-flex flex-column gap-3">
-            <div class="row g-3">
-              <div class="col-sm-4 js-setting-item" data-keywords="注册赠送铜币 初始金币 新手福利 register_coins">
-                <label for="cfgRegisterCoins" class="form-label small fw-medium mb-1">注册赠送铜币</label>
-                <div class="input-group input-group-sm">
-                  <input type="number" id="cfgRegisterCoins" name="register_coins" class="form-control forum-num" min="0" max="5000" value="{{ .SiteConfig.RegisterCoins }}" required>
-                  <span class="input-group-text">铜币</span>
-                </div>
-              </div>
-              <div class="col-sm-4 js-setting-item" data-keywords="注册初始威望 新手威望 register_reputation">
-                <label for="cfgRegisterRep" class="form-label small fw-medium mb-1">注册初始威望</label>
-                <div class="input-group input-group-sm">
-                  <input type="number" id="cfgRegisterRep" name="register_reputation" class="form-control forum-num" min="0" max="500" value="{{ .SiteConfig.RegisterReputation }}" required>
-                  <span class="input-group-text">威望</span>
-                </div>
-              </div>
-              <div class="col-sm-4 js-setting-item" data-keywords="默认头衔 新成员称号 注册会员 default_role_title">
-                <label for="cfgDefaultRole" class="form-label small fw-medium mb-1">默认身份头衔</label>
-                <input type="text" id="cfgDefaultRole" name="default_role_title" class="form-control form-control-sm" maxlength="16" value="{{ .SiteConfig.DefaultRoleTitle }}" placeholder="注册会员" required>
-              </div>
-            </div>
-
-            <div class="js-setting-item" data-keywords="默认个人简介 bio 新人介绍 default_user_bio">
-              <label for="cfgDefaultBio" class="form-label small fw-medium mb-1">默认个人简介 <span class="text-muted fw-normal">（留空则无初始简介）</span></label>
-              <input type="text" id="cfgDefaultBio" name="default_user_bio" class="form-control form-control-sm" maxlength="200" value="{{ .SiteConfig.DefaultUserBio }}" placeholder="例如：这位坛友很低调，还没有填写个人简介。">
-            </div>
-
-            <div class="js-setting-item" data-keywords="默认个性签名 帖子小尾巴 signature default_user_signature">
-              <label for="cfgDefaultSig" class="form-label small fw-medium mb-1">默认个性签名 / 帖尾小尾巴 <span class="text-muted fw-normal">（留空则不显示）</span></label>
-              <input type="text" id="cfgDefaultSig" name="default_user_signature" class="form-control form-control-sm" maxlength="200" value="{{ .SiteConfig.DefaultUserSignature }}" placeholder="例如：Sent from {{ .SiteConfig.SiteName }}">
+    <section class="forum-card">
+      <div class="forum-card-header fw-semibold">新注册会员初始资料与资产</div>
+      <div class="p-3 d-flex flex-column gap-3" style="max-width:720px;">
+        <div class="row g-3">
+          <div class="col-sm-4 js-setting-item" data-keywords="注册赠送铜币 初始金币 新手福利 register_coins">
+            <label for="cfgRegisterCoins" class="form-label small fw-medium mb-1">注册赠送铜币</label>
+            <div class="input-group input-group-sm">
+              <input type="number" id="cfgRegisterCoins" name="register_coins" class="form-control forum-num" min="0" max="5000" value="{{ .SiteConfig.RegisterCoins }}" required>
+              <span class="input-group-text">铜币</span>
             </div>
           </div>
-        </section>
+          <div class="col-sm-4 js-setting-item" data-keywords="注册初始威望 新手威望 register_reputation">
+            <label for="cfgRegisterRep" class="form-label small fw-medium mb-1">注册初始威望</label>
+            <div class="input-group input-group-sm">
+              <input type="number" id="cfgRegisterRep" name="register_reputation" class="form-control forum-num" min="0" max="500" value="{{ .SiteConfig.RegisterReputation }}" required>
+              <span class="input-group-text">威望</span>
+            </div>
+          </div>
+          <div class="col-sm-4 js-setting-item" data-keywords="默认头衔 新成员称号 注册会员 default_role_title">
+            <label for="cfgDefaultRole" class="form-label small fw-medium mb-1">默认身份头衔</label>
+            <input type="text" id="cfgDefaultRole" name="default_role_title" class="form-control form-control-sm" maxlength="16" value="{{ .SiteConfig.DefaultRoleTitle }}" placeholder="注册会员" required>
+          </div>
+        </div>
+
+        <div class="js-setting-item" data-keywords="默认个人简介 bio 新人介绍 default_user_bio">
+          <label for="cfgDefaultBio" class="form-label small fw-medium mb-1">默认个人简介 <span class="text-muted fw-normal">（留空不设置）</span></label>
+          <input type="text" id="cfgDefaultBio" name="default_user_bio" class="form-control form-control-sm" maxlength="200" value="{{ .SiteConfig.DefaultUserBio }}" placeholder="留空则无初始简介">
+        </div>
+
+        <div class="js-setting-item" data-keywords="默认个性签名 帖子签名 signature default_user_signature">
+          <label for="cfgDefaultSig" class="form-label small fw-medium mb-1">默认帖子签名 <span class="text-muted fw-normal">（留空不显示）</span></label>
+          <input type="text" id="cfgDefaultSig" name="default_user_signature" class="form-control form-control-sm" maxlength="200" value="{{ .SiteConfig.DefaultUserSignature }}" placeholder="留空则无默认签名">
+        </div>
       </div>
-
-      <div class="col-lg-5">
-        <section class="forum-card h-100">
-          <div class="forum-card-header fw-semibold"><i class="bi bi-eye me-1 text-primary"></i>新会员注册落地实时预览</div>
-          <div class="p-3">
-            <div class="admin-member-preview-card">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <img src="/static/avatars/avatar-1.svg" alt="新会员预览" class="forum-avatar forum-avatar-img">
-                <div class="min-w-0">
-                  <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span class="fw-bold small">新坛友_Demo</span>
-                    <span class="forum-role-tag role-slate" id="previewDefaultRole">{{ if .SiteConfig.DefaultRoleTitle }}{{ .SiteConfig.DefaultRoleTitle }}{{ else }}注册会员{{ end }}</span>
-                  </div>
-                  <div class="small text-muted mt-1">
-                    初始资产：<strong class="text-warning forum-num" id="previewRegCoins">{{ .SiteConfig.RegisterCoins }}</strong> 铜币 · <strong class="text-primary forum-num" id="previewRegRep">{{ .SiteConfig.RegisterReputation }}</strong> 威望
-                  </div>
-                </div>
-              </div>
-              <div class="small text-muted py-2 border-top" id="previewDefaultBio">
-                {{ if .SiteConfig.DefaultUserBio }}{{ .SiteConfig.DefaultUserBio }}{{ else }}（未设置默认简介）{{ end }}
-              </div>
-              <div class="forum-signature mt-1 pt-2" id="previewDefaultSig" style="font-size:12px;">
-                {{ if .SiteConfig.DefaultUserSignature }}—— {{ .SiteConfig.DefaultUserSignature }}{{ else }}（无默认帖尾签名）{{ end }}
-              </div>
-            </div>
-            <div class="small text-muted mt-2" style="font-size:11.5px;">
-              提示：是否允许开放注册与邀请码开关请前往左侧菜单「安全风控」配置。
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
+    </section>
   </div>
 
   <!-- ==================== Tab 4: 铜币与威望规则 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="economy">
     <div class="row g-3">
-      <!-- 左栏：铜币经济矩阵 -->
+      <!-- 左栏：铜币规则 -->
       <div class="col-lg-6">
         <section class="forum-card h-100">
           <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-coin me-1 text-warning"></i>铜币产出与装扮消耗</span>
-            <span class="small text-muted">设为 0 表示关闭该项奖惩</span>
+            <span class="fw-semibold">铜币奖励与消耗</span>
+            <span class="small text-muted">设为 0 关闭</span>
           </div>
           <div class="admin-rule-list">
             <div class="admin-rule-row js-setting-item" data-keywords="发帖奖励铜币 主题金币 post_coins">
@@ -420,13 +357,10 @@
         </section>
       </div>
 
-      <!-- 右栏：威望成长矩阵 -->
+      <!-- 右栏：威望规则 -->
       <div class="col-lg-6">
         <section class="forum-card h-100">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-graph-up-arrow me-1 text-primary"></i>威望成长与晋升节奏</span>
-            <span class="small text-muted">驱动 LV1~LV6 等级晋升</span>
-          </div>
+          <div class="forum-card-header fw-semibold">威望增长规则</div>
           <div class="admin-rule-list">
             <div class="admin-rule-row js-setting-item" data-keywords="每日威望上限 防刷 上限 daily_rep_cap">
               <div>

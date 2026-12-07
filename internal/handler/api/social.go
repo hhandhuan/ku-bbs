@@ -20,6 +20,72 @@ func (h *Handler) SuggestUsers(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"users": list})
 }
 
+// GetUserCard 返回点击用户头像或昵称时弹出的公开个人信息卡片数据。
+func (h *Handler) GetUserCard(c *gin.Context) {
+	ctx := c.Request.Context()
+	target, err := h.authSvc.GetUserByUsername(ctx, c.Param("username"))
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+
+	viewer := middleware.CurrentUser(c)
+	var viewerID uint64
+	if viewer != nil {
+		viewerID = viewer.ID
+	}
+	isSelf := viewerID > 0 && viewerID == target.ID
+	isFollowing, followersCount, _ := h.authSvc.GetFollowStatus(ctx, viewerID, target.ID)
+	threadsCount, repliesCount := h.forumSvc.CountUserContent(ctx, target.ID)
+
+	var medal gin.H
+	if ach := target.EquippedAchievementDef(); ach != nil {
+		iconType := "text"
+		if ach.IsImageIcon() {
+			iconType = "image"
+		} else if ach.IsBootstrapIcon() {
+			iconType = "bi"
+		}
+		desc := ach.Description
+		if desc == "" {
+			desc = ach.MetricSummary()
+		}
+		medal = gin.H{
+			"name":        ach.Name,
+			"description": desc,
+			"badge_class": ach.BadgeClass(),
+			"show_icon":   ach.ShowBadgeIcon(),
+			"icon":        ach.Icon,
+			"icon_type":   iconType,
+		}
+	}
+
+	handler.JSONOk(c, gin.H{
+		"id":                target.ID,
+		"username":          target.Username,
+		"avatar_url":        target.AvatarURL(),
+		"cover_url":         target.CoverURL(),
+		"cover_pos_y":       target.SafeCoverPosY(),
+		"bio":               target.Bio,
+		"signature":         target.Signature,
+		"joined_at":         target.CreatedAt.Format("2006-01-02"),
+		"role_title":        target.RoleTitle,
+		"role_tag_class":    target.RoleTagClass(),
+		"role_tag_icon":     target.RoleTagIcon(),
+		"level_label":       target.LevelLabel(),
+		"level_badge_class": target.LevelBadgeClass(),
+		"level_badge_icon":  target.LevelBadgeIcon(),
+		"medal":             medal,
+		"reputation":        target.Reputation,
+		"threads_count":     threadsCount,
+		"replies_count":     repliesCount,
+		"followers_count":   followersCount,
+		"is_self":           isSelf,
+		"is_following":      isFollowing,
+		"is_logged_in":      viewerID > 0,
+	})
+}
+
 // ToggleFollowUser 处理关注或取消关注指定用户的 JSON API 请求。
 func (h *Handler) ToggleFollowUser(c *gin.Context) {
 	user := middleware.CurrentUser(c)

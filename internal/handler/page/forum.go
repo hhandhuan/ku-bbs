@@ -93,9 +93,6 @@ func (h *Handler) Home(c *gin.Context) {
 	data["CheckinCount"] = checkinCount
 	data["CheckinStreak"] = checkinStreak
 	data["Tags"] = h.forumSvc.GetHotTags(ctx, model.HomeHotTagsLimit)
-	if uid > 0 && h.engagementSvc != nil {
-		data["DailyTasks"] = h.engagementSvc.GetDailyTasks(ctx, uid)
-	}
 
 	c.HTML(http.StatusOK, "front/index.html", data)
 }
@@ -229,7 +226,7 @@ func (h *Handler) Thread(c *gin.Context) {
 	floorParam, _ := strconv.Atoi(c.Query("floor"))
 	replyPage, _ := strconv.Atoi(pageParam)
 	if pageParam == "" && floorParam > 0 {
-		if sort == "author" {
+		if sort == "author" || sort == "hot" {
 			sort = "asc"
 		}
 		replyPage = h.forumSvc.FindReplyPage(ctx, id, uint(floorParam), sort, replyPageSize)

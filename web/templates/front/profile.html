@@ -12,7 +12,7 @@
 
     <div class="p-3 p-md-4 pt-0">
       <div class="forum-profile-head d-flex flex-wrap align-items-end justify-content-between gap-3">
-        <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-lg forum-avatar-img forum-avatar-cover {{ .ProfileUser.AvatarFrameClass }}">
+        <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-lg forum-avatar-img forum-avatar-cover">
         <div class="d-flex gap-2 pb-1">
           {{ if .IsSelf }}
           <a href="/settings" class="btn btn-sm forum-btn-ghost"><i class="bi bi-gear me-1"></i>账号设置</a>
@@ -29,16 +29,14 @@
       <div class="mt-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <h1 class="h5 fw-bold mb-0">{{ .ProfileUser.Username }}</h1>
-          <span class="forum-profile-honor-inline">
-            {{ template "role_tag.html" .ProfileUser }}
-            {{ template "level_badge.html" .ProfileUser }}
-            {{ with .ProfileUser.EquippedAchievementDef }}
-            {{ template "medal_badge.html" . }}
-            {{ end }}
-            {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
-            <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none"><i class="bi bi-stars"></i>本周活跃 #{{ .WeeklyTopRank }}</a>
-            {{ end }}
-          </span>
+          {{ template "role_tag.html" .ProfileUser }}
+          {{ template "level_badge.html" .ProfileUser }}
+          {{ with .ProfileUser.EquippedAchievementDef }}
+          {{ template "medal_badge.html" . }}
+          {{ end }}
+          {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
+          <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none">本周活跃 #{{ .WeeklyTopRank }}</a>
+          {{ end }}
         </div>
         {{ if .ProfileUser.Bio }}
         <p class="text-muted small mb-1 mt-1">{{ .ProfileUser.Bio }}</p>
@@ -82,17 +80,14 @@
   </section>
   {{ end }}
 
-  <!-- 统一荣誉底色区 2 & 3：近半年活跃热力图 & 荣誉成就墙 -->
+  <!-- 近半年活跃热力图 & 社区成就 -->
   <div class="row g-3 mb-3">
     <div class="col-lg-6">
-      <section class="forum-card forum-profile-showcase-card p-3 h-100 d-flex flex-column justify-content-between">
+      <section class="forum-card p-3 h-100 d-flex flex-column justify-content-between">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="small fw-semibold d-flex align-items-center gap-2">
-            <span class="forum-showcase-badge"><i class="bi bi-activity"></i></span>
-            <span>近半年社区活跃度</span>
-          </div>
+          <span class="small fw-semibold">近半年活跃度</span>
           <div class="text-muted" style="font-size:11.5px;">
-            共 <strong class="font-monospace text-body">{{ .Heatmap.TotalCount }}</strong> 次活跃 · <strong class="font-monospace text-body">{{ .Heatmap.ActiveDays }}</strong> 天在线
+            <strong class="font-monospace text-body">{{ .Heatmap.TotalCount }}</strong> 次活跃 · <strong class="font-monospace text-body">{{ .Heatmap.ActiveDays }}</strong> 天在线
           </div>
         </div>
         <div class="forum-heatmap-well">
@@ -112,8 +107,7 @@
             </div>
           </div>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 text-muted" style="font-size:11px;">
-          <span>发帖、回帖与每日签到均计入活跃热力</span>
+        <div class="d-flex justify-content-end align-items-center mt-2 text-muted" style="font-size:11px;">
           <div class="d-flex align-items-center gap-1">
             <span>少</span>
             <span class="forum-heat-cell heat-0"></span>
@@ -128,20 +122,17 @@
     </div>
 
     <div class="col-lg-6">
-      <section class="forum-card forum-profile-showcase-card p-3 h-100">
+      <section class="forum-card p-3 h-100">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <div class="small fw-semibold d-flex align-items-center gap-2">
-            <span class="forum-showcase-badge is-gold"><i class="bi bi-award-fill"></i></span>
-            <span>荣誉成就墙</span>
-          </div>
-          <span class="text-muted" style="font-size:11.5px;">{{ if .IsSelf }}点击已点亮成就可切换随身佩戴{{ else }}社区行为自动点亮{{ end }}</span>
+          <span class="small fw-semibold">社区成就</span>
+          {{ if .IsSelf }}<span class="text-muted" style="font-size:11.5px;">点击已解锁项可切换佩戴</span>{{ end }}
         </div>
         <div class="row g-2">
           {{ range .Achievements }}
           <div class="col-6 col-sm-3">
             <div class="forum-ach-tile {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
                  data-code="{{ if .Equipped }}{{ else }}{{ .Code }}{{ end }}"
-                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁，点击切换佩戴）{{ else }}（未解锁）{{ end }}">
+                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁）{{ else }}（未解锁）{{ end }}">
               {{ if .Equipped }}
               <span class="forum-ach-equipped-tag">佩戴中</span>
               {{ else if not .Unlocked }}

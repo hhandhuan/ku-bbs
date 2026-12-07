@@ -224,8 +224,11 @@ func TestUserStatusHelpers(t *testing.T) {
 
 func TestDefaultSiteConfigFollowsBrandAndTiers(t *testing.T) {
 	cfg := DefaultSiteConfig("极客茶馆")
-	if cfg.DefaultUserSignature != "Sent from 极客茶馆" {
-		t.Fatalf("expected signature to follow brand name, got %q", cfg.DefaultUserSignature)
+	if cfg.FooterText != "© 2026 极客茶馆" {
+		t.Fatalf("expected footer text to follow brand name, got %q", cfg.FooterText)
+	}
+	if cfg.DefaultUserBio != "" || cfg.DefaultUserSignature != "" {
+		t.Fatalf("expected empty default bio and signature, got bio=%q sig=%q", cfg.DefaultUserBio, cfg.DefaultUserSignature)
 	}
 	if cfg.RegisterCoins != 80 || cfg.RegisterReputation != 5 || cfg.DailyRepCap != DefaultDailyRepCap {
 		t.Fatalf("unexpected default onboarding/rep config: %+v", cfg)

@@ -570,10 +570,10 @@ INSERT IGNORE INTO `achievements` (`code`, `name`, `description`, `icon`, `tone`
 ('social_star',    '人气坛友', '拥有至少 5 位社区粉丝',             '/static/medals/medal-life.svg',    'medal-green',  'followers_count', 5,   80, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `ad_slots` (`slot_key`, `variant`, `tag`, `badge`, `headline`, `title`, `description`, `cta_text`, `target_url`, `is_active`, `created_at`, `updated_at`) VALUES
-('home-banner',   'banner', '社区公告',   '',         '',                 '欢迎来到 KuBBS 社区 · 理性交流、友善分享',             '可在后台「广告位管理」自定义本条横幅内容或随时关闭展示。',                   '逛逛版块', '/boards',        0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('sidebar-card',  'card',   '社区推荐',   '积分商城', '铜币兑换专属荣誉', '欢迎体验社区积分商城',                                 '签到、发帖与解答问题赚取铜币，兑换专属勋章、自定义头衔与主页封面。',         '逛逛商城', '/shop',          1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('thread-inline', 'banner', '社区提示',   '',         '',                 '发帖提问可用「铜币悬赏」加速获得解答',                 '遇到棘手问题？开启悬赏后采纳最佳答案将自动打赏给热心成员。',                   '去发帖',   '/new',           1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('board-banner',  'banner', '合作推广',   '',         '',                 '社区版块展示位开放自定义配置',                         '支持版块定向横幅与侧边栏图文展示，后台可随时编辑与启停。',                     '联系站长', '/notifications', 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
+('home-banner',   'banner', '公告', '', '', '社区横幅展示位', '可在后台广告位管理中编辑或启用。', '查看版块', '/boards',        0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('sidebar-card',  'card',   '推荐', '', '', '侧边栏推荐位',   '可在后台广告位管理中编辑或启用。', '了解详情', '/shop',          0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('thread-inline', 'banner', '提示', '', '', '帖内横幅展示位', '可在后台广告位管理中编辑或启用。', '去发帖',   '/new',           0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('board-banner',  'banner', '推广', '', '', '版块横幅展示位', '可在后台广告位管理中编辑或启用。', '了解详情', '/notifications', 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 -- 初始化 RBAC 角色与权限节点
 INSERT IGNORE INTO `roles` (`code`, `name`, `description`, `created_at`) VALUES
@@ -606,7 +606,7 @@ SELECT r.id, p.id, '2026-11-27 00:00:00' FROM `roles` r JOIN `permissions` p
 
 -- 初始化默认超级管理员账号：admin / admin123pass（首次登录后请及时修改密码）
 INSERT IGNORE INTO `users` (`username`, `email`, `password_hash`, `avatar`, `cover`, `cover_pos_y`, `role_title`, `is_admin`, `bio`, `signature`, `coins`, `reputation`, `status`, `created_at`, `updated_at`) VALUES
-('admin', 'admin@kubbs.local', '$2a$10$IlZ2G/H5X3x7kanvSK1jyuR1MtZspypkns2v6.Pkua5S7ZZzKYAPK', '/static/avatars/avatar-1.svg', '/static/covers/cover-p1.jpg', 50, '超级管理员', 1, '社区管理员', '欢迎来到社区', 1000, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
+('admin', 'admin@kubbs.local', '$2a$10$IlZ2G/H5X3x7kanvSK1jyuR1MtZspypkns2v6.Pkua5S7ZZzKYAPK', '/static/avatars/avatar-1.svg', '/static/covers/cover-p1.jpg', 50, '管理员', 1, '', '', 1000, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `user_roles` (`user_id`, `role_id`, `created_at`)
 SELECT u.id, r.id, '2026-11-27 00:00:00' FROM `users` u JOIN `roles` r
@@ -615,10 +615,10 @@ SELECT u.id, r.id, '2026-11-27 00:00:00' FROM `users` u JOIN `roles` r
 -- 初始化默认置顶欢迎主题（幂等写入）
 INSERT IGNORE INTO `threads` (`id`, `board_id`, `user_id`, `title`, `content_md`, `content_html`, `tags_json`, `is_pinned`, `is_digest`, `is_locked`, `views_count`, `replies_count`, `likes_count`, `tips_total`, `last_reply_at`, `bumped_at`, `created_at`, `updated_at`)
 SELECT 1, b.id, u.id,
-       '欢迎来到 KuBBS 社区！新成员使用指南',
-       '## 欢迎加入\n\n很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。\n\n### 快速上手\n- **每日签到**：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。\n- **Markdown 创作**：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 `@用户名` 提醒。\n- **个人空间**：前往「账号设置」自定义头像与主页封面，并在个人主页解锁佩戴荣誉成就。\n\n> 管理员可登录后台 `/admin` 自定义站点名称、版块分类、发帖模板与荣誉成就。',
-       '<h2>欢迎加入</h2><p>很高兴在这里与你相遇！你可以在这里分享技术见解、生活记录、好物评测，或发起问答悬赏与社区投票。</p><h3>快速上手</h3><ul><li><strong>每日签到</strong>：在首页右侧点击签到，连续签到可获额外铜币与威望奖励。</li><li><strong>Markdown 创作</strong>：发帖与回复均支持 GFM 语法、代码块高亮、图片上传与 <code>@用户名</code> 提醒。</li><li><strong>个人空间</strong>：前往「账号设置」自定义头像与主页封面，并在个人主页解锁佩戴荣誉成就。</li></ul><blockquote><p>管理员可登录后台 <code>/admin</code> 自定义站点名称、版块分类、发帖模板与荣誉成就。</p></blockquote>',
-       '["欢迎","指南"]',
+       '社区使用说明',
+       '欢迎加入社区。发帖与回复支持 Markdown 语法、代码块高亮、粘贴上传图片以及 `@用户名` 提及。\n\n管理员可前往后台 `/admin` 配置站点名称、版块分类与发帖模板。',
+       '<p>欢迎加入社区。发帖与回复支持 Markdown 语法、代码块高亮、粘贴上传图片以及 <code>@用户名</code> 提及。</p><p>管理员可前往后台 <code>/admin</code> 配置站点名称、版块分类与发帖模板。</p>',
+       '["公告","说明"]',
        1, 1, 0, 1, 0, 0, 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00', '2026-11-27 00:00:00'
   FROM `boards` b JOIN `users` u
  WHERE b.slug = 'official-news' AND u.username = 'admin';
@@ -626,15 +626,15 @@ SELECT 1, b.id, u.id,
 UPDATE `boards` SET `topics_count` = (SELECT COUNT(*) FROM `threads` WHERE `board_id` = `boards`.`id` AND `deleted_at` IS NULL) WHERE `slug` = 'official-news';
 
 INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `description`, `config_json`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
-('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的专属头衔，全站帖子与主页即时生效。',     '{"min_len":2,"max_len":8,"style_mode":"auto","tone":"role-indigo","icon":"auto","shape":"rounded","glow":true}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('invite_code', '社区注册邀请码', 'bi-ticket-perforated-fill', 'node-green', 100, '生成一枚专属注册邀请码，可分享给好友免审核加入社区。', '{"prefix":"KUBBS"}',         30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('retro_checkin','每日签到补签卡', 'bi-calendar-plus-fill',     'node-teal',  20,  '支持补签近 3 天内漏签日期（每月限用 3 次，不可早于注册日），守护连续签到记录。', '{"max_days_ago":3,"monthly_limit":3}', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
+('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的身份头衔。',     '{"min_len":2,"max_len":8,"style_mode":"auto","tone":"role-slate","icon":"none","shape":"rounded"}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('invite_code', '注册邀请码',     'bi-ticket-perforated-fill', 'node-green', 100, '生成一枚单次有效的新用户注册邀请码。', '{"prefix":"KUBBS"}',         30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('retro_checkin','签到补签卡',    'bi-calendar-plus-fill',     'node-teal',  20,  '补签近 3 天内的漏签日期（每月限用 3 次，不可早于注册日）。', '{"max_days_ago":3,"monthly_limit":3}', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
-('site_name',              'KuBBS 社区',                           '2026-11-27 00:00:00'),
-('site_description',       '回归纯粹交流与分享的中文社区',         '2026-11-27 00:00:00'),
+('site_name',              'KuBBS',                                '2026-11-27 00:00:00'),
+('site_description',       '中文讨论与分享社区',                   '2026-11-27 00:00:00'),
 ('site_keywords',          'KuBBS,中文社区,论坛,讨论,分享',         '2026-11-27 00:00:00'),
-('site_since',             '2026',                                 '2026-11-27 00:00:00'),
+('site_since',             '',                                     '2026-11-27 00:00:00'),
 ('icp_number',             '',                                     '2026-11-27 00:00:00'),
 ('site_logo',              '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
 ('site_favicon',           '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
@@ -644,8 +644,8 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('register_coins',         '80',                                   '2026-11-27 00:00:00'),
 ('register_reputation',    '5',                                    '2026-11-27 00:00:00'),
 ('default_role_title',     '注册会员',                             '2026-11-27 00:00:00'),
-('default_user_bio',       '这位坛友很低调，还没有填写个人简介。', '2026-11-27 00:00:00'),
-('default_user_signature', 'Sent from KuBBS 社区',                 '2026-11-27 00:00:00'),
+('default_user_bio',       '',                                     '2026-11-27 00:00:00'),
+('default_user_signature', '',                                     '2026-11-27 00:00:00'),
 ('post_coins',             '10',                                   '2026-11-27 00:00:00'),
 ('reply_coins',            '2',                                    '2026-11-27 00:00:00'),
 ('checkin_coins',          '5',                                    '2026-11-27 00:00:00'),
@@ -676,7 +676,7 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('default_theme',          'light',                                '2026-11-27 00:00:00'),
 ('page_size',              '20',                                   '2026-11-27 00:00:00'),
 ('custom_head_html',       '',                                     '2026-11-27 00:00:00'),
-('footer_text',            'KuBBS · 回归纯粹交流的中文社区',        '2026-11-27 00:00:00');
+('footer_text',            '© 2026 KuBBS',                         '2026-11-27 00:00:00');
 
 CREATE TABLE IF NOT EXISTS `user_levels` (
   `level`               TINYINT UNSIGNED NOT NULL COMMENT '等级编号（1~8）',
@@ -730,7 +730,7 @@ INSERT IGNORE INTO `post_templates` (`code`, `name`, `icon`, `title_hint`, `cont
 ('qa',       '提问求助', 'bi-question-circle', '例如：[求助] Docker 启动后连接数据库报 connection refused', '## 问题背景\n简要说明你遇到的场景与目标。\n\n## 复现步骤 / 报错信息\n```\n粘贴关键日志或错误信息\n```\n\n## 已尝试的方案\n- 尝试 1：\n- 尝试 2：\n', 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('guide',    '教程分享', 'bi-journal-code',    '例如：零基础 10 分钟搭建个人博客完整指南',                  '## 适用场景\n简述本教程解决什么问题、适合哪些读者。\n\n## 准备工作\n- 环境 / 工具要求：\n\n## 操作步骤\n1. 第一步：\n```\n示例命令或代码\n```\n2. 第二步：\n\n## 注意事项\n总结常见坑点或补充建议。\n', 20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('review',   '评测体验', 'bi-star-half',       '例如：入手两周真实体验分享，优缺点全解析',                  '## 入手背景\n购买渠道、价格与使用时长。\n\n## 亮点体验\n- 优点 1：\n- 优点 2：\n\n## 不足与槽点\n- 缺点 1：\n\n## 总结与建议\n适合哪些人入手，是否推荐。\n', 30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('showcase', '作品展示', 'bi-rocket-takeoff',  '例如：做了一个轻量开源小工具，欢迎大家体验提建议',          '## 作品简介\n一句话介绍你的项目或作品。\n\n## 核心亮点\n- 特性 1：\n- 特性 2：\n\n## 预览与链接\n- 在线体验：[点击访问](https://example.com)\n- 项目源码：[GitHub](https://github.com)\n\n## 期待反馈\n欢迎留言交流使用体验与改进建议！\n', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('showcase', '作品展示', 'bi-rocket-takeoff',  '例如：做了一个轻量开源小工具，欢迎试用反馈',                '## 项目简介\n简要介绍你的项目或作品。\n\n## 主要功能\n- 功能 1：\n- 功能 2：\n\n## 相关链接\n- 在线地址：\n- 源码仓库：\n', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('market',   '闲置交流', 'bi-bag-check',       '例如：[出] 95 新闲置机械键盘，顺丰包邮',                    '## 物品信息\n- **类型**：出售 / 求购\n- **成色**：95 新，无暗病\n- **价格**：¥ XXX（是否包邮）\n- **所在地**：城市\n\n## 物品说明\n简述购买时间、配件清单与使用情况。\n\n## 交易方式\n支持站内私信联系，走正规担保平台交易。\n', 50, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 SET FOREIGN_KEY_CHECKS = 1;

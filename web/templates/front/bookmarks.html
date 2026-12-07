@@ -1,16 +1,10 @@
 {{ define "content" }}
 <div class="container forum-container py-3 py-md-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 mb-md-4">
-    <div>
-      <h1 class="h5 fw-bold mb-1 d-flex align-items-center gap-2">
-        <span class="forum-settings-title-icon"><i class="bi bi-bookmark-star"></i></span>
-        <span>我的收藏</span>
-      </h1>
-      <div class="small text-muted">你收藏的社区优质主题，共 <strong class="font-monospace">{{ .TotalBookmarks }}</strong> 篇</div>
-    </div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h5 fw-bold mb-0">我的收藏 <span class="text-muted small fw-normal forum-num ms-1">{{ .TotalBookmarks }}</span></h1>
     <div class="d-flex align-items-center gap-2">
-      <a href="/?filter=digest" class="btn btn-sm forum-btn-ghost"><i class="bi bi-stars me-1"></i>逛逛精华</a>
-      <a href="/profile" class="btn btn-sm forum-btn-ghost"><i class="bi bi-arrow-left me-1"></i>返回主页</a>
+      <a href="/?filter=digest" class="btn btn-sm forum-btn-ghost">精华区</a>
+      <a href="/profile" class="btn btn-sm forum-btn-ghost">返回主页</a>
     </div>
   </div>
 

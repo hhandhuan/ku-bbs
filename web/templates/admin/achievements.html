@@ -1,12 +1,9 @@
 {{ define "admin_content" }}
 <section class="forum-card">
   <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <div>
-      <span class="fw-semibold"><i class="bi bi-trophy me-1 text-warning"></i>荣誉成就管理</span>
-      <span class="small text-muted ms-2">按社区行为自动解锁，用户解锁后可在个人主页佩戴并全站展示</span>
-    </div>
+    <span class="fw-semibold">社区成就管理</span>
     <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-toggle="modal" data-bs-target="#adminAchStyleModal">样式设置</button>
+      <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-toggle="modal" data-bs-target="#adminAchStyleModal">徽章样式</button>
       <button type="button" class="btn btn-sm forum-btn-primary js-new-achievement">新增成就</button>
     </div>
   </div>
@@ -181,7 +178,7 @@
 
               <div id="achPaneBi" class="d-none">
                 <div class="mb-2">
-                  <input type="text" id="achCustomTextInput" class="form-control form-control-sm" placeholder="可直接输入任意 Emoji（如 🏆 🔥 🚀 ✨）或 Bootstrap Icon 类名（如 bi-trophy-fill）">
+                  <input type="text" id="achCustomTextInput" class="form-control form-control-sm" placeholder="可输入 Bootstrap Icon 类名（如 bi-trophy-fill）或单个字符">
                 </div>
                 <div class="row g-2 p-2 rounded border" id="achIconPicker" style="max-height:175px;overflow-y:auto;background:var(--f-surface-subtle);">
                   {{ range .MedalIcons }}
@@ -217,10 +214,9 @@
       <form id="adminAchStyleForm"
             data-variant="{{ .AchievementBadgeStyle.Variant }}"
             data-shape="{{ .AchievementBadgeStyle.Shape }}"
-            data-show-icon="{{ if .AchievementBadgeStyle.ShowIcon }}1{{ else }}0{{ end }}"
-            data-shimmer="{{ if .AchievementBadgeStyle.Shimmer }}1{{ else }}0{{ end }}">
+            data-show-icon="{{ if .AchievementBadgeStyle.ShowIcon }}1{{ else }}0{{ end }}">
         <div class="modal-body p-3 p-md-4">
-          <div class="p-3 mb-3 rounded-3 border d-flex flex-column gap-2" style="background:var(--f-surface-muted);border-color:var(--f-border-light)!important;">
+          <div class="p-3 mb-3 rounded-3 border d-flex flex-column gap-2" style="background:var(--f-surface-subtle);">
             <span class="small text-muted">全站实时效果预览</span>
             <div class="d-flex align-items-center gap-2 flex-wrap" id="achStylePreviewBar">
               <span class="forum-medal-pill medal-gold" data-tone="medal-gold" data-icon="/static/medals/medal-patron.svg" data-name="创始元老">
@@ -252,16 +248,10 @@
                 {{ end }}
               </div>
             </div>
-            <div class="col-6">
+            <div class="col-12">
               <div class="form-check form-switch mb-0">
                 <input class="form-check-input" type="checkbox" id="achStyleShowIcon" {{ if .AchievementBadgeStyle.ShowIcon }}checked{{ end }}>
                 <label class="form-check-label fw-medium" for="achStyleShowIcon">显示成就图标</label>
-              </div>
-            </div>
-            <div class="col-6">
-              <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="achStyleShimmer" {{ if .AchievementBadgeStyle.Shimmer }}checked{{ end }}>
-                <label class="form-check-label fw-medium" for="achStyleShimmer">鎏金成就微弱流光</label>
               </div>
             </div>
           </div>

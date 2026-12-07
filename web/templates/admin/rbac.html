@@ -1,10 +1,7 @@
 {{ define "admin_content" }}
 <div class="forum-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-  <div class="small">
-    <span class="fw-semibold"><i class="bi bi-key-fill text-primary me-1"></i>RBAC 角色与权限节点矩阵</span>
-    <span class="text-muted ms-2">勾选调整各角色拥有的管理节点，保存后所有绑定该角色的成员权限缓存将自动刷新。</span>
-  </div>
-  <span class="f-badge f-badge-new forum-num">{{ len .Roles }} 个角色 · {{ len .AllPerms }} 项节点</span>
+  <span class="small fw-semibold">角色与权限管理</span>
+  <span class="f-badge f-badge-new forum-num">{{ len .Roles }} 个角色 · {{ len .AllPerms }} 项权限</span>
 </div>
 
 <div class="d-flex flex-column gap-3">

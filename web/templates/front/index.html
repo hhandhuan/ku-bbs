@@ -136,7 +136,7 @@
           <span class="fw-semibold">{{ .SiteName }}</span>
           {{ if .SiteConfig.SiteSince }}<span class="forum-est-tag">{{ .SiteConfig.SiteSince }}</span>{{ end }}
         </div>
-        <p class="text-muted small mb-3">{{ if .SiteConfig.SiteDescription }}{{ .SiteConfig.SiteDescription }}{{ else }}没有算法信息流，回归按版块与时间线阅读的纯粹中文社区。{{ end }}</p>
+        {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
         <button type="button" id="btnCheckin" data-reward="{{ .SiteConfig.CheckinCoins }}" class="btn btn-sm forum-btn-checkin w-100 mb-2" {{ if .CheckedIn }}disabled{{ end }}>
           {{ if .CheckedIn }}
             <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 铜币)
@@ -145,45 +145,17 @@
           {{ end }}
         </button>
         <div class="text-muted text-center small" id="checkinHint">
-          今日已有 <strong>{{ .CheckinCount }}</strong> 人打卡{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
-          {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外赠 +{{ .SiteConfig.Streak7Bonus }} 铜币</div>{{ end }}
+          今日已有 <strong>{{ .CheckinCount }}</strong> 人签到{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
+          {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 铜币</div>{{ end }}
         </div>
         {{ if .CurrentUser }}
         <div class="text-center mt-2 pt-2 border-top">
           <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small js-open-checkin-cal">
-            <i class="bi bi-calendar3 me-1"></i>查看签到日历 / 漏签补签
+            <i class="bi bi-calendar3 me-1"></i>签到日历 / 补签
           </button>
         </div>
         {{ end }}
       </div>
-
-      {{ if and .CurrentUser .DailyTasks }}
-      <div class="forum-card p-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="forum-side-title mb-0"><i class="bi bi-list-check text-primary me-1"></i>每日社区任务</span>
-          <span class="text-muted" style="font-size:11px;">每日 0 点重置</span>
-        </div>
-        <div class="d-flex flex-column gap-2">
-          {{ range .DailyTasks }}
-          <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded border" style="background:var(--f-surface-subtle);">
-            <div class="min-w-0">
-              <div class="small fw-medium text-truncate">{{ .Title }}</div>
-              <div class="text-muted" style="font-size:11px;">
-                进度 <span class="font-monospace">{{ .Current }}/{{ .Target }}</span> · 奖 <span class="text-warning">+{{ .RewardCoins }}币</span> / +{{ .RewardRep }}威望
-              </div>
-            </div>
-            {{ if .Claimed }}
-            <span class="badge bg-success-subtle text-success-emphasis flex-shrink-0">已领</span>
-            {{ else if .Completed }}
-            <button type="button" class="btn btn-sm forum-btn-primary py-0 px-2 flex-shrink-0 js-claim-task" data-code="{{ .Code }}">领取</button>
-            {{ else }}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis flex-shrink-0">进行中</span>
-            {{ end }}
-          </div>
-          {{ end }}
-        </div>
-      </div>
-      {{ end }}
 
       {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
 

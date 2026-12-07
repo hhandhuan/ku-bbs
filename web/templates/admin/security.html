@@ -10,11 +10,11 @@
         </button>
         <button type="button" class="admin-settings-tab" data-tab="captcha" role="tab" aria-selected="false">
           <i class="bi bi-shield-check"></i>
-          <span>人机验证码引擎</span>
+          <span>验证码设置</span>
         </button>
         <button type="button" class="admin-settings-tab" data-tab="sensitive" role="tab" aria-selected="false">
           <i class="bi bi-funnel"></i>
-          <span>敏感词风控</span>
+          <span>敏感词过滤</span>
         </button>
       </nav>
 
@@ -31,72 +31,33 @@
 
   <!-- ==================== Tab 1: 注册与准入 ==================== -->
   <div class="admin-settings-pane" data-pane="access">
-    <div class="row g-3 align-items-stretch">
-      <div class="col-lg-7">
-        <section class="forum-card h-100">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-door-open me-1 text-primary"></i>社区注册通道与准入门槛</span>
-            <span class="small text-muted">实时控制新用户注册入口与受邀准入机制</span>
+    <section class="forum-card">
+      <div class="forum-card-header fw-semibold">注册与准入设置</div>
+      <div class="p-3 d-flex flex-column gap-3" style="max-width:720px;">
+        <div class="p-3 rounded border js-setting-item" data-keywords="开放注册 新用户 自助注册 关闭注册 allow_register" style="background:var(--f-surface-subtle);">
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
+            <label class="form-check-label small fw-semibold" for="cfgAllowRegister">开放新用户注册</label>
           </div>
-          <div class="p-3 d-flex flex-column gap-3">
-            <div class="p-3 rounded border js-setting-item" data-keywords="开放注册 新用户 自助注册 关闭注册 allow_register" style="background:var(--f-surface-subtle);">
-              <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" id="cfgAllowRegister" name="allow_register" {{ if .SiteConfig.AllowRegister }}checked{{ end }}>
-                <label class="form-check-label small fw-semibold" for="cfgAllowRegister">开放新用户自助注册</label>
-              </div>
-              <div class="text-muted mt-2" style="font-size:12px;">关闭后将暂停前台所有新账号注册（已有账号正常登录），适合维护期、私密内测或紧急封控阶段。</div>
-            </div>
+          <div class="text-muted mt-1" style="font-size:12px;">关闭后暂停前台新账号注册，已有账号正常登录。</div>
+        </div>
 
-            <div class="p-3 rounded border js-setting-item" id="inviteRuleBox" data-keywords="邀请码 受邀注册 防机器号 积分商城 require_invite_code" style="background:var(--f-surface-subtle);">
-              <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
-                <label class="form-check-label small fw-semibold" for="cfgRequireInvite">强制要求邀请码注册</label>
-              </div>
-              <div class="text-muted mt-2" style="font-size:12px;">开启后新用户必须填写有效单次邀请码方可完成注册（老会员可在积分商城消耗铜币兑换邀请码），从源头阻断批量脚本号。</div>
-            </div>
+        <div class="p-3 rounded border js-setting-item" id="inviteRuleBox" data-keywords="邀请码 受邀注册 防机器号 积分商城 require_invite_code" style="background:var(--f-surface-subtle);">
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
+            <label class="form-check-label small fw-semibold" for="cfgRequireInvite">开启邀请码注册</label>
           </div>
-        </section>
+          <div class="text-muted mt-1" style="font-size:12px;">开启后新用户须填写有效邀请码才能注册（会员可在积分商城兑换邀请码）。</div>
+        </div>
       </div>
-
-      <div class="col-lg-5">
-        <section class="forum-card h-100">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-eye me-1 text-primary"></i>当前准入状态预览</span>
-            <a href="/auth" target="_blank" class="small text-decoration-none">查看前台登录页 <i class="bi bi-box-arrow-up-right"></i></a>
-          </div>
-          <div class="p-3 d-flex flex-column justify-content-between gap-3">
-            <div class="p-3 rounded border" style="background:var(--f-surface-subtle);">
-              <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle" id="accessPreviewBadge">开放注册中</span>
-                <span class="small fw-semibold" id="accessPreviewTitle">公开自助注册模式</span>
-              </div>
-              <p class="small text-muted mb-0" id="accessPreviewDesc" style="font-size:12px;">
-                新访客通过人机验证码校验后即可直接创建账号，并按「站点设置 → 新成员默认项」自动发放初始铜币与头衔。
-              </p>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2 pt-2 border-top small">
-              <a href="/admin/settings#tab-member" class="btn btn-sm forum-btn-ghost">
-                <i class="bi bi-person-badge me-1"></i>配置新成员初始铜币与头衔
-              </a>
-              <a href="/admin/shop" class="btn btn-sm forum-btn-ghost">
-                <i class="bi bi-ticket-perforated me-1"></i>配置邀请码兑换价格
-              </a>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
+    </section>
   </div>
 
-  <!-- ==================== Tab 2: 人机验证码引擎 ==================== -->
+  <!-- ==================== Tab 2: 验证码设置 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="captcha">
     <section class="forum-card">
       <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div>
-          <span class="fw-semibold"><i class="bi bi-shield-check me-1 text-primary"></i>人机验证码与动态防刷引擎</span>
-          <span class="small text-muted ms-2 d-none d-sm-inline">纯位图 PNG / 多帧 GIF 光栅化（杜绝 SVG 明文泄露）</span>
-        </div>
+        <span class="fw-semibold">图形验证码设置</span>
         <div class="d-flex align-items-center gap-1 flex-wrap">
           <span class="small text-muted me-1" style="font-size:11.5px;">场景预设：</span>
           <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-captcha-preset" data-preset="daily" style="height:26px;font-size:11.5px;">日常友好型</button>
@@ -388,14 +349,14 @@
     </section>
   </div>
 
-  <!-- ==================== Tab 3: 敏感词风控 ==================== -->
+  <!-- ==================== Tab 3: 敏感词过滤 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="sensitive">
     <div class="row g-3 align-items-start">
       <div class="col-lg-7">
         <section class="forum-card">
           <div class="forum-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="fw-semibold"><i class="bi bi-funnel me-1 text-primary"></i>全站敏感词风控引擎</span>
-            <span class="small text-muted">统一作用于发帖、改帖、楼层回复与站内私信</span>
+            <span class="fw-semibold">敏感词过滤</span>
+            <span class="small text-muted">作用于发帖、回复与站内私信</span>
           </div>
           <div class="p-3 d-flex flex-column gap-3">
             <div class="js-setting-item" data-keywords="敏感词策略 拦截 脱敏 星号 sensitive_mode">
@@ -440,10 +401,7 @@
       <!-- 右侧：敏感词实时自测沙盒 -->
       <div class="col-lg-5">
         <section class="forum-card">
-          <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold"><i class="bi bi-bug me-1 text-primary"></i>规则命中实时自测沙盒</span>
-            <span class="small text-muted">实时模拟当前未保存词表效果</span>
-          </div>
+          <div class="forum-card-header fw-semibold">在线测试</div>
           <div class="p-3 d-flex flex-column gap-2">
             <label for="sensitiveSandboxInput" class="form-label small fw-medium mb-0">输入模拟发帖/私信文本：</label>
             <textarea id="sensitiveSandboxInput" class="form-control form-control-sm" rows="4" placeholder="在此输入任意测试句子，实时检验是否命中左侧词库及替换效果..."></textarea>

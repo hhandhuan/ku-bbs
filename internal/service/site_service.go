@@ -136,7 +136,7 @@ func sanitizeSiteIconPath(p string) string {
 // normalizeThemePalette 规范化站点配色主题名称，非法值回退为 warm-teal。
 func normalizeThemePalette(p string) string {
 	switch strings.TrimSpace(p) {
-	case "modern-blue", "modern-indigo", "classic", "warm-teal":
+	case "modern-blue", "classic", "warm-teal":
 		return strings.TrimSpace(p)
 	default:
 		return "warm-teal"
@@ -232,15 +232,15 @@ func DefaultSiteConfig(fallbackName string) SiteConfig {
 	}
 	return SiteConfig{
 		SiteName:             fallbackName,
-		SiteDescription:      "没有算法信息流，回归按版块与时间线阅读的纯粹中文社区。",
+		SiteDescription:      "中文讨论与分享社区",
 		SiteKeywords:         "社区,论坛,讨论,分享",
-		SiteSince:            "Est. 2026",
+		SiteSince:            "",
 		AllowRegister:        true,
 		RegisterCoins:        80,
 		RegisterReputation:   5,
 		DefaultRoleTitle:     "注册会员",
-		DefaultUserBio:       "这位坛友很低调，还没有填写个人简介。",
-		DefaultUserSignature: "Sent from " + fallbackName,
+		DefaultUserBio:       "",
+		DefaultUserSignature: "",
 		PostCoins:            10,
 		ReplyCoins:           2,
 		CheckinCoins:         5,
@@ -269,7 +269,7 @@ func DefaultSiteConfig(fallbackName string) SiteConfig {
 		ThemePalette:         "warm-teal",
 		DefaultTheme:         "light",
 		PageSize:             20,
-		FooterText:           fallbackName + " · 回归纯粹交流的中文社区",
+		FooterText:           "© 2026 " + fallbackName,
 	}
 }
 
@@ -312,7 +312,7 @@ func (s *SiteService) GetConfig(ctx context.Context) SiteConfig {
 	}
 	if v := strings.TrimSpace(m["site_name"]); v != "" {
 		cfg.SiteName = v
-		cfg.DefaultUserSignature = "Sent from " + cfg.SiteName
+		cfg.FooterText = "© 2026 " + cfg.SiteName
 	}
 	if v, ok := m["site_description"]; ok {
 		cfg.SiteDescription = strings.TrimSpace(v)
