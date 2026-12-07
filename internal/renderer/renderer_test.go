@@ -118,7 +118,7 @@ func TestExecuteEditorAndCleanPages(t *testing.T) {
 				"TotalReplyPages": 1,
 				"ReplySort":       "asc",
 			},
-			mustHave: []string{`id="replyTextarea"`, `id="editReplyContent"`, `data-scope="reply"`, `forum-reply-accepted-badge`, `forum-accepted-anchor`, `forum-reply-tip-grid`, `?sort=hot#replies`, `js-user-card-trigger`},
+			mustHave: []string{`id="replyTextarea"`, `id="editReplyContent"`, `data-scope="reply"`, `forum-thread-hero`, `forum-author-spotlight`, `forum-reply-accepted-badge`, `forum-accepted-anchor`, `forum-reply-tip-grid`, `?sort=hot#replies`, `js-user-card-trigger`},
 		},
 	}
 

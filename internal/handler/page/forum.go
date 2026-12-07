@@ -252,6 +252,7 @@ func (h *Handler) Thread(c *gin.Context) {
 		PageSize: model.RelatedThreadsLimit,
 	})
 	isFollowingAuthor, authorFollowers, _ := h.authSvc.GetFollowStatus(ctx, viewerID, thread.UserID)
+	authorThreadsCount, _ := h.forumSvc.CountUserContent(ctx, thread.UserID)
 
 	canModerate := h.forumSvc.CanModerateBoard(ctx, h.rbacSvc, viewerUser, thread.BoardID)
 	h.forumSvc.ResolveThreadContentHTML(ctx, thread, viewerUser, canModerate)
@@ -279,6 +280,7 @@ func (h *Handler) Thread(c *gin.Context) {
 	data["IsAuthor"] = viewerID > 0 && viewerID == thread.UserID
 	data["IsFollowingAuthor"] = isFollowingAuthor
 	data["AuthorFollowersCount"] = authorFollowers
+	data["AuthorThreadsCount"] = authorThreadsCount
 	c.HTML(http.StatusOK, "front/thread.html", data)
 }
 

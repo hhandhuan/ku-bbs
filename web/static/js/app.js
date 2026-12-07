@@ -175,9 +175,16 @@
     const id = btn.dataset.threadId;
     try {
       const data = await apiFetch(`/api/v1/threads/${id}/like`, "POST");
-      btn.className = `btn btn-sm ${data.liked ? "forum-btn-primary" : "forum-btn-ghost"}`;
-      document.getElementById("threadLikeCount").textContent = data.count;
-      showToast(data.liked ? "已点赞该主题" : "已取消点赞");
+      btn.classList.toggle("is-active", Boolean(data.liked));
+      btn.setAttribute("aria-pressed", String(Boolean(data.liked)));
+      const icon = btn.querySelector(".bi");
+      if (icon) {
+        icon.classList.toggle("bi-hand-thumbs-up-fill", Boolean(data.liked));
+        icon.classList.toggle("bi-hand-thumbs-up", !data.liked);
+      }
+      const cntEl = document.getElementById("threadLikeCount");
+      if (cntEl) cntEl.textContent = data.count;
+      showToast(data.liked ? "已赞同该主题" : "已取消赞同");
     } catch {
       // handled
     }
@@ -188,8 +195,19 @@
     const id = btn.dataset.threadId;
     try {
       const data = await apiFetch(`/api/v1/threads/${id}/bookmark`, "POST");
-      btn.className = `btn btn-sm ${data.bookmarked ? "forum-btn-primary" : "forum-btn-ghost"}`;
-      btn.innerHTML = data.bookmarked ? '<i class="bi bi-bookmark-fill me-1"></i>已收藏' : '<i class="bi bi-bookmark me-1"></i>收藏';
+      btn.classList.toggle("is-active", Boolean(data.bookmarked));
+      btn.setAttribute("aria-pressed", String(Boolean(data.bookmarked)));
+      const icon = btn.querySelector(".bi");
+      if (icon) {
+        icon.classList.toggle("bi-bookmark-fill", Boolean(data.bookmarked));
+        icon.classList.toggle("bi-bookmark", !data.bookmarked);
+      }
+      const label = btn.querySelector("[data-bookmark-label]");
+      if (label) {
+        label.textContent = data.bookmarked ? "已收藏" : "收藏";
+      } else {
+        btn.innerHTML = data.bookmarked ? '<i class="bi bi-bookmark-fill me-1"></i>已收藏' : '<i class="bi bi-bookmark me-1"></i>收藏';
+      }
       showToast(data.bookmarked ? "已加入收藏" : "已取消收藏");
     } catch {
       // handled
@@ -198,17 +216,23 @@
 
   document.getElementById("btnShareThread")?.addEventListener("click", () => {
     navigator.clipboard?.writeText(window.location.href).catch(() => {});
-    showToast("帖子链接已复制");
+    showToast("帖子链接已复制", "success");
   });
 
   document.querySelectorAll(".js-tip-thread").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.threadId;
       const amount = Number(btn.dataset.amount);
+      const toggleBtn = document.getElementById("btnTipThreadToggle");
       try {
         const data = await apiFetch(`/api/v1/threads/${id}/tip`, "POST", { amount });
-        document.getElementById("threadTipCount").textContent = data.tips_total;
-        showToast(`打赏成功！剩余 ${data.balance} 铜币`, "success");
+        const cntEl = document.getElementById("threadTipCount");
+        if (cntEl) cntEl.textContent = data.tips_total;
+        if (toggleBtn) {
+          toggleBtn.classList.toggle("is-tipped", data.tips_total > 0);
+          bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+        }
+        showToast(`已打赏楼主 +${amount} 铜币，剩余 ${data.balance} 铜币`, "success");
       } catch {
         // handled
       }
