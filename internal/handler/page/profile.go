@@ -151,17 +151,6 @@ func (h *Handler) Settings(c *gin.Context) {
 		data["Achievements"] = achs
 		data["UnlockedAchievementCount"] = unlockedCnt
 	}
-	if h.coinSvc != nil {
-		for _, item := range h.coinSvc.ListActiveShopItems(ctx) {
-			if item.Code == "custom_role" {
-				cp := item
-				data["CustomRoleItem"] = &cp
-				data["CustomRoleMinLen"] = cp.ConfigInt("min_len", 2)
-				data["CustomRoleMaxLen"] = cp.ConfigInt("max_len", 8)
-				break
-			}
-		}
-	}
 	c.HTML(http.StatusOK, "front/settings.html", data)
 }
 

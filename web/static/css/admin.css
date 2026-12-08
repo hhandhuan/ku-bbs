@@ -28,6 +28,12 @@
 }
 
 /* 后台左侧菜单分组小标题与导航项 */
+@media (min-width: 1200px) {
+  .forum-admin-shell.forum-container {
+    max-width: 1320px;
+  }
+}
+
 @media (min-width: 992px) {
   .admin-sidebar-sticky {
     position: sticky;
@@ -137,6 +143,20 @@
   font-weight: 600;
   color: var(--f-text-secondary);
   border-bottom-width: 1px;
+  white-space: nowrap;
+}
+
+.forum-admin-shell table td {
+  white-space: nowrap;
+}
+
+.forum-admin-shell table td[colspan],
+.forum-admin-shell table td.admin-td-wrap {
+  white-space: normal;
+}
+
+.forum-admin-shell table td.admin-td-wrap {
+  min-width: 200px;
 }
 
 .admin-filter-bar {

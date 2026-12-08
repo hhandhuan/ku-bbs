@@ -27,31 +27,6 @@ func (h *Handler) CheckIn(c *gin.Context) {
 	})
 }
 
-// GetCheckinCalendar 处理获取当前用户签到日历数据的 JSON API 请求。
-func (h *Handler) GetCheckinCalendar(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	cal := h.coinSvc.GetCheckinCalendar(c.Request.Context(), user.ID)
-	handler.JSONOk(c, cal)
-}
-
-// RetroCheckIn 处理用户补签的 JSON API 请求。
-func (h *Handler) RetroCheckIn(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	var req struct {
-		Date string `json:"date" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	streak, balance, spent, err := h.coinSvc.RetroCheckIn(c.Request.Context(), user.ID, req.Date)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"streak": streak, "balance": balance, "coins_spent": spent})
-}
-
 // UnlockThreadContent 处理使用铜币解锁主题隐藏内容的 JSON API 请求。
 func (h *Handler) UnlockThreadContent(c *gin.Context) {
 	user := middleware.CurrentUser(c)
@@ -114,31 +89,4 @@ func (h *Handler) TipReply(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"tips_total": totalTips, "balance": balance})
 }
 
-// BuyCustomRole 处理使用金币购买自定义头衔的 JSON API 请求。
-func (h *Handler) BuyCustomRole(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	var req struct {
-		RoleTitle string `json:"role_title" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	balance, err := h.coinSvc.BuyCustomRole(c.Request.Context(), user.ID, req.RoleTitle)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"balance": balance})
-}
 
-// BuyInviteCode 处理使用金币购买邀请码的 JSON API 请求。
-func (h *Handler) BuyInviteCode(c *gin.Context) {
-	user := middleware.CurrentUser(c)
-	code, balance, err := h.coinSvc.BuyInviteCode(c.Request.Context(), user.ID)
-	if err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"code": code, "balance": balance})
-}

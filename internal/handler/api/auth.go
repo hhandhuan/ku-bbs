@@ -40,7 +40,6 @@ func (h *Handler) Register(c *gin.Context) {
 		Username      string `json:"username" binding:"required"`
 		Email         string `json:"email" binding:"required,email"`
 		Password      string `json:"password" binding:"required,min=6"`
-		InviteCode    string `json:"invite_code"`
 		CaptchaID     string `json:"captcha_id" binding:"required"`
 		CaptchaAnswer string `json:"captcha_answer" binding:"required"`
 	}
@@ -52,7 +51,7 @@ func (h *Handler) Register(c *gin.Context) {
 		handler.JSONErr(c, err)
 		return
 	}
-	user, sid, err := h.authSvc.Register(c.Request.Context(), req.Username, req.Email, req.Password, req.InviteCode)
+	user, sid, err := h.authSvc.Register(c.Request.Context(), req.Username, req.Email, req.Password)
 	if err != nil {
 		handler.JSONErr(c, err)
 		return

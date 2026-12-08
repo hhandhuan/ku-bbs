@@ -43,12 +43,8 @@ func registerAPIRoutes(api *gin.RouterGroup, rdb *redis.Client, rl config.RateLi
 		authed.POST("/replies/:id/like", apiH.ToggleLikeReply)
 		authed.POST("/replies/:id/tip", apiH.TipReply)
 
-		// 签到与积分商城
+		// 签到
 		authed.POST("/checkin", apiH.CheckIn)
-		authed.GET("/checkin/calendar", apiH.GetCheckinCalendar)
-		authed.POST("/checkin/retro", apiH.RetroCheckIn)
-		authed.POST("/shop/custom-role", apiH.BuyCustomRole)
-		authed.POST("/shop/invite-code", apiH.BuyInviteCode)
 
 		// 个人资料、装扮、通知、私信与上传
 		authed.PUT("/profile", apiH.UpdateProfile)

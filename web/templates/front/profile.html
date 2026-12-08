@@ -10,10 +10,38 @@
       {{ end }}
     </div>
 
-    <div class="p-3 p-md-4 pt-0">
-      <div class="forum-profile-head d-flex flex-wrap align-items-end justify-content-between gap-3">
-        <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-lg forum-avatar-img forum-avatar-cover">
-        <div class="d-flex gap-2 pb-1">
+    <div class="p-3 p-md-4 pt-3">
+      <div class="forum-profile-hero">
+        <div class="forum-profile-identity">
+          <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-lg forum-avatar-img forum-avatar-cover flex-shrink-0">
+          <div class="min-w-0 flex-grow-1 pt-md-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h1 class="h5 fw-bold mb-0">{{ .ProfileUser.Username }}</h1>
+              {{ template "level_badge.html" .ProfileUser }}
+              {{ with .ProfileUser.EquippedAchievementDef }}
+              {{ template "medal_badge.html" . }}
+              {{ end }}
+              {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
+              <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none">本周活跃 #{{ .WeeklyTopRank }}</a>
+              {{ end }}
+            </div>
+            {{ if .ProfileUser.Bio }}
+            <p class="text-secondary small mb-1 mt-1">{{ .ProfileUser.Bio }}</p>
+            {{ end }}
+            <div class="small text-muted mt-1 d-flex flex-wrap align-items-center gap-x-2">
+              <span><span class="font-monospace fw-medium">No.{{ .ProfileUser.ID }}</span> 号成员 · 加入于 {{ formatDate .ProfileUser.CreatedAt }}{{ if .ProfileUser.Signature }} · {{ .ProfileUser.Signature }}{{ end }}</span>
+            </div>
+            <div class="forum-profile-metrics mt-2">
+              <span><strong class="forum-num">{{ .ThreadsCount }}</strong> 主题</span>
+              <span><strong class="forum-num">{{ .RepliesCount }}</strong> 回复</span>
+              <span><strong class="forum-num" id="profileFollowersCount">{{ .FollowersCount }}</strong> 粉丝</span>
+              <span><strong class="forum-num">{{ .FollowingCount }}</strong> 关注</span>
+              <span><strong class="forum-num">{{ .ProfileUser.Reputation }}</strong> 威望</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-shrink-0 pt-md-2">
           {{ if .IsSelf }}
           <a href="/settings" class="btn btn-sm forum-btn-ghost"><i class="bi bi-gear me-1"></i>账号设置</a>
           <a href="/new" class="btn btn-sm forum-btn-primary"><i class="bi bi-plus-lg me-1"></i>发新帖</a>
@@ -25,33 +53,76 @@
           {{ end }}
         </div>
       </div>
-
-      <div class="mt-2">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <h1 class="h5 fw-bold mb-0">{{ .ProfileUser.Username }}</h1>
-          {{ template "role_tag.html" .ProfileUser }}
-          {{ template "level_badge.html" .ProfileUser }}
-          {{ with .ProfileUser.EquippedAchievementDef }}
-          {{ template "medal_badge.html" . }}
-          {{ end }}
-          {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
-          <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none">本周活跃 #{{ .WeeklyTopRank }}</a>
-          {{ end }}
+      <div class="row g-3 mt-3 pt-3 border-top align-items-stretch">
+        <div class="col-lg-6 d-flex flex-column justify-content-between">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold">近半年活跃度</span>
+            <div class="text-muted" style="font-size:11.5px;">
+              <strong class="font-monospace text-body">{{ .Heatmap.TotalCount }}</strong> 次活跃 · <strong class="font-monospace text-body">{{ .Heatmap.ActiveDays }}</strong> 天在线
+            </div>
+          </div>
+          <div class="forum-heatmap-well">
+            <div class="forum-heatmap-scroll">
+              <div class="forum-heatmap-grid">
+                {{ range .Heatmap.Weeks }}
+                <div class="forum-heatmap-col">
+                  {{ range . }}
+                  {{ if lt .Level 0 }}
+                  <span class="forum-heat-cell heat-empty"></span>
+                  {{ else }}
+                  <span class="forum-heat-cell heat-{{ .Level }}" title="{{ .Date }}：{{ .Count }} 次活跃"></span>
+                  {{ end }}
+                  {{ end }}
+                </div>
+                {{ end }}
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end align-items-center mt-2 text-muted" style="font-size:11px;">
+            <div class="d-flex align-items-center gap-1">
+              <span>少</span>
+              <span class="forum-heat-cell heat-0"></span>
+              <span class="forum-heat-cell heat-1"></span>
+              <span class="forum-heat-cell heat-2"></span>
+              <span class="forum-heat-cell heat-3"></span>
+              <span class="forum-heat-cell heat-4"></span>
+              <span>多</span>
+            </div>
+          </div>
         </div>
-        {{ if .ProfileUser.Bio }}
-        <p class="text-muted small mb-1 mt-1">{{ .ProfileUser.Bio }}</p>
-        {{ end }}
-        <div class="small text-muted mt-1">
-          <span class="font-monospace fw-medium">No.{{ .ProfileUser.ID }}</span> 号成员 · 加入于 {{ formatDate .ProfileUser.CreatedAt }}{{ if .ProfileUser.Signature }} · {{ .ProfileUser.Signature }}{{ end }}
-        </div>
-      </div>
 
-      <div class="row row-cols-3 row-cols-md-5 g-2 mt-3 pt-3 border-top text-center">
-        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .ThreadsCount }}</div><div class="forum-stat-lbl">发表主题</div></div></div>
-        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .RepliesCount }}</div><div class="forum-stat-lbl">参与回复</div></div></div>
-        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val" id="profileFollowersCount">{{ .FollowersCount }}</div><div class="forum-stat-lbl">粉丝</div></div></div>
-        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .FollowingCount }}</div><div class="forum-stat-lbl">关注</div></div></div>
-        <div class="col"><div class="forum-stat-box"><div class="forum-stat-val">{{ .ProfileUser.Reputation }}</div><div class="forum-stat-lbl">社区威望</div></div></div>
+        <div class="col-lg-6">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold">社区成就</span>
+            {{ if .IsSelf }}<span class="text-muted" style="font-size:11.5px;">点击已解锁项可切换佩戴</span>{{ end }}
+          </div>
+          <div class="row g-2">
+            {{ range .Achievements }}
+            <div class="col-6 col-sm-3">
+              <div class="forum-ach-tile {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
+                   data-code="{{ if .Equipped }}{{ else }}{{ .Code }}{{ end }}"
+                   title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁）{{ else }}（未解锁）{{ end }}">
+                {{ if .Equipped }}
+                <span class="forum-ach-equipped-tag">佩戴中</span>
+                {{ else if not .Unlocked }}
+                <span class="forum-ach-lock-tag"><i class="bi bi-lock-fill"></i></span>
+                {{ end }}
+                <div class="forum-ach-emblem {{ if .Unlocked }}{{ .PedestalTone }}{{ else }}pedestal-locked{{ end }}">
+                  {{- if .IsImageIcon -}}
+                    <img src="{{ .Icon }}" alt="{{ .Name }}">
+                  {{- else if .IsBootstrapIcon -}}
+                    <i class="bi {{ .Icon }}"></i>
+                  {{- else -}}
+                    <span class="forum-ach-emoji">{{ .Icon }}</span>
+                  {{- end -}}
+                </div>
+                <div class="forum-ach-name text-truncate">{{ .Name }}</div>
+                <div class="forum-ach-desc text-truncate">{{ if .Description }}{{ .Description }}{{ else }}{{ .MetricSummary }}{{ end }}</div>
+              </div>
+            </div>
+            {{ end }}
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -79,83 +150,6 @@
     </div>
   </section>
   {{ end }}
-
-  <!-- 近半年活跃热力图 & 社区成就 -->
-  <div class="row g-3 mb-3">
-    <div class="col-lg-6">
-      <section class="forum-card p-3 h-100 d-flex flex-column justify-content-between">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="small fw-semibold">近半年活跃度</span>
-          <div class="text-muted" style="font-size:11.5px;">
-            <strong class="font-monospace text-body">{{ .Heatmap.TotalCount }}</strong> 次活跃 · <strong class="font-monospace text-body">{{ .Heatmap.ActiveDays }}</strong> 天在线
-          </div>
-        </div>
-        <div class="forum-heatmap-well">
-          <div class="forum-heatmap-scroll">
-            <div class="forum-heatmap-grid">
-              {{ range .Heatmap.Weeks }}
-              <div class="forum-heatmap-col">
-                {{ range . }}
-                {{ if lt .Level 0 }}
-                <span class="forum-heat-cell heat-empty"></span>
-                {{ else }}
-                <span class="forum-heat-cell heat-{{ .Level }}" title="{{ .Date }}：{{ .Count }} 次活跃"></span>
-                {{ end }}
-                {{ end }}
-              </div>
-              {{ end }}
-            </div>
-          </div>
-        </div>
-        <div class="d-flex justify-content-end align-items-center mt-2 text-muted" style="font-size:11px;">
-          <div class="d-flex align-items-center gap-1">
-            <span>少</span>
-            <span class="forum-heat-cell heat-0"></span>
-            <span class="forum-heat-cell heat-1"></span>
-            <span class="forum-heat-cell heat-2"></span>
-            <span class="forum-heat-cell heat-3"></span>
-            <span class="forum-heat-cell heat-4"></span>
-            <span>多</span>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <div class="col-lg-6">
-      <section class="forum-card p-3 h-100">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="small fw-semibold">社区成就</span>
-          {{ if .IsSelf }}<span class="text-muted" style="font-size:11.5px;">点击已解锁项可切换佩戴</span>{{ end }}
-        </div>
-        <div class="row g-2">
-          {{ range .Achievements }}
-          <div class="col-6 col-sm-3">
-            <div class="forum-ach-tile {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
-                 data-code="{{ if .Equipped }}{{ else }}{{ .Code }}{{ end }}"
-                 title="{{ .Name }}：{{ .Description }}{{ if .Unlocked }}（已解锁）{{ else }}（未解锁）{{ end }}">
-              {{ if .Equipped }}
-              <span class="forum-ach-equipped-tag">佩戴中</span>
-              {{ else if not .Unlocked }}
-              <span class="forum-ach-lock-tag"><i class="bi bi-lock-fill"></i></span>
-              {{ end }}
-              <div class="forum-ach-emblem {{ if .Unlocked }}{{ .PedestalTone }}{{ else }}pedestal-locked{{ end }}">
-                {{- if .IsImageIcon -}}
-                  <img src="{{ .Icon }}" alt="{{ .Name }}">
-                {{- else if .IsBootstrapIcon -}}
-                  <i class="bi {{ .Icon }}"></i>
-                {{- else -}}
-                  <span class="forum-ach-emoji">{{ .Icon }}</span>
-                {{- end -}}
-              </div>
-              <div class="forum-ach-name text-truncate">{{ .Name }}</div>
-              <div class="forum-ach-desc text-truncate">{{ if .Description }}{{ .Description }}{{ else }}{{ .MetricSummary }}{{ end }}</div>
-            </div>
-          </div>
-          {{ end }}
-        </div>
-      </section>
-    </div>
-  </div>
 
   <!-- 公开产出：主题与回复 -->
   <section class="forum-card" id="profileTabs">

@@ -235,21 +235,6 @@ CREATE TABLE IF NOT EXISTS `achievements` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='社区荣誉成就配置表';
 
 -- -----------------------------------------------------------------------------
--- 13. 注册邀请码表 (invite_codes)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `invite_codes` (
-  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '邀请码ID',
-  `code`       VARCHAR(32)     NOT NULL COMMENT '邀请码，如 KUBBS-A1B2-C3D4',
-  `creator_id` BIGINT UNSIGNED NOT NULL COMMENT '兑换生成者用户ID',
-  `used_by`    BIGINT UNSIGNED DEFAULT NULL COMMENT '使用者用户ID',
-  `used_at`    DATETIME        DEFAULT NULL COMMENT '使用时间',
-  `created_at` DATETIME        NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_invite_codes_code` (`code`),
-  KEY `idx_invite_codes_creator` (`creator_id`, `created_at` DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='社区注册邀请码表';
-
--- -----------------------------------------------------------------------------
 -- 14. 站内通知表 (notifications)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `notifications` (
@@ -420,27 +405,6 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='后台操作审计日志表';
 
 -- -----------------------------------------------------------------------------
--- 25. 商城实用道具配置表 (shop_items)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `shop_items` (
-  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '道具ID',
-  `code`        VARCHAR(32)     NOT NULL COMMENT '道具唯一编码：custom_role/invite_code/retro_checkin',
-  `name`        VARCHAR(64)     NOT NULL COMMENT '道具展示名称',
-  `icon`        VARCHAR(64)     NOT NULL DEFAULT 'bi-stars' COMMENT 'Bootstrap Icons 类名',
-  `tone`        VARCHAR(32)     NOT NULL DEFAULT 'node-blue' COMMENT '图标配色类名',
-  `price`       INT UNSIGNED    NOT NULL COMMENT '兑换所需铜币',
-  `description` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '道具说明',
-  `config_json` JSON            DEFAULT NULL COMMENT '扩展参数JSON，如 {"hours":24,"max_slots":3}',
-  `sort_order`  INT             NOT NULL DEFAULT 100 COMMENT '排序值',
-  `is_active`   TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '是否上架：1上架 0下架',
-  `created_at`  DATETIME        NOT NULL COMMENT '创建时间',
-  `updated_at`  DATETIME        NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_shop_items_code` (`code`),
-  KEY `idx_shop_items_active_sort` (`is_active`, `sort_order`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='商城实用道具配置表';
-
--- -----------------------------------------------------------------------------
 -- 26. 全站系统消息广播表 (system_announcements) - 读扩散只写1条
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `system_announcements` (
@@ -560,7 +524,7 @@ INSERT IGNORE INTO `boards` (`slug`, `group_name`, `category`, `name`, `descript
 ('life-market',    '生活与日常闲聊', 'life',     '闲置交流', '成员个人闲置好物、书籍与数码配件流转分享。',           '发布请标明 [出]/[收]、成色与价格，仅限个人闲置交易。',       'bi-bag-check',       'node-green',  70, 'all',        2, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
 INSERT IGNORE INTO `achievements` (`code`, `name`, `description`, `icon`, `tone`, `metric`, `threshold`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
-('founder',        '创始元老', '前 100 号注册成员',                 '/static/medals/medal-patron.svg',  'medal-gold',   'user_id_lte',     100, 10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('rising_star',    '初露锋芒', '社区威望达到 30，成为活跃成员',     '/static/medals/medal-patron.svg',  'medal-gold',   'reputation',      30,  10, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('first_post',     '首帖破冰', '发表第 1 篇社区主题',               '/static/medals/medal-pioneer.svg', 'medal-indigo', 'threads_count',   1,   20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('digest_writer',  '精华写手', '至少 1 篇主题入选精华',             '/static/medals/medal-writer.svg',  'medal-rose',   'digest_count',    1,   30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('helpful_solver', '热心解答', '累计 3 次回复被采纳为最佳答案',     '/static/medals/medal-helper.svg',  'medal-teal',   'best_answers',    3,   40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
@@ -571,7 +535,7 @@ INSERT IGNORE INTO `achievements` (`code`, `name`, `description`, `icon`, `tone`
 
 INSERT IGNORE INTO `ad_slots` (`slot_key`, `variant`, `tag`, `badge`, `headline`, `title`, `description`, `cta_text`, `target_url`, `is_active`, `created_at`, `updated_at`) VALUES
 ('home-banner',   'banner', '公告', '', '', '社区横幅展示位', '可在后台广告位管理中编辑或启用。', '查看版块', '/boards',        0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('sidebar-card',  'card',   '推荐', '', '', '侧边栏推荐位',   '可在后台广告位管理中编辑或启用。', '了解详情', '/shop',          0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('sidebar-card',  'card',   '推荐', '', '', '侧边栏推荐位',   '可在后台广告位管理中编辑或启用。', '了解详情', '/leaderboard',   0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('thread-inline', 'banner', '提示', '', '', '帖内横幅展示位', '可在后台广告位管理中编辑或启用。', '去发帖',   '/new',           0, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('board-banner',  'banner', '推广', '', '', '版块横幅展示位', '可在后台广告位管理中编辑或启用。', '了解详情', '/notifications', 0, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
@@ -625,11 +589,6 @@ SELECT 1, b.id, u.id,
 
 UPDATE `boards` SET `topics_count` = (SELECT COUNT(*) FROM `threads` WHERE `board_id` = `boards`.`id` AND `deleted_at` IS NULL) WHERE `slug` = 'official-news';
 
-INSERT IGNORE INTO `shop_items` (`code`, `name`, `icon`, `tone`, `price`, `description`, `config_json`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES
-('custom_role', '自定义头衔卡',   'bi-person-badge-fill',      'node-amber', 60,  '修改用户名旁的身份头衔。',     '{"min_len":2,"max_len":8,"style_mode":"auto","tone":"role-slate","icon":"none","shape":"rounded"}',  20, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('invite_code', '注册邀请码',     'bi-ticket-perforated-fill', 'node-green', 100, '生成一枚单次有效的新用户注册邀请码。', '{"prefix":"KUBBS"}',         30, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('retro_checkin','签到补签卡',    'bi-calendar-plus-fill',     'node-teal',  20,  '补签近 3 天内的漏签日期（每月限用 3 次，不可早于注册日）。', '{"max_days_ago":3,"monthly_limit":3}', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
-
 INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('site_name',              'KuBBS',                                '2026-11-27 00:00:00'),
 ('site_description',       '中文讨论与分享社区',                   '2026-11-27 00:00:00'),
@@ -640,10 +599,8 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('site_favicon',           '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
 ('site_announcement',      '',                                     '2026-11-27 00:00:00'),
 ('allow_register',         '1',                                    '2026-11-27 00:00:00'),
-('require_invite_code',    '0',                                    '2026-11-27 00:00:00'),
 ('register_coins',         '80',                                   '2026-11-27 00:00:00'),
 ('register_reputation',    '5',                                    '2026-11-27 00:00:00'),
-('default_role_title',     '注册会员',                             '2026-11-27 00:00:00'),
 ('default_user_bio',       '',                                     '2026-11-27 00:00:00'),
 ('default_user_signature', '',                                     '2026-11-27 00:00:00'),
 ('post_coins',             '10',                                   '2026-11-27 00:00:00'),

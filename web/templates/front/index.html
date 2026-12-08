@@ -16,11 +16,11 @@
             <span class="fw-semibold">版块速览</span>
             <a href="/boards" class="small text-muted">查看全部版块 &raquo;</a>
           </div>
-          <button class="btn btn-link btn-sm text-decoration-none text-muted p-0" type="button" data-bs-toggle="collapse" data-bs-target="#boardsOverview" aria-expanded="true">
-            收起 / 展开
+          <button class="btn btn-link btn-sm text-decoration-none text-muted p-0" type="button" data-bs-toggle="collapse" data-bs-target="#boardsOverview" aria-expanded="false">
+            展开 / 收起
           </button>
         </div>
-        <div class="collapse show" id="boardsOverview">
+        <div class="collapse" id="boardsOverview">
           <div class="row g-0 forum-board-grid-wrap">
             {{ range .Boards }}
             <a href="/b/{{ .Slug }}" class="col-sm-6 col-md-4 forum-board-cell" title="{{ .Description }}">
@@ -148,13 +148,6 @@
           今日已有 <strong>{{ .CheckinCount }}</strong> 人签到{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
           {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 铜币</div>{{ end }}
         </div>
-        {{ if .CurrentUser }}
-        <div class="text-center mt-2 pt-2 border-top">
-          <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small js-open-checkin-cal">
-            <i class="bi bi-calendar3 me-1"></i>签到日历 / 补签
-          </button>
-        </div>
-        {{ end }}
       </div>
 
       {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
@@ -204,7 +197,7 @@
           <a href="/u/{{ .Username }}" class="d-flex align-items-center gap-2">
             <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
             <div class="min-w-0 flex-grow-1 small fw-medium text-truncate">
-              {{ .Username }} {{ template "role_tag.html" . }}
+              {{ .Username }}
             </div>
             <span class="text-muted small forum-num">{{ .Reputation }}</span>
           </a>

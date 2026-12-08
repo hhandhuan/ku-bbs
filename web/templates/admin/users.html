@@ -64,7 +64,6 @@
                 <div class="d-flex align-items-center gap-1 flex-wrap">
                   <a href="/u/{{ .Username }}" target="_blank" class="fw-semibold text-decoration-none">{{ .Username }}</a>
                   {{ if .IsAdmin }}<span class="f-badge f-badge-top">超管</span>{{ end }}
-                  <span class="text-muted" style="font-size:11px;">· {{ .RoleTitle }}</span>
                 </div>
                 <div class="text-muted text-truncate" style="font-size:11px;max-width:210px;">#{{ .ID }} · {{ .Email }}</div>
               </div>

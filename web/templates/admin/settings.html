@@ -150,7 +150,7 @@
 
       <div class="row g-3">
         <div class="col-lg-8">
-          <section class="forum-card h-100 js-setting-item" data-keywords="主题配色 色板 风格 青绿 蓝色 藏蓝 theme_palette">
+          <section class="forum-card h-100 js-setting-item" data-keywords="主题配色 色板 风格 暖纸青绿 现代晴蓝 陶土琥珀 竹影护眼 羊皮书卷 烟岚雾蓝 theme_palette">
             <div class="forum-card-header fw-semibold">主题配色</div>
             <div class="p-3">
               <input type="hidden" id="cfgThemePalette" name="theme_palette" value="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
@@ -159,7 +159,7 @@
                   <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if or (eq .SiteConfig.ThemePalette "") (eq .SiteConfig.ThemePalette "warm-teal") }}active{{ end }}" data-palette="warm-teal">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="forum-tone-dot" style="background:#0f766e;"></span>
-                      <span class="small fw-semibold">青绿</span>
+                      <span class="small fw-semibold">暖纸青绿</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f6f5f1;"></span>
@@ -172,7 +172,7 @@
                   <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "modern-blue" }}active{{ end }}" data-palette="modern-blue">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="forum-tone-dot" style="background:#2563eb;"></span>
-                      <span class="small fw-semibold">蓝色</span>
+                      <span class="small fw-semibold">现代晴蓝</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f5f7fb;"></span>
@@ -182,15 +182,54 @@
                   </button>
                 </div>
                 <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "classic" }}active{{ end }}" data-palette="classic">
+                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "warm-amber" }}active{{ end }}" data-palette="warm-amber">
                     <div class="d-flex align-items-center gap-2 mb-1">
-                      <span class="forum-tone-dot" style="background:#1f5699;"></span>
-                      <span class="small fw-semibold">藏蓝</span>
+                      <span class="forum-tone-dot" style="background:#c25e2c;"></span>
+                      <span class="small fw-semibold">陶土琥珀</span>
                     </div>
                     <div class="d-flex gap-1">
-                      <span class="forum-pal-chip" style="background:#f2f4f7;"></span>
-                      <span class="forum-pal-chip" style="background:#1f5699;"></span>
-                      <span class="forum-pal-chip" style="background:#5b9ef0;"></span>
+                      <span class="forum-pal-chip" style="background:#faf7f2;"></span>
+                      <span class="forum-pal-chip" style="background:#c25e2c;"></span>
+                      <span class="forum-pal-chip" style="background:#f59e6c;"></span>
+                    </div>
+                  </button>
+                </div>
+                <div class="col-sm-4">
+                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "eye-sage" }}active{{ end }}" data-palette="eye-sage">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="forum-tone-dot" style="background:#2d6a4f;"></span>
+                      <span class="small fw-semibold">竹影护眼</span>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <span class="forum-pal-chip" style="background:#eef3ee;"></span>
+                      <span class="forum-pal-chip" style="background:#2d6a4f;"></span>
+                      <span class="forum-pal-chip" style="background:#6ec498;"></span>
+                    </div>
+                  </button>
+                </div>
+                <div class="col-sm-4">
+                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "sepia-book" }}active{{ end }}" data-palette="sepia-book">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="forum-tone-dot" style="background:#7c5230;"></span>
+                      <span class="small fw-semibold">羊皮书卷</span>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <span class="forum-pal-chip" style="background:#f4ecd8;"></span>
+                      <span class="forum-pal-chip" style="background:#7c5230;"></span>
+                      <span class="forum-pal-chip" style="background:#d8a46f;"></span>
+                    </div>
+                  </button>
+                </div>
+                <div class="col-sm-4">
+                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "mist-slate" }}active{{ end }}" data-palette="mist-slate">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="forum-tone-dot" style="background:#3b6998;"></span>
+                      <span class="small fw-semibold">烟岚雾蓝</span>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <span class="forum-pal-chip" style="background:#eff2f6;"></span>
+                      <span class="forum-pal-chip" style="background:#3b6998;"></span>
+                      <span class="forum-pal-chip" style="background:#7eb2e6;"></span>
                     </div>
                   </button>
                 </div>
@@ -246,10 +285,6 @@
               <input type="number" id="cfgRegisterRep" name="register_reputation" class="form-control forum-num" min="0" max="500" value="{{ .SiteConfig.RegisterReputation }}" required>
               <span class="input-group-text">威望</span>
             </div>
-          </div>
-          <div class="col-sm-4 js-setting-item" data-keywords="默认头衔 新成员称号 注册会员 default_role_title">
-            <label for="cfgDefaultRole" class="form-label small fw-medium mb-1">默认身份头衔</label>
-            <input type="text" id="cfgDefaultRole" name="default_role_title" class="form-control form-control-sm" maxlength="16" value="{{ .SiteConfig.DefaultRoleTitle }}" placeholder="注册会员" required>
           </div>
         </div>
 

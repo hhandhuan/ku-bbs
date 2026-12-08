@@ -633,35 +633,6 @@
     }
   });
 
-  // Shop actions
-  const customRoleInputEl = document.getElementById("customRoleInput");
-  const shopRolePreviewTextEl = document.getElementById("shopRolePreviewText");
-  if (customRoleInputEl && shopRolePreviewTextEl) {
-    const defaultRoleTitle = shopRolePreviewTextEl.dataset.default || shopRolePreviewTextEl.textContent || "";
-    customRoleInputEl.addEventListener("input", () => {
-      const v = customRoleInputEl.value.trim();
-      shopRolePreviewTextEl.textContent = v || defaultRoleTitle;
-    });
-  }
-
-  document.getElementById("btnBuyRole")?.addEventListener("click", async () => {
-    const role = document.getElementById("customRoleInput").value.trim();
-    if (!role) return;
-    try {
-      await apiFetch("/api/v1/shop/custom-role", "POST", { role_title: role });
-      flashTip("自定义头衔更换成功！", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("btnBuyInvite")?.addEventListener("click", async () => {
-    try {
-      const data = await apiFetch("/api/v1/shop/invite-code", "POST");
-      flashTip(`邀请码已生成：${data.code}`, "success");
-      window.location.reload();
-    } catch {}
-  });
-
   document.addEventListener("click", (e) => {
     const chip = e.target.closest(".js-copy-invite");
     if (!chip) return;
@@ -740,39 +711,6 @@
 
     tabBtns.forEach((btn) => btn.addEventListener("click", () => activateSettingsTab(btn.dataset.tab)));
     activateSettingsTab(curTab);
-
-    // 等级与成就分栏：头衔实时预览与兑换
-    const roleInput = document.getElementById("settingsCustomRoleInput");
-    const rolePreview = document.getElementById("settingsRolePreviewText");
-    if (roleInput && rolePreview) {
-      const defRole = rolePreview.dataset.default || rolePreview.textContent || "";
-      roleInput.addEventListener("input", () => {
-        rolePreview.textContent = roleInput.value.trim() || defRole;
-      });
-    }
-    document.getElementById("btnSettingsBuyRole")?.addEventListener("click", async (e) => {
-      const role = roleInput?.value.trim() || "";
-      if (!role) {
-        showToast("请先输入想要更换的新头衔", "warning");
-        roleInput?.focus();
-        return;
-      }
-      const price = Number(e.currentTarget.dataset.price || 0);
-      if (price > 0) {
-        const ok = await showConfirmModal({
-          title: "确认更换专属头衔",
-          message: `确定消耗 ${price} 铜币将身份头衔更换为「${role}」吗？`,
-          confirmText: `消耗 ${price} 铜币更换`,
-          danger: false,
-        });
-        if (!ok) return;
-      }
-      try {
-        await apiFetch("/api/v1/shop/custom-role", "POST", { role_title: role });
-        flashTip(`专属头衔已更新为「${role}」`, "success");
-        window.location.reload();
-      } catch {}
-    });
 
     // 账号设置内：成就列表筛选（全部 / 已解锁 / 未达成）
     document.querySelectorAll("#settingsAchFilterGroup .js-settings-ach-filter").forEach((btn) => {
@@ -1109,7 +1047,6 @@
         username: document.getElementById("regName").value.trim(),
         email: document.getElementById("regEmail").value.trim(),
         password: document.getElementById("regPwd").value,
-        invite_code: document.getElementById("regInviteCode")?.value.trim() || "",
         captcha_id: document.getElementById("regCaptchaId").value,
         captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
       });
@@ -2315,68 +2252,6 @@
     });
   })();
 
-  // Check-in calendar modal + retro check-in card
-  (() => {
-    const modalEl = document.getElementById("checkinCalendarModal");
-    if (!modalEl) return;
-
-    async function loadCalendar() {
-      const grid = document.getElementById("calDaysGrid");
-      try {
-        const cal = await apiFetch("/api/v1/checkin/calendar", "GET");
-        document.getElementById("calModalTitle").textContent = `${cal.year} 年 ${cal.month} 月签到日历`;
-        document.getElementById("calCheckedCount").textContent = String(cal.checked_days || 0);
-        document.getElementById("calStreakCount").textContent = String(cal.streak || 0);
-        const hintEl = document.getElementById("calRetroHint");
-        if (hintEl) {
-          const remain = Math.max(0, (cal.retro_monthly_limit || 3) - (cal.retro_used_count || 0));
-          hintEl.textContent = cal.retro_card_active
-            ? `近 ${cal.retro_max_days_ago || 3} 天可补 · 剩余 ${remain}/${cal.retro_monthly_limit || 3} 次 · ${cal.retro_card_price} 币/天`
-            : "补签卡暂未开放";
-        }
-        grid.innerHTML = "";
-        for (let i = 0; i < (cal.first_weekday || 0); i++) {
-          const blank = document.createElement("div");
-          grid.appendChild(blank);
-        }
-        (cal.days || []).forEach((d) => {
-          const el = document.createElement(d.can_retro ? "button" : "div");
-          if (d.can_retro) el.type = "button";
-          el.className = `forum-cal-day${d.checked_in ? " checked" : ""}${d.is_today ? " today" : ""}${d.can_retro ? " can-retro" : ""}`;
-          el.innerHTML = `<span>${d.day}</span>${d.checked_in ? '<i class="bi bi-check" style="font-size:10px;"></i>' : (d.can_retro ? '<span style="font-size:9px;color:#d97706;">补签</span>' : "")}`;
-          if (d.can_retro) {
-            el.addEventListener("click", async () => {
-              const price = cal.retro_card_price || 0;
-              const ok = await showConfirmModal({
-                title: "使用补签卡",
-                message: price > 0
-                  ? `确定消耗 ${price} 铜币补签 ${d.date} 吗？（同时获得 +1 威望并恢复连签统计）`
-                  : `确定补签 ${d.date} 吗？`,
-                confirmText: price > 0 ? `消耗 ${price} 铜币补签` : "确认补签",
-                danger: false,
-              });
-              if (!ok) return;
-              try {
-                const res = await apiFetch("/api/v1/checkin/retro", "POST", { date: d.date });
-                showToast(`补签成功！当前已连签 ${res.streak} 天`, "success");
-                await loadCalendar();
-              } catch {}
-            });
-          }
-          grid.appendChild(el);
-        });
-      } catch {
-        grid.innerHTML = '<div class="text-center text-muted small py-4" style="grid-column: 1 / -1;">加载签到日历失败</div>';
-      }
-    }
-
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest(".js-open-checkin-cal")) return;
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      loadCalendar();
-    });
-  })();
-
   // Equip achievement, pin profile thread
   document.addEventListener("click", async (e) => {
     const achCard = e.target.closest(".js-equip-achievement");
@@ -2385,8 +2260,17 @@
       try {
         await apiFetch("/api/v1/profile/achievement/equip", "POST", { code });
         flashTip(code ? "已佩戴该社区成就" : "已取消佩戴成就", "success");
+        if (achCard.closest("#settingsAchGrid") && window.location.pathname === "/settings") {
+          window.location.hash = "#growth";
+        }
         window.location.reload();
       } catch {}
+      return;
+    }
+
+    const lockedAch = e.target.closest(".forum-ach-tile.locked");
+    if (lockedAch) {
+      showToast("尚未解锁该成就，达成解锁条件后即可点击佩戴", "warning");
       return;
     }
 
@@ -2538,10 +2422,6 @@
 
     function renderCardBadges(d) {
       const parts = [];
-      if (d.role_title) {
-        const icon = d.role_tag_icon ? `<i class="bi ${escHTML(d.role_tag_icon)}"></i>` : "";
-        parts.push(`<span class="forum-role-tag ${escHTML(d.role_tag_class || "")}">${icon}<span>${escHTML(d.role_title)}</span></span>`);
-      }
       if (d.level_label) {
         const lvIcon = d.level_badge_icon ? `<i class="bi ${escHTML(d.level_badge_icon)} me-1"></i>` : "";
         parts.push(`<span class="forum-lv-badge ${escHTML(d.level_badge_class || "")}">${lvIcon}${escHTML(d.level_label)}</span>`);

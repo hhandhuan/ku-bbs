@@ -27,7 +27,6 @@
           <div class="mt-2">
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <span class="fw-bold fs-6">{{ .ProfileUser.Username }}</span>
-              {{ template "role_tag.html" .ProfileUser }}
               {{ template "level_badge_compact.html" .ProfileUser }}
             </div>
             <p id="settingsPreviewBio" class="small text-secondary mb-1 mt-1 text-break">{{ if .ProfileUser.Bio }}{{ .ProfileUser.Bio }}{{ else }}暂未填写个人简介{{ end }}</p>
@@ -200,25 +199,6 @@
               <div class="progress-bar {{ .ProfileUser.LevelTone }}-bar" style="width:{{ .LevelProgress.Percent }}%;"></div>
             </div>
           </div>
-
-          {{ if .CustomRoleItem }}
-          <div class="p-3 rounded border mb-3" style="background:var(--f-surface-subtle);">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-              <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="small fw-semibold">身份头衔：</span>
-                <span class="forum-role-tag {{ .ProfileUser.RoleTagClass }}">
-                  {{ with .ProfileUser.RoleTagIcon }}<i class="bi {{ . }}"></i>{{ end }}
-                  <span id="settingsRolePreviewText" data-default="{{ .ProfileUser.RoleTitle }}">{{ .ProfileUser.RoleTitle }}</span>
-                </span>
-                <input type="text" id="settingsCustomRoleInput" class="form-control form-control-sm" style="width:165px;" minlength="{{ .CustomRoleMinLen }}" maxlength="{{ .CustomRoleMaxLen }}" placeholder="{{ .CustomRoleMinLen }}~{{ .CustomRoleMaxLen }} 字新头衔">
-              </div>
-              <div class="d-flex align-items-center gap-2">
-                <span class="small text-muted forum-num">{{ .CustomRoleItem.Price }} 铜币/次</span>
-                <button type="button" id="btnSettingsBuyRole" data-price="{{ .CustomRoleItem.Price }}" class="btn btn-sm forum-btn-primary">更换头衔</button>
-              </div>
-            </div>
-          </div>
-          {{ end }}
 
           <div>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">

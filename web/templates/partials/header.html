@@ -22,7 +22,6 @@
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" href="/boards">全部版块</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" href="/?filter=digest">精华区</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "leaderboard" }}active{{ end }}" href="/leaderboard">排行榜</a></li>
-          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "shop" }}active{{ end }}" href="/shop">积分商城</a></li>
         </ul>
 
         <form action="/" method="get" class="forum-search me-lg-3 my-2 my-lg-0" role="search">
@@ -53,7 +52,6 @@
               <li><a class="dropdown-item" href="/u/{{ .CurrentUser.Username }}"><i class="bi bi-person me-2"></i>个人主页</a></li>
               <li><a class="dropdown-item" href="/coins"><i class="bi bi-coin me-2 text-warning"></i>铜币明细 (<span class="forum-num">{{ .CurrentUser.Coins }}</span>)</a></li>
               <li><a class="dropdown-item" href="/bookmarks"><i class="bi bi-bookmark me-2"></i>我的收藏</a></li>
-              <li><a class="dropdown-item" href="/shop"><i class="bi bi-shop me-2"></i>积分商城</a></li>
               <li><a class="dropdown-item" href="/settings"><i class="bi bi-gear me-2"></i>账号设置</a></li>
               {{ if .HasAdminAccess }}
               <li><a class="dropdown-item text-primary fw-medium" href="/admin"><i class="bi bi-shield-lock me-2"></i>后台管理</a></li>

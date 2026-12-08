@@ -229,27 +229,6 @@
       return;
     }
 
-    const saveShopItemBtn = e.target.closest(".js-save-shop-item");
-    if (saveShopItemBtn) {
-      const row = saveShopItemBtn.closest(".js-shop-item-row");
-      try {
-        await apiFetch("/api/v1/admin/shop/items", "POST", {
-          id: Number(row.dataset.id),
-          name: row.querySelector(".js-si-name").value.trim(),
-          icon: row.dataset.icon,
-          tone: row.dataset.tone,
-          price: Number(row.querySelector(".js-si-price").value || 0),
-          description: row.querySelector(".js-si-desc").value.trim(),
-          config_json: row.querySelector(".js-si-config").value.trim(),
-          sort_order: Number(row.querySelector(".js-si-sort").value || 100),
-          is_active: row.querySelector(".js-si-active").checked,
-        });
-        flashTip("社区实用道具配置已更新", "success");
-        window.location.reload();
-      } catch {}
-      return;
-    }
-
     const withdrawAnnBtn = e.target.closest(".js-withdraw-ann");
     if (withdrawAnnBtn) {
       const title = withdrawAnnBtn.dataset.title || `#${withdrawAnnBtn.dataset.id}`;
@@ -603,26 +582,6 @@
         is_active: document.getElementById("achFieldActive")?.checked ?? true,
       });
       flashTip(id > 0 ? "荣誉成就配置已更新" : "新荣誉成就已创建", "success");
-      window.location.reload();
-    } catch {}
-  });
-
-  document.getElementById("adminShopItemForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    try {
-      await apiFetch("/api/v1/admin/shop/items", "POST", {
-        id: Number(fd.get("id") || 0),
-        name: String(fd.get("name") || "").trim(),
-        icon: String(fd.get("icon") || ""),
-        tone: String(fd.get("tone") || ""),
-        price: Number(fd.get("price") || 0),
-        description: String(fd.get("description") || "").trim(),
-        config_json: String(fd.get("config_json") || "{}").trim(),
-        sort_order: Number(fd.get("sort_order") || 100),
-        is_active: document.getElementById("siFieldActive")?.checked ?? true,
-      });
-      flashTip("社区道具配置已更新", "success");
       window.location.reload();
     } catch {}
   });
@@ -1125,7 +1084,6 @@
         site_announcement: String(fd.get("site_announcement") || "").trim(),
         register_coins: Number(fd.get("register_coins") ?? 80),
         register_reputation: Number(fd.get("register_reputation") ?? 5),
-        default_role_title: String(fd.get("default_role_title") || "注册会员").trim(),
         default_user_bio: String(fd.get("default_user_bio") ?? "").trim(),
         default_user_signature: String(fd.get("default_user_signature") ?? "").trim(),
         post_coins: Number(fd.get("post_coins") ?? 10),
@@ -1604,7 +1562,6 @@
       try {
         await apiFetch("/api/v1/admin/security", "POST", {
           allow_register: allowReg?.checked || false,
-          require_invite_code: reqInvite?.checked || false,
           sensitive_mode: String(fd.get("sensitive_mode") || "block"),
           sensitive_words: parseWords(wordsTa?.value || "").join("\n"),
           captcha_trigger: getRadioVal("captcha_trigger", "smart"),
@@ -1949,123 +1906,6 @@
       document.querySelectorAll("#achIconPicker .js-ach-icon-cell").forEach((cell) => {
         const label = (cell.dataset.label || "").toLowerCase();
         cell.classList.toggle("d-none", kw !== "" && !label.includes(kw));
-      });
-    });
-  })();
-
-  // Admin edit shop item modal (with visual style configurator for custom_role)
-  (() => {
-    const shopItemModalEl = document.getElementById("adminShopItemModal");
-    if (!shopItemModalEl) return;
-    const configInput = document.getElementById("siFieldConfig");
-    const rawConfigWrap = document.getElementById("siRawConfigWrap");
-    const rolePanel = document.getElementById("siRoleStylePanel");
-    const modeSelect = document.getElementById("siRoleStyleMode");
-    const minLenInput = document.getElementById("siRoleMinLen");
-    const maxLenInput = document.getElementById("siRoleMaxLen");
-    const previewEl = document.getElementById("siRoleStylePreview");
-
-    const roleState = {
-      min_len: 2,
-      max_len: 8,
-      style_mode: "auto",
-      tone: "role-slate",
-      icon: "none",
-      shape: "rounded",
-    };
-
-    const syncRoleUI = () => {
-      if (modeSelect) modeSelect.value = roleState.style_mode;
-      if (minLenInput) minLenInput.value = String(roleState.min_len);
-      if (maxLenInput) maxLenInput.value = String(roleState.max_len);
-
-      document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tone === roleState.tone);
-      });
-      document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
-        const active = b.dataset.icon === roleState.icon;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-      document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
-        const active = b.dataset.shape === roleState.shape;
-        b.classList.toggle("forum-btn-primary", active);
-        b.classList.toggle("forum-btn-ghost", !active);
-      });
-
-      if (previewEl) {
-        const classes = ["forum-role-tag", roleState.tone];
-        if (roleState.shape === "pill") classes.push("role-shape-pill");
-        if (roleState.shape === "square") classes.push("role-shape-square");
-        previewEl.className = classes.join(" ");
-        const iconCls = (roleState.icon === "none" || roleState.icon === "auto") ? "" : roleState.icon;
-        previewEl.innerHTML = `${iconCls ? `<i class="bi ${escHTML(iconCls)}"></i>` : ""}<span>头衔预览</span>`;
-      }
-      if (configInput && document.getElementById("siFieldCode")?.value === "custom_role") {
-        configInput.value = JSON.stringify(roleState);
-      }
-    };
-
-    modeSelect?.addEventListener("change", () => {
-      roleState.style_mode = modeSelect.value || "auto";
-      syncRoleUI();
-    });
-    minLenInput?.addEventListener("input", () => {
-      roleState.min_len = Math.max(1, Number(minLenInput.value) || 2);
-      syncRoleUI();
-    });
-    maxLenInput?.addEventListener("input", () => {
-      roleState.max_len = Math.max(roleState.min_len, Number(maxLenInput.value) || 8);
-      syncRoleUI();
-    });
-    document.querySelectorAll(".js-pick-role-tone").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.tone = b.dataset.tone || "role-slate";
-        syncRoleUI();
-      });
-    });
-    document.querySelectorAll(".js-pick-role-icon").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.icon = b.dataset.icon || "auto";
-        syncRoleUI();
-      });
-    });
-    document.querySelectorAll(".js-pick-role-shape").forEach((b) => {
-      b.addEventListener("click", () => {
-        roleState.shape = b.dataset.shape || "rounded";
-        syncRoleUI();
-      });
-    });
-
-    document.querySelectorAll(".js-edit-shop-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const code = btn.dataset.code || "";
-        document.getElementById("siFieldId").value = btn.dataset.id || "";
-        document.getElementById("siFieldCode").value = code;
-        document.getElementById("siFieldName").value = btn.dataset.name || "";
-        document.getElementById("siFieldDesc").value = btn.dataset.desc || "";
-        document.getElementById("siFieldPrice").value = btn.dataset.price || "0";
-        document.getElementById("siFieldSort").value = btn.dataset.sort || "100";
-        document.getElementById("siFieldIcon").value = btn.dataset.icon || "";
-        document.getElementById("siFieldTone").value = btn.dataset.tone || "";
-        configInput.value = btn.dataset.config || "{}";
-        document.getElementById("siFieldActive").checked = btn.dataset.active === "1";
-
-        const isCustomRole = code === "custom_role";
-        rolePanel?.classList.toggle("d-none", !isCustomRole);
-        rawConfigWrap?.classList.toggle("d-none", isCustomRole);
-        if (isCustomRole) {
-          let parsed = {};
-          try { parsed = JSON.parse(btn.dataset.config || "{}"); } catch {}
-          roleState.min_len = Number(parsed.min_len) || 2;
-          roleState.max_len = Number(parsed.max_len) || 8;
-          roleState.style_mode = parsed.style_mode || "auto";
-          roleState.tone = parsed.tone || "role-slate";
-          roleState.icon = parsed.icon || "none";
-          roleState.shape = parsed.shape || "rounded";
-          syncRoleUI();
-        }
-        bootstrap.Modal.getOrCreateInstance(shopItemModalEl).show();
       });
     });
   })();

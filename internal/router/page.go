@@ -20,7 +20,6 @@ func registerPageRoutes(r *gin.Engine, pageH *pagehandler.Handler) {
 	r.GET("/coins", pageH.Coins)
 	r.GET("/bookmarks", pageH.Bookmarks)
 	r.GET("/leaderboard", pageH.Leaderboard)
-	r.GET("/shop", pageH.Shop)
 	r.GET("/notifications", pageH.Notifications)
 	r.GET("/notifications/:id/go", pageH.ReadNotificationAndGo)
 	r.GET("/notifications/announcement/:id/go", pageH.ReadAnnouncementAndGo)

@@ -71,7 +71,7 @@
             <div class="forum-thread-author-meta">
               <div class="forum-thread-author-row">
                 <a href="/u/{{ .Thread.Author.Username }}" class="forum-thread-author-name js-user-card-trigger" data-username="{{ .Thread.Author.Username }}" aria-haspopup="dialog">{{ .Thread.Author.Username }}</a>
-                {{ if .Thread.Author.RoleTitle }}{{ template "role_tag.html" .Thread.Author }}{{ end }}
+                
                 {{ template "level_badge_compact.html" .Thread.Author }}
                 {{ with .Thread.Author.EquippedAchievementDef }}
                 {{ template "medal_badge.html" . }}
@@ -429,7 +429,7 @@
           </div>
           <a href="/u/{{ .Thread.Author.Username }}" class="forum-author-spotlight-name">{{ .Thread.Author.Username }}</a>
           <div class="mt-1 d-flex align-items-center gap-1 flex-wrap">
-            {{ if .Thread.Author.RoleTitle }}{{ template "role_tag.html" .Thread.Author }}{{ end }}
+            
             {{ template "level_badge.html" .Thread.Author }}
             {{ with .Thread.Author.EquippedAchievementDef }}
             {{ template "medal_badge.html" . }}

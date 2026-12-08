@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -759,63 +758,6 @@ func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint
 	}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "ad.update", "ad", &id,
 		fmt.Sprintf("更新广告位 [%s] %s (启用:%v)", slotKey, title, isActive), ip)
-	return nil
-}
-
-// SyncRoleTagConfig 从数据库读取 custom_role 道具配置并刷新内存中的自定义头衔全局样式。
-func (s *AdminService) SyncRoleTagConfig(ctx context.Context) {
-	var item model.ShopItem
-	if err := s.db.WithContext(ctx).Where("code = ?", "custom_role").First(&item).Error; err != nil {
-		model.SetRoleTagConfig(model.DefaultRoleTagConfig())
-		return
-	}
-	model.ApplyRoleTagConfigJSON(item.ConfigJSON)
-}
-
-// ListAllShopItems 按排序权重和 ID 升序查询所有商城道具配置。
-func (s *AdminService) ListAllShopItems(ctx context.Context) []model.ShopItem {
-	var list []model.ShopItem
-	_ = s.db.WithContext(ctx).Order("sort_order ASC, id ASC").Find(&list).Error
-	return list
-}
-
-// SaveShopItem 校验扩展 JSON 配置合法性后更新商城道具信息并记录审计日志。
-func (s *AdminService) SaveShopItem(ctx context.Context, operator *model.User, id uint64, name, icon, tone string, price uint, desc, configStr string, sortOrder int, isActive bool, ip string) error {
-	name = strings.TrimSpace(name)
-	if name == "" || id == 0 {
-		return fmt.Errorf("%w: 道具ID与名称不能为空", ErrInvalidInput)
-	}
-	configStr = strings.TrimSpace(configStr)
-	if configStr == "" {
-		configStr = "{}"
-	}
-	var js map[string]any
-	if err := json.Unmarshal([]byte(configStr), &js); err != nil {
-		return fmt.Errorf("%w: 扩展配置必须是合法 JSON 格式", ErrInvalidInput)
-	}
-
-	now := time.Now()
-	updates := map[string]any{
-		"name":        name,
-		"price":       price,
-		"description": strings.TrimSpace(desc),
-		"config_json": json.RawMessage(configStr),
-		"sort_order":  sortOrder,
-		"is_active":   isActive,
-		"updated_at":  now,
-	}
-	if strings.TrimSpace(icon) != "" {
-		updates["icon"] = strings.TrimSpace(icon)
-	}
-	if strings.TrimSpace(tone) != "" {
-		updates["tone"] = strings.TrimSpace(tone)
-	}
-	if err := s.db.WithContext(ctx).Model(&model.ShopItem{}).Where("id = ?", id).Updates(updates).Error; err != nil {
-		return err
-	}
-	s.SyncRoleTagConfig(ctx)
-	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "shop_item.update", "shop_item", &id,
-		fmt.Sprintf("更新商城道具「%s」(价格:%d 上架:%v 配置:%s)", name, price, isActive, configStr), ip)
 	return nil
 }
 

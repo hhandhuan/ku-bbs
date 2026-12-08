@@ -37,10 +37,9 @@ func NewAuthService(db *gorm.DB, rdb *redis.Client, ttlHours int, siteSvc *SiteS
 }
 
 // Register 校验注册配置与邀请码，在事务中创建新用户、发放初始铜币并建立登录会话。
-func (s *AuthService) Register(ctx context.Context, username, email, password, inviteCode string) (*model.User, string, error) {
+func (s *AuthService) Register(ctx context.Context, username, email, password string) (*model.User, string, error) {
 	username = strings.TrimSpace(username)
 	email = strings.TrimSpace(strings.ToLower(email))
-	inviteCode = strings.TrimSpace(strings.ToUpper(inviteCode))
 	if len([]rune(username)) < model.UsernameMinRunes || len([]rune(username)) > model.UsernameMaxRunes || len(password) < model.PasswordMinLen {
 		return nil, "", fmt.Errorf("%w: 用户名需 %d~%d 字，密码至少 %d 位", ErrInvalidInput, model.UsernameMinRunes, model.UsernameMaxRunes, model.PasswordMinLen)
 	}
@@ -51,10 +50,6 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 	}
 	if !siteCfg.AllowRegister {
 		return nil, "", fmt.Errorf("%w: 当前社区已暂停新用户注册", ErrForbidden)
-	}
-	requireInvite := siteCfg.RequireInviteCode
-	if requireInvite && inviteCode == "" {
-		return nil, "", fmt.Errorf("%w: 当前社区已开启邀请码注册，请填写有效邀请码", ErrInvalidInput)
 	}
 
 	var exists int64
@@ -74,10 +69,6 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 	now := time.Now()
 	defaultAvatar := model.DefaultAvatars[int(now.UnixNano()%int64(len(model.DefaultAvatars)))].Path
 	defaultCover := model.DefaultCovers[int(now.UnixNano()%int64(len(model.DefaultCovers)))].Path
-	roleTitle := strings.TrimSpace(siteCfg.DefaultRoleTitle)
-	if roleTitle == "" {
-		roleTitle = "注册会员"
-	}
 	initCoins := uint(max(0, siteCfg.RegisterCoins))
 	initRep := uint(max(0, siteCfg.RegisterReputation))
 
@@ -88,7 +79,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 		Avatar:       defaultAvatar,
 		Cover:        defaultCover,
 		CoverPosY:    model.DefaultCoverPosY,
-		RoleTitle:    roleTitle,
+		RoleTitle:    "注册会员",
 		Bio:          siteCfg.DefaultUserBio,
 		Signature:    siteCfg.DefaultUserSignature,
 		Coins:        initCoins,
@@ -100,26 +91,8 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, i
 	}
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var inv model.InviteCode
-		if requireInvite || inviteCode != "" {
-			if err := tx.Where("code = ? AND used_by IS NULL", inviteCode).First(&inv).Error; err != nil {
-				return fmt.Errorf("%w: 邀请码无效或已被使用", ErrInvalidInput)
-			}
-		}
 		if err := tx.Create(&user).Error; err != nil {
 			return err
-		}
-		if inv.ID > 0 {
-			res := tx.Model(&model.InviteCode{}).Where("id = ? AND used_by IS NULL", inv.ID).Updates(map[string]any{
-				"used_by": user.ID,
-				"used_at": now,
-			})
-			if res.Error != nil {
-				return res.Error
-			}
-			if res.RowsAffected == 0 {
-				return fmt.Errorf("%w: 邀请码已被他人抢先使用", ErrConflict)
-			}
 		}
 		if initCoins > 0 {
 			return tx.Create(&model.CoinLog{

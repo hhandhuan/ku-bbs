@@ -812,7 +812,7 @@
 
   <div class="forum-page-wrap" id="top">
     <div class="container forum-container py-3 py-md-4">
-      <nav class="forum-breadcrumb mb-3">
+      <nav class="forum-breadcrumb mb-3" aria-label="面包屑导航">
         <a href="#top">首页</a> <span class="mx-1">/</span>
         <a href="#top">Go 与后端架构</a> <span class="mx-1">/</span>
         <span>主题正文</span>
@@ -823,8 +823,8 @@
           <!-- 版务快捷条（根据视角动态显隐） -->
           <section class="forum-mod-bar mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" id="modToolbar">
             <div class="d-flex align-items-center gap-2 small fw-semibold">
-              <i class="bi bi-shield-lock-fill text-primary"></i>
-              <span>版务快捷操作</span>
+              <span class="forum-mod-bar-dot"><i class="bi bi-shield-lock-fill"></i></span>
+              <span>版务治理</span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-1">
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2" data-demo-toast="已模拟置顶切换"><i class="bi bi-pin-angle me-1"></i>置顶</button>
@@ -833,58 +833,110 @@
             </div>
           </section>
 
-          <!-- 1楼主题正文（保持现有卡片风格，用于衬托下方重构后的回复区衔接感） -->
-          <article class="forum-card mb-3">
-            <div class="p-3 p-md-4 border-bottom">
-              <div class="mb-2 d-flex flex-wrap align-items-center gap-1">
-                <span class="f-badge f-badge-digest me-0">精华</span>
-                <span class="f-badge f-badge-bounty me-0" id="threadBountyBadge"><i class="bi bi-coin me-1"></i>悬赏 50 铜币</span>
+          <!-- 1楼主题详情主卡片（全新排版） -->
+          <article class="forum-card forum-thread-article mb-3" id="floor-1">
+            <header class="forum-thread-hero">
+              <div class="forum-thread-title-row">
+                <h1 class="forum-thread-headline">
+                  <span class="f-badge f-badge-bounty me-1" id="threadBountyBadge"><i class="bi bi-coin me-1"></i>悬赏 50 铜币</span>
+                  <span>高并发读多写少场景下，Redis 本地缓存失效广播怎么设计更稳妥？</span>
+                </h1>
+                <span class="forum-thread-op-pill">#1楼 · 楼主</span>
               </div>
-              <h1 class="h4 fw-bold mb-3">高并发读多写少场景下，Redis 本地缓存失效广播怎么设计更稳妥？</h1>
-              <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
-                <a href="#top" class="d-inline-flex align-items-center gap-2 fw-semibold">
-                  <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-mini-avatar forum-avatar-img">
-                  <span>青栀</span>
-                </a>
-                <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
-                <span class="forum-lv-badge lv-rose">LV7</span>
-                <span class="forum-medal-pill medal-gold">
-                  <span class="forum-medal-pill-icon"><img src="../web/static/medals/medal-patron.svg" alt=""></span>
-                  <span>创始元老</span>
-                </span>
-                <span class="forum-dot">·</span>
-                <span>今天 09:05</span>
-                <span class="forum-dot">·</span>
-                <span class="forum-num">1,428 次浏览</span>
-              </div>
-            </div>
 
-            <div class="p-3 p-md-4">
-              <div class="forum-post-content">
+              <div class="forum-thread-byline">
+                <a href="#user-author" class="forum-thread-author-avatar-wrap js-demo-user-card" data-user-key="author" aria-haspopup="dialog" aria-label="点击查看 青栀 的个人信息卡片">
+                  <img src="../web/static/avatars/avatar-4.svg" alt="" class="forum-thread-author-avatar forum-avatar-img">
+                </a>
+                <div class="forum-thread-author-meta">
+                  <div class="forum-thread-author-row">
+                    <a href="#user-author" class="forum-thread-author-name js-demo-user-card" data-user-key="author" aria-haspopup="dialog">青栀</a>
+                    <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
+                    <span class="forum-lv-badge lv-rose">LV7</span>
+                    <span class="forum-medal-pill medal-gold">
+                      <span class="forum-medal-pill-icon"><img src="../web/static/medals/medal-patron.svg" alt=""></span>
+                      <span>创始元老</span>
+                    </span>
+                  </div>
+                  <div class="forum-thread-submeta">
+                    <span><i class="bi bi-clock me-1"></i>发布于 今天 09:05</span>
+                    <span class="forum-dot">·</span>
+                    <span class="forum-num"><i class="bi bi-eye me-1"></i>1,428 阅读</span>
+                    <span class="forum-dot">·</span>
+                    <a href="#replies" class="forum-thread-submeta-link forum-num"><i class="bi bi-chat-dots me-1"></i>6 回复</a>
+                  </div>
+                </div>
+
+                <div class="forum-thread-owner-ops" id="demoOwnerOps">
+                  <button type="button" class="forum-thread-owner-btn" data-demo-toast="进入主题编辑页"><i class="bi bi-pencil"></i><span>编辑</span></button>
+                  <button type="button" class="forum-thread-owner-btn is-danger" data-demo-toast="打开删除主题确认框"><i class="bi bi-trash3"></i><span>删除</span></button>
+                </div>
+              </div>
+            </header>
+
+            <div class="forum-thread-stage">
+              <div class="forum-bounty-callout mb-4" id="threadBountyCallout" hidden>
+                <div class="forum-bounty-callout-icon"><i class="bi bi-coin"></i></div>
+                <div class="min-w-0 flex-grow-1">
+                  <div class="forum-bounty-callout-title">悬赏问答进行中 · 已托管 <strong>50 铜币</strong></div>
+                  <div class="forum-bounty-callout-desc">楼主采纳最佳答案后赏金将自动全额发放给答主，并额外奖励 +15 社区威望。</div>
+                </div>
+                <a href="#replyBox" class="btn btn-sm forum-btn-primary flex-shrink-0">我来解答</a>
+              </div>
+
+              <div class="forum-post-content forum-thread-prose">
                 <p>目前社区配置和版块元数据做了进程内 <code>sync.Map</code> + Redis 二级缓存。多实例部署时，后台改了配置希望所有节点在 1 秒内感知刷新。</p>
                 <p>大家线上是直接用 Redis Pub/Sub 推失效 key，还是直接上 Redis 6+ 的 Client-Side Caching (Tracking)？主要担心网络抖动断连期间丢广播导致节点脏数据驻留过久。</p>
               </div>
-              <div class="d-flex flex-wrap gap-1 mt-3">
-                <a href="#top" class="forum-tag-btn"># Go</a>
-                <a href="#top" class="forum-tag-btn"># Redis</a>
-                <a href="#top" class="forum-tag-btn"># 缓存架构</a>
+
+              <div class="forum-thread-tags">
+                <a href="#top" class="forum-thread-tag-chip"><span class="opacity-50">#</span>Go</a>
+                <a href="#top" class="forum-thread-tag-chip"><span class="opacity-50">#</span>Redis</a>
+                <a href="#top" class="forum-thread-tag-chip"><span class="opacity-50">#</span>缓存架构</a>
+              </div>
+
+              <div class="forum-thread-sig">
+                <i class="bi bi-feather"></i>
+                <span>保持简单，先测量再优化。</span>
               </div>
             </div>
 
-            <div class="px-3 px-md-4 py-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:var(--f-surface-subtle);">
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <button type="button" class="btn btn-sm forum-btn-ghost" id="btnThreadLike">
-                  <i class="bi bi-hand-thumbs-up me-1"></i>点赞 <span class="forum-num" id="threadLikeNum">18</span>
+            <footer class="forum-thread-actionbar">
+              <div class="forum-thread-action-group">
+                <button type="button" class="forum-thread-act-btn" id="btnThreadLike">
+                  <i class="bi bi-hand-thumbs-up"></i>
+                  <span>赞同</span>
+                  <span class="forum-num forum-thread-act-count" id="threadLikeNum">18</span>
                 </button>
-                <button type="button" class="btn btn-sm forum-btn-ghost" data-demo-toast="已加入收藏夹">
-                  <i class="bi bi-bookmark me-1"></i>收藏
+                <div class="dropdown d-inline-flex">
+                  <button type="button" class="forum-thread-act-btn is-tipped" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-coin"></i>
+                    <span>打赏</span>
+                    <span class="forum-num forum-thread-act-count" id="demoThreadTipNum">20</span>
+                  </button>
+                  <div class="dropdown-menu forum-reply-tip-popover shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <span class="small fw-semibold">打赏楼主 · 青栀</span>
+                      <i class="bi bi-coin text-warning"></i>
+                    </div>
+                    <div class="forum-reply-tip-grid">
+                      <button type="button" class="forum-reply-tip-choice" data-demo-thread-tip="5">+5<span>铜币</span></button>
+                      <button type="button" class="forum-reply-tip-choice" data-demo-thread-tip="10">+10<span>铜币</span></button>
+                      <button type="button" class="forum-reply-tip-choice" data-demo-thread-tip="20">+20<span>铜币</span></button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="forum-thread-act-btn" id="btnThreadBookmark">
+                  <i class="bi bi-bookmark"></i>
+                  <span>收藏</span>
                 </button>
-                <button type="button" class="btn btn-sm forum-btn-ghost" data-demo-toast="帖子链接已复制到剪贴板">
-                  <i class="bi bi-link-45deg me-1"></i>复制链接
+                <button type="button" class="forum-thread-act-btn" data-demo-toast="帖子链接已复制到剪贴板">
+                  <i class="bi bi-link-45deg"></i>
+                  <span class="d-none d-sm-inline">分享</span>
                 </button>
               </div>
-              <a href="#replyBox" class="btn btn-sm forum-btn-primary"><i class="bi bi-reply me-1"></i>参与回复</a>
-            </div>
+              <a href="#replyBox" class="btn btn-sm forum-btn-primary forum-thread-reply-cta"><i class="bi bi-chat-text me-1"></i>参与讨论</a>
+            </footer>
           </article>
 
           <!-- =================================================================
@@ -927,7 +979,14 @@
           </section>
 
           <!-- 发表回复编辑器 -->
-          <section class="forum-card p-3 p-md-4" id="replyBox">
+          <section class="forum-card forum-composer-card p-3 p-md-4" id="replyBox">
+            <div class="forum-composer-head">
+              <span class="forum-composer-title"><i class="bi bi-chat-square-text me-1"></i>发表回复</span>
+              <span class="forum-composer-user">
+                <img src="../web/static/avatars/avatar-4.svg" alt="" class="forum-composer-user-avatar forum-avatar-img">
+                <span id="composerViewerName">青栀</span>
+              </span>
+            </div>
             <div id="replyQuotePreview" class="composer-quote-bar" hidden>
               <div class="d-flex align-items-center gap-2 min-w-0">
                 <i class="bi bi-reply-fill" style="color:var(--f-brand);"></i>
@@ -967,40 +1026,75 @@
           </section>
         </main>
 
-        <!-- 右侧边栏（还原真实双栏比例，检验回复列表在 9 栅格宽度下的真实换行表现） -->
-        <aside class="col-lg-3 d-flex flex-column gap-3">
-          <div class="forum-card p-3 text-center">
-            <a href="#top" class="d-inline-block mb-2">
-              <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-avatar forum-avatar-lg forum-avatar-img">
-            </a>
-            <div class="fw-bold">青栀</div>
-            <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
-              <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
-              <span class="forum-lv-badge lv-rose">LV7 · 宗师</span>
-            </div>
-            <p class="small text-muted mt-2 mb-3">专注 Go 微服务、存储引擎与高可用社区基础设施。</p>
-            <div class="d-flex gap-2">
-              <button type="button" class="btn btn-sm forum-btn-ghost flex-grow-1" data-demo-toast="已关注作者"><i class="bi bi-plus me-1"></i>关注</button>
-              <button type="button" class="btn btn-sm forum-btn-primary flex-grow-1" data-demo-toast="打开私信窗口">发私信</button>
+        <!-- 右侧边栏（全新作者封面名片 + 版块信息卡 + 相关讨论） -->
+        <aside class="col-lg-3 d-flex flex-column gap-3 forum-thread-aside">
+          <div class="forum-card forum-author-spotlight">
+            <div class="forum-author-spotlight-cover" style="background-image:url('../web/static/covers/cover-p1.jpg');"></div>
+            <div class="forum-author-spotlight-body">
+              <div class="forum-author-spotlight-top">
+                <a href="#top" class="d-inline-block">
+                  <img src="../web/static/avatars/avatar-4.svg" alt="青栀" class="forum-author-spotlight-avatar forum-avatar-img">
+                </a>
+                <span class="forum-user-card-no">No.4</span>
+              </div>
+              <a href="#top" class="forum-author-spotlight-name">青栀</a>
+              <div class="mt-1 d-flex align-items-center gap-1 flex-wrap">
+                <span class="forum-role-tag role-admin"><i class="bi bi-shield-fill-check"></i><span>版主</span></span>
+                <span class="forum-lv-badge lv-rose">LV7 一代宗师</span>
+                <span class="forum-medal-pill medal-gold">
+                  <span class="forum-medal-pill-icon"><img src="../web/static/medals/medal-patron.svg" alt=""></span>
+                  <span>创始元老</span>
+                </span>
+              </div>
+              <p class="forum-author-spotlight-bio">专注 Go 微服务、存储引擎与高可用社区基础设施。</p>
+              <div class="forum-author-spotlight-stats">
+                <div><div class="forum-author-stat-val">42</div><div class="forum-author-stat-lbl">主题</div></div>
+                <div><div class="forum-author-stat-val">186</div><div class="forum-author-stat-lbl">粉丝</div></div>
+                <div><div class="forum-author-stat-val">1280</div><div class="forum-author-stat-lbl">威望</div></div>
+              </div>
+              <div class="d-flex gap-2 mt-3">
+                <button type="button" class="btn btn-sm forum-btn-ghost flex-grow-1" data-demo-toast="已关注作者"><i class="bi bi-plus me-1"></i>关注</button>
+                <button type="button" class="btn btn-sm forum-btn-primary flex-grow-1" data-demo-toast="打开私信窗口">发私信</button>
+              </div>
             </div>
           </div>
 
-          <div class="forum-card">
-            <div class="forum-card-header fw-semibold">本次重构核心改进点</div>
-            <ul class="list-unstyled mb-0 p-3 small d-flex flex-column gap-2 text-secondary" style="line-height:1.6;">
-              <li><strong class="text-body">1. 极致纯净身份栏：</strong>回复列表隐藏等级、头衔与成就勋章，仅保留「昵称 + 楼主/最佳答案 + 时间楼层」，阅读零视觉噪音。</li>
-              <li><strong class="text-body">2. 点击弹出个人名片：</strong>点击楼层头像或用户名（非悬停）按需弹出封面名片，集中展示头衔/等级/成就、数据统计与关注/私信操作。</li>
-              <li><strong class="text-body">3. 最佳答案极简标记：</strong>不复刻独立卡片、不加左侧绿边或头像下竖线，仅在原楼层展示「最佳答案」胶囊。</li>
-              <li><strong class="text-body">4. 渐进式互动与引用：</strong>双行截断引用卡支持点击平滑定位；底部互动栏一键触达。</li>
-            </ul>
+          <div class="forum-card forum-board-mini-card p-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="forum-node-icon node-teal" style="width:32px;height:32px;font-size:15px;"><i class="bi bi-cpu"></i></span>
+              <div class="min-w-0 flex-grow-1">
+                <a href="#top" class="fw-semibold small d-block text-truncate">Go 与后端架构</a>
+                <div class="text-muted" style="font-size:11.5px;">共 <span class="forum-num">328</span> 篇讨论主题</div>
+              </div>
+              <a href="#top" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;line-height:24px;font-size:12px;">进入</a>
+            </div>
+            <div class="text-muted" style="font-size:12px;line-height:1.55;">探讨 Go 语言运行时、分布式系统、数据库存储与高并发服务架构实践。</div>
           </div>
 
           <div class="forum-card">
-            <div class="forum-card-header fw-semibold">同版块热门讨论</div>
-            <ul class="forum-hot-list list-unstyled mb-0">
-              <li><span class="forum-hot-idx top">1</span><a href="#top">Go 1.24 SwissTable Map 在生产环境的内存收益实测</a></li>
-              <li><span class="forum-hot-idx top">2</span><a href="#top">MySQL 8.0 二级索引页分裂排查记录与主键选型</a></li>
-              <li><span class="forum-hot-idx top">3</span><a href="#top">单体论坛承载日均百万 PV 的极简部署清单</a></li>
+            <div class="forum-card-header d-flex justify-content-between align-items-center">
+              <span class="fw-semibold">同版块其他主题</span>
+              <a href="#top" class="text-muted text-decoration-none" style="font-size:12px;">更多 <i class="bi bi-chevron-right"></i></a>
+            </div>
+            <ul class="forum-related-list list-unstyled mb-0">
+              <li>
+                <a href="#top" class="forum-related-item">
+                  <span class="forum-related-title">Go 1.24 SwissTable Map 在生产环境的内存收益实测</span>
+                  <span class="forum-related-meta forum-num"><i class="bi bi-chat-dots me-1"></i>42</span>
+                </a>
+              </li>
+              <li>
+                <a href="#top" class="forum-related-item">
+                  <span class="forum-related-title">MySQL 8.0 二级索引页分裂排查记录与主键选型</span>
+                  <span class="forum-related-meta forum-num"><i class="bi bi-chat-dots me-1"></i>29</span>
+                </a>
+              </li>
+              <li>
+                <a href="#top" class="forum-related-item">
+                  <span class="forum-related-title">单体论坛承载日均百万 PV 的极简部署清单</span>
+                  <span class="forum-related-meta forum-num"><i class="bi bi-chat-dots me-1"></i>64</span>
+                </a>
+              </li>
             </ul>
           </div>
         </aside>
@@ -1499,32 +1593,40 @@
 
       function syncAcceptedStateUI() {
         const bountyBadge = document.getElementById("threadBountyBadge");
+        const bountyCallout = document.getElementById("threadBountyCallout");
         const quickAnchor = document.getElementById("acceptedQuickAnchor");
         const quickAnchorText = document.getElementById("acceptedQuickAnchorText");
         const accepted = replies.find((r) => !r.removed && r.floor === state.acceptedFloor);
 
         if (!accepted) {
           quickAnchor.hidden = true;
-          bountyBadge.className = "f-badge f-badge-bounty me-0";
+          if (bountyCallout) bountyCallout.hidden = false;
+          bountyBadge.className = "f-badge f-badge-bounty me-1";
           bountyBadge.innerHTML = '<i class="bi bi-coin me-1"></i>悬赏 50 铜币';
           return;
         }
 
         quickAnchor.hidden = false;
+        if (bountyCallout) bountyCallout.hidden = true;
         quickAnchor.href = `#floor-${accepted.floor}`;
         quickAnchor.dataset.targetFloor = accepted.floor;
         quickAnchorText.textContent = `最佳答案 #${accepted.floor}楼`;
 
-        bountyBadge.className = "f-badge f-badge-accepted me-0";
+        bountyBadge.className = "f-badge f-badge-accepted me-1";
         bountyBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>已结悬赏 50 铜币';
       }
 
       function renderAll() {
-        // 同步视角关联的版务栏与顶部昵称
+        // 同步视角关联的版务栏、楼主操作与顶部昵称
         const canMod = state.role === "combined" || state.role === "moderator";
+        const isOPViewer = state.role === "combined" || state.role === "author";
         document.getElementById("modToolbar").classList.toggle("d-none", !canMod);
+        document.getElementById("demoOwnerOps")?.classList.toggle("d-none", !isOPViewer);
         const viewer = currentViewerKey();
-        document.getElementById("navCurrentUser").textContent = viewer ? users[viewer].name : "未登录访客";
+        const viewerLabel = viewer ? users[viewer].name : "未登录访客";
+        document.getElementById("navCurrentUser").textContent = viewerLabel;
+        const composerViewer = document.getElementById("composerViewerName");
+        if (composerViewer) composerViewer.textContent = viewerLabel;
         document.getElementById("densityGroup").style.opacity = state.layout === "v2" ? "1" : "0.4";
 
         const section = document.getElementById("replies");
@@ -1795,9 +1897,35 @@
 
       document.getElementById("btnThreadLike").addEventListener("click", (e) => {
         const btn = e.currentTarget;
-        const active = btn.classList.toggle("forum-btn-primary");
-        btn.classList.toggle("forum-btn-ghost", !active);
+        const active = btn.classList.toggle("is-active");
+        const icon = btn.querySelector(".bi");
+        if (icon) {
+          icon.classList.toggle("bi-hand-thumbs-up-fill", active);
+          icon.classList.toggle("bi-hand-thumbs-up", !active);
+        }
         document.getElementById("threadLikeNum").textContent = active ? 19 : 18;
+      });
+
+      document.getElementById("btnThreadBookmark")?.addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        const active = btn.classList.toggle("is-active");
+        const icon = btn.querySelector(".bi");
+        if (icon) {
+          icon.classList.toggle("bi-bookmark-fill", active);
+          icon.classList.toggle("bi-bookmark", !active);
+        }
+        const span = btn.querySelector("span");
+        if (span) span.textContent = active ? "已收藏" : "收藏";
+        showToast(active ? "已加入收藏夹" : "已取消收藏");
+      });
+
+      document.querySelectorAll("[data-demo-thread-tip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const amt = Number(btn.dataset.demoThreadTip || 5);
+          const el = document.getElementById("demoThreadTipNum");
+          el.textContent = Number(el.textContent || 0) + amt;
+          showToast(`已打赏楼主 +${amt} 铜币`, "success");
+        });
       });
 
       document.querySelectorAll("[data-demo-toast]").forEach((btn) => {

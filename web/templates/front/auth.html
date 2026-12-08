@@ -43,13 +43,6 @@
               <label for="regPwd" class="form-label small fw-medium mb-1">设置密码（至少 6 位）</label>
               <input type="password" id="regPwd" class="form-control" minlength="6" required>
             </div>
-            {{ if .SiteConfig.RequireInviteCode }}
-            <div class="mb-3">
-              <label for="regInviteCode" class="form-label small fw-medium mb-1">注册邀请码 <span class="text-danger">*</span></label>
-              <input type="text" id="regInviteCode" class="form-control font-monospace" placeholder="例如：KUBBS-XXXX-XXXX" required>
-              <div class="form-text small">当前社区已开启邀请制注册，可向老坛友获取（积分商城可兑换）。</div>
-            </div>
-            {{ end }}
             <div class="mb-3" id="regCaptchaBlock">
               <label for="regCaptchaInput" id="regCaptchaLabel" class="form-label small fw-medium mb-1">人机验证码</label>
               <div class="d-flex align-items-center gap-2">

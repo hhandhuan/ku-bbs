@@ -73,7 +73,6 @@ func New(cfg *config.Config) (*App, error) {
 	engagementSvc := service.NewEngagementService(db, rdb, coinSvc, siteSvc)
 	socialSvc := service.NewSocialService(db, rdb, siteSvc)
 	adminSvc := service.NewAdminService(db, rdb, rbacSvc, siteSvc)
-	adminSvc.SyncRoleTagConfig(context.Background())
 
 	pageH := pagehandler.New(authSvc, forumSvc, coinSvc, socialSvc, rbacSvc, siteSvc, captchaSvc, engagementSvc, cfg.Server.SiteName, cfg.Upload)
 	apiH := apihandler.New(authSvc, forumSvc, coinSvc, socialSvc, siteSvc, rbacSvc, captchaSvc, engagementSvc, cfg.Session, cfg.Upload)

@@ -80,7 +80,7 @@ func (a Achievement) MetricSummary() string {
 // DefaultAchievements 返回系统内置的 8 项默认荣誉成就配置。
 func DefaultAchievements() []Achievement {
 	return []Achievement{
-		{Code: "founder", Name: "创始元老", Description: "前 100 号注册成员", Icon: "/static/medals/medal-patron.svg", Tone: "medal-gold", Metric: "user_id_lte", Threshold: 100, SortOrder: 10, IsActive: true},
+		{Code: "rising_star", Name: "初露锋芒", Description: "社区威望达到 30，成为活跃成员", Icon: "/static/medals/medal-patron.svg", Tone: "medal-gold", Metric: "reputation", Threshold: 30, SortOrder: 10, IsActive: true},
 		{Code: "first_post", Name: "首帖破冰", Description: "发表第 1 篇社区主题", Icon: "/static/medals/medal-pioneer.svg", Tone: "medal-indigo", Metric: "threads_count", Threshold: 1, SortOrder: 20, IsActive: true},
 		{Code: "digest_writer", Name: "精华写手", Description: "至少 1 篇主题入选精华", Icon: "/static/medals/medal-writer.svg", Tone: "medal-rose", Metric: "digest_count", Threshold: 1, SortOrder: 30, IsActive: true},
 		{Code: "helpful_solver", Name: "热心解答", Description: "累计 3 次回复被采纳为最佳答案", Icon: "/static/medals/medal-helper.svg", Tone: "medal-teal", Metric: "best_answers", Threshold: 3, SortOrder: 40, IsActive: true},

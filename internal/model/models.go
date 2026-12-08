@@ -393,15 +393,6 @@ type CoinLog struct {
 	CreatedAt    time.Time `gorm:"autoCreateTime:false;not null" json:"created_at"`
 }
 
-type InviteCode struct {
-	ID        uint64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	Code      string     `gorm:"size:32;uniqueIndex;not null" json:"code"`
-	CreatorID uint64     `gorm:"not null" json:"creator_id"`
-	UsedBy    *uint64    `json:"used_by"`
-	UsedAt    *time.Time `json:"used_at"`
-	CreatedAt time.Time  `gorm:"autoCreateTime:false;not null" json:"created_at"`
-}
-
 type Notification struct {
 	ID        uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
 	UserID    uint64    `gorm:"not null" json:"user_id"`
@@ -521,59 +512,6 @@ type AuditLog struct {
 	Detail         string    `gorm:"size:500;not null" json:"detail"`
 	IP             string    `gorm:"size:64;not null" json:"ip"`
 	CreatedAt      time.Time `gorm:"autoCreateTime:false;not null" json:"created_at"`
-}
-
-type ShopItem struct {
-	ID          uint64          `gorm:"primaryKey;autoIncrement" json:"id"`
-	Code        string          `gorm:"size:32;uniqueIndex;not null" json:"code"`
-	Name        string          `gorm:"size:64;not null" json:"name"`
-	Icon        string          `gorm:"size:64;not null" json:"icon"`
-	Tone        string          `gorm:"size:32;not null" json:"tone"`
-	Price       uint            `gorm:"not null" json:"price"`
-	Description string          `gorm:"size:255;not null" json:"description"`
-	ConfigJSON  json.RawMessage `gorm:"column:config_json;type:json" json:"config_json"`
-	SortOrder   int             `gorm:"not null" json:"sort_order"`
-	IsActive    bool            `gorm:"not null" json:"is_active"`
-	CreatedAt   time.Time       `gorm:"autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt   time.Time       `gorm:"autoUpdateTime:false;not null" json:"updated_at"`
-}
-
-// ConfigString 返回商品扩展配置的 JSON 字符串，为空时返回空对象 "{}"。
-func (s ShopItem) ConfigString() string {
-	if len(s.ConfigJSON) == 0 {
-		return "{}"
-	}
-	return string(s.ConfigJSON)
-}
-
-// ConfigInt 从商品扩展配置 JSON 中读取指定键的正整数值，缺失或无效时返回默认值。
-func (s ShopItem) ConfigInt(key string, fallback int) int {
-	if len(s.ConfigJSON) == 0 {
-		return fallback
-	}
-	var m map[string]any
-	if err := json.Unmarshal(s.ConfigJSON, &m); err != nil {
-		return fallback
-	}
-	if v, ok := m[key].(float64); ok && int(v) > 0 {
-		return int(v)
-	}
-	return fallback
-}
-
-// ConfigStr 从商品扩展配置 JSON 中读取指定键的非空字符串值，缺失或无效时返回默认值。
-func (s ShopItem) ConfigStr(key, fallback string) string {
-	if len(s.ConfigJSON) == 0 {
-		return fallback
-	}
-	var m map[string]any
-	if err := json.Unmarshal(s.ConfigJSON, &m); err != nil {
-		return fallback
-	}
-	if v, ok := m[key].(string); ok && v != "" {
-		return v
-	}
-	return fallback
 }
 
 type SystemAnnouncement struct {

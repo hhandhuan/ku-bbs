@@ -122,28 +122,92 @@
   --bs-link-color: #60a5fa; --bs-link-hover-color: #93c5fd; --bs-border-color: #233046; --bs-body-bg: #0b1120;
 }
 
-/* 2. 经典藏蓝 */
-[data-palette="classic"][data-bs-theme="light"] {
-  --f-bg: #f2f4f7; --f-surface: #ffffff; --f-surface-subtle: #f8fafc; --f-surface-hover: #f4f7fb;
-  --f-border: #e3e8ef; --f-border-soft: #eef2f6;
-  --f-text: #1e293b; --f-text-secondary: #475569; --f-text-muted: #64748b;
-  --f-brand: #1f5699; --f-brand-hover: #17447b; --f-brand-soft: #eef4fc; --f-brand-border: #d0e1f7;
-  --f-radius: 8px; --f-shadow: none;
-  --f-code-bg: #f1f5f9; --f-quote-bg: #f8fafc;
-  --bs-primary: #1f5699; --bs-primary-rgb: 31, 86, 153;
-  --bs-primary-bg-subtle: #eef4fc; --bs-primary-text-emphasis: #1f5699; --bs-primary-border-subtle: #d0e1f7;
-  --bs-link-color: #1f5699; --bs-link-hover-color: #17447b; --bs-border-color: #e3e8ef;
+/* 2. 羊皮书卷（Kindle 护眼阅读纸） */
+[data-palette="sepia-book"][data-bs-theme="light"] {
+  --f-bg: #f4ecd8; --f-surface: #fbf7ec; --f-surface-subtle: #f7f1e1; --f-surface-hover: #efe5cc;
+  --f-border: #e3d6bc; --f-border-soft: #ede3ce;
+  --f-text: #2c241b; --f-text-secondary: #5c4e3e; --f-text-muted: #7d6d5a;
+  --f-brand: #7c5230; --f-brand-hover: #633f22; --f-brand-soft: rgba(124, 82, 48, 0.10); --f-brand-border: rgba(124, 82, 48, 0.26);
+  --f-header-bg: rgba(251, 247, 236, 0.94); --f-code-bg: #efe6d2; --f-quote-bg: #f6eedc;
+  --bs-primary: #7c5230; --bs-primary-rgb: 124, 82, 48;
+  --bs-primary-bg-subtle: rgba(124, 82, 48, 0.10); --bs-primary-text-emphasis: #633f22; --bs-primary-border-subtle: rgba(124, 82, 48, 0.28);
+  --bs-link-color: #7c5230; --bs-link-hover-color: #633f22; --bs-border-color: #e3d6bc;
 }
-[data-palette="classic"][data-bs-theme="dark"] {
-  --f-bg: #0f141a; --f-surface: #171e27; --f-surface-subtle: #1d2632; --f-surface-hover: #212c3a;
-  --f-border: #2a3646; --f-border-soft: #222c39;
-  --f-text: #e2e8f0; --f-text-secondary: #b0becf; --f-text-muted: #8294a8;
-  --f-brand: #5b9ef0; --f-brand-hover: #7ab1f5; --f-brand-soft: rgba(91, 158, 240, 0.14); --f-brand-border: rgba(91, 158, 240, 0.32);
-  --f-radius: 8px; --f-shadow: none;
-  --f-header-bg: rgba(23, 30, 39, 0.94); --f-code-bg: #11171f; --f-quote-bg: #1c2531;
-  --bs-primary: #5b9ef0; --bs-primary-rgb: 91, 158, 240;
-  --bs-primary-bg-subtle: rgba(91, 158, 240, 0.14); --bs-primary-text-emphasis: #7ab1f5; --bs-primary-border-subtle: rgba(91, 158, 240, 0.32);
-  --bs-link-color: #5b9ef0; --bs-link-hover-color: #7ab1f5; --bs-border-color: #2a3646; --bs-body-bg: #0f141a;
+[data-palette="sepia-book"][data-bs-theme="dark"] {
+  --f-bg: #181410; --f-surface: #211c17; --f-surface-subtle: #29231d; --f-surface-hover: #312a23;
+  --f-border: #3a3128; --f-border-soft: #2e2720;
+  --f-text: #efe8dc; --f-text-secondary: #cfc4b3; --f-text-muted: #9e917f;
+  --f-brand: #d8a46f; --f-brand-hover: #e5ba8d; --f-brand-soft: rgba(216, 164, 111, 0.15); --f-brand-border: rgba(216, 164, 111, 0.34);
+  --f-header-bg: rgba(33, 28, 23, 0.94); --f-code-bg: #1b1713; --f-quote-bg: #251f1a;
+  --bs-primary: #d8a46f; --bs-primary-rgb: 216, 164, 111;
+  --bs-primary-bg-subtle: rgba(216, 164, 111, 0.16); --bs-primary-text-emphasis: #e5ba8d; --bs-primary-border-subtle: rgba(216, 164, 111, 0.34);
+  --bs-link-color: #d8a46f; --bs-link-hover-color: #e5ba8d; --bs-border-color: #3a3128; --bs-body-bg: #181410;
+}
+
+/* 3. 陶土琥珀 */
+[data-palette="warm-amber"][data-bs-theme="light"] {
+  --f-bg: #faf7f2; --f-surface: #ffffff; --f-surface-subtle: #fcfaf6; --f-surface-hover: #f5efe6;
+  --f-border: #eae2d6; --f-border-soft: #f3ede4;
+  --f-text: #292524; --f-text-secondary: #57534e; --f-text-muted: #78716c;
+  --f-brand: #c25e2c; --f-brand-hover: #a64d20; --f-brand-soft: rgba(194, 94, 44, 0.09); --f-brand-border: rgba(194, 94, 44, 0.25);
+  --f-code-bg: #f4eee6; --f-quote-bg: #fbf8f3;
+  --bs-primary: #c25e2c; --bs-primary-rgb: 194, 94, 44;
+  --bs-primary-bg-subtle: rgba(194, 94, 44, 0.10); --bs-primary-text-emphasis: #a64d20; --bs-primary-border-subtle: rgba(194, 94, 44, 0.28);
+  --bs-link-color: #c25e2c; --bs-link-hover-color: #a64d20; --bs-border-color: #eae2d6;
+}
+[data-palette="warm-amber"][data-bs-theme="dark"] {
+  --f-bg: #151210; --f-surface: #1d1916; --f-surface-subtle: #25201c; --f-surface-hover: #2c2621;
+  --f-border: #362f29; --f-border-soft: #2b2520;
+  --f-text: #f5f2ee; --f-text-secondary: #d6cfc7; --f-text-muted: #a69c92;
+  --f-brand: #f59e6c; --f-brand-hover: #f8b48b; --f-brand-soft: rgba(245, 158, 108, 0.15); --f-brand-border: rgba(245, 158, 108, 0.34);
+  --f-header-bg: rgba(29, 25, 22, 0.92); --f-code-bg: #171411; --f-quote-bg: #211d19;
+  --bs-primary: #f59e6c; --bs-primary-rgb: 245, 158, 108;
+  --bs-primary-bg-subtle: rgba(245, 158, 108, 0.16); --bs-primary-text-emphasis: #f8b48b; --bs-primary-border-subtle: rgba(245, 158, 108, 0.34);
+  --bs-link-color: #f59e6c; --bs-link-hover-color: #f8b48b; --bs-border-color: #362f29; --bs-body-bg: #151210;
+}
+
+/* 4. 竹影护眼（低蓝光豆沙绿纸） */
+[data-palette="eye-sage"][data-bs-theme="light"] {
+  --f-bg: #eef3ee; --f-surface: #fbfdfb; --f-surface-subtle: #f3f7f3; --f-surface-hover: #e7efe8;
+  --f-border: #d7e2d8; --f-border-soft: #e5ede6;
+  --f-text: #1e2b24; --f-text-secondary: #4a5d52; --f-text-muted: #6c7f74;
+  --f-brand: #2d6a4f; --f-brand-hover: #21523c; --f-brand-soft: rgba(45, 106, 79, 0.09); --f-brand-border: rgba(45, 106, 79, 0.25);
+  --f-header-bg: rgba(251, 253, 251, 0.94); --f-code-bg: #e7efe8; --f-quote-bg: #f2f7f3;
+  --bs-primary: #2d6a4f; --bs-primary-rgb: 45, 106, 79;
+  --bs-primary-bg-subtle: rgba(45, 106, 79, 0.10); --bs-primary-text-emphasis: #21523c; --bs-primary-border-subtle: rgba(45, 106, 79, 0.28);
+  --bs-link-color: #2d6a4f; --bs-link-hover-color: #21523c; --bs-border-color: #d7e2d8;
+}
+[data-palette="eye-sage"][data-bs-theme="dark"] {
+  --f-bg: #111714; --f-surface: #18211c; --f-surface-subtle: #1f2a24; --f-surface-hover: #26332c;
+  --f-border: #2e3f35; --f-border-soft: #24322a;
+  --f-text: #e8f0eb; --f-text-secondary: #c2d2c8; --f-text-muted: #8fa598;
+  --f-brand: #6ec498; --f-brand-hover: #8ed4b0; --f-brand-soft: rgba(110, 196, 152, 0.15); --f-brand-border: rgba(110, 196, 152, 0.34);
+  --f-header-bg: rgba(24, 33, 28, 0.94); --f-code-bg: #141c17; --f-quote-bg: #1c2620;
+  --bs-primary: #6ec498; --bs-primary-rgb: 110, 196, 152;
+  --bs-primary-bg-subtle: rgba(110, 196, 152, 0.16); --bs-primary-text-emphasis: #8ed4b0; --bs-primary-border-subtle: rgba(110, 196, 152, 0.34);
+  --bs-link-color: #6ec498; --bs-link-hover-color: #8ed4b0; --bs-border-color: #2e3f35; --bs-body-bg: #111714;
+}
+
+/* 5. 烟岚雾蓝（Nord 低疲劳冷雾灰蓝） */
+[data-palette="mist-slate"][data-bs-theme="light"] {
+  --f-bg: #eff2f6; --f-surface: #fafbfd; --f-surface-subtle: #f4f6fa; --f-surface-hover: #e9eef5;
+  --f-border: #dbe2ec; --f-border-soft: #e8edf4;
+  --f-text: #1e293b; --f-text-secondary: #4c5c70; --f-text-muted: #6e7f94;
+  --f-brand: #3b6998; --f-brand-hover: #2d537a; --f-brand-soft: rgba(59, 105, 152, 0.09); --f-brand-border: rgba(59, 105, 152, 0.25);
+  --f-header-bg: rgba(250, 251, 253, 0.94); --f-code-bg: #e9eef5; --f-quote-bg: #f3f6fa;
+  --bs-primary: #3b6998; --bs-primary-rgb: 59, 105, 152;
+  --bs-primary-bg-subtle: rgba(59, 105, 152, 0.10); --bs-primary-text-emphasis: #2d537a; --bs-primary-border-subtle: rgba(59, 105, 152, 0.28);
+  --bs-link-color: #3b6998; --bs-link-hover-color: #2d537a; --bs-border-color: #dbe2ec;
+}
+[data-palette="mist-slate"][data-bs-theme="dark"] {
+  --f-bg: #131820; --f-surface: #1a212c; --f-surface-subtle: #212a38; --f-surface-hover: #283344;
+  --f-border: #313e52; --f-border-soft: #263142;
+  --f-text: #e5ecf4; --f-text-secondary: #bcc8d8; --f-text-muted: #8a9bb0;
+  --f-brand: #7eb2e6; --f-brand-hover: #9cc6f0; --f-brand-soft: rgba(126, 178, 230, 0.15); --f-brand-border: rgba(126, 178, 230, 0.34);
+  --f-header-bg: rgba(26, 33, 44, 0.94); --f-code-bg: #151b24; --f-quote-bg: #1e2633;
+  --bs-primary: #7eb2e6; --bs-primary-rgb: 126, 178, 230;
+  --bs-primary-bg-subtle: rgba(126, 178, 230, 0.16); --bs-primary-text-emphasis: #9cc6f0; --bs-primary-border-subtle: rgba(126, 178, 230, 0.34);
+  --bs-link-color: #7eb2e6; --bs-link-hover-color: #9cc6f0; --bs-border-color: #313e52; --bs-body-bg: #131820;
 }
 
 body {
@@ -692,6 +756,7 @@ a:hover {
   border-radius: 4px;
   margin-right: 5px;
   vertical-align: 1px;
+  white-space: nowrap;
 }
 
 .f-badge-top { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
@@ -3114,35 +3179,6 @@ body.has-md-fullscreen {
 [data-bs-theme="dark"] .pedestal-green  { background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
 [data-bs-theme="dark"] .pedestal-slate  { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; }
 
-.forum-shop-card {
-  position: relative;
-  overflow: hidden;
-  transition: border-color 0.15s ease;
-}
-
-.forum-shop-card:hover {
-  border-color: var(--f-brand-border);
-}
-
-.forum-shop-desc {
-  line-height: 1.6;
-}
-
-.forum-shop-meta-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  color: var(--f-text-secondary);
-  background: var(--f-surface-subtle);
-  border: 1px solid var(--f-border);
-}
-
-.forum-shop-action {
-  border-top: 1px dashed var(--f-border);
-}
-
 .forum-invite-chip {
   display: inline-flex;
   align-items: center;
@@ -3849,6 +3885,52 @@ body.has-md-fullscreen {
   margin-top: -38px;
   position: relative;
   z-index: 3;
+}
+
+.forum-profile-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.forum-profile-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.forum-profile-identity .forum-avatar-cover {
+  margin-top: -46px;
+  width: 84px;
+  height: 84px;
+  position: relative;
+  z-index: 3;
+}
+
+.forum-profile-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--f-text-muted);
+}
+
+.forum-profile-metrics strong {
+  color: var(--f-text);
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+@media (min-width: 992px) {
+  .forum-profile-aside {
+    position: sticky;
+    top: 76px;
+  }
 }
 
 .forum-avatar-cover {

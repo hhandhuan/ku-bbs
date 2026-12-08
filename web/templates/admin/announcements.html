@@ -32,7 +32,7 @@
       <tbody id="adminAnnTbody">
         {{ range .Announcements }}
         <tr class="js-ann-row" data-state="{{ if .IsActive }}active{{ else }}withdrawn{{ end }}">
-          <td class="ps-3" style="max-width:360px;">
+          <td class="ps-3 admin-td-wrap" style="max-width:360px;">
             <div class="fw-semibold">{{ .Title }}</div>
             {{ if .Content }}<div class="text-muted forum-preline-text mt-1" style="font-size:11.5px;">{{ .Content }}</div>{{ end }}
           </td>
@@ -88,9 +88,8 @@
             </div>
             <div class="col-12">
               <label for="sysMsgLink" class="form-label small fw-medium mb-1">站内跳转路径（选填，留空则不显示跳转按钮）</label>
-              <input type="text" name="link" id="sysMsgLink" class="form-control form-control-sm font-monospace mb-1" placeholder="如 /t/1 或 /shop">
+              <input type="text" name="link" id="sysMsgLink" class="form-control form-control-sm font-monospace mb-1" placeholder="如 /t/1 或 /leaderboard">
               <div class="d-flex flex-wrap gap-1">
-                <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/shop">积分商城 (/shop)</button>
                 <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/leaderboard">排行榜 (/leaderboard)</button>
                 <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-sysmsg-link-preset" data-link="/boards">全部版块 (/boards)</button>
               </div>

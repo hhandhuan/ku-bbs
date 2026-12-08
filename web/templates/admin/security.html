@@ -41,14 +41,6 @@
           </div>
           <div class="text-muted mt-1" style="font-size:12px;">关闭后暂停前台新账号注册，已有账号正常登录。</div>
         </div>
-
-        <div class="p-3 rounded border js-setting-item" id="inviteRuleBox" data-keywords="邀请码 受邀注册 防机器号 积分商城 require_invite_code" style="background:var(--f-surface-subtle);">
-          <div class="form-check form-switch m-0">
-            <input class="form-check-input" type="checkbox" id="cfgRequireInvite" name="require_invite_code" {{ if .SiteConfig.RequireInviteCode }}checked{{ end }}>
-            <label class="form-check-label small fw-semibold" for="cfgRequireInvite">开启邀请码注册</label>
-          </div>
-          <div class="text-muted mt-1" style="font-size:12px;">开启后新用户须填写有效邀请码才能注册（会员可在积分商城兑换邀请码）。</div>
-        </div>
       </div>
     </section>
   </div>

@@ -28,19 +28,6 @@ func (h *Handler) Leaderboard(c *gin.Context) {
 	c.HTML(http.StatusOK, "front/leaderboard.html", data)
 }
 
-// Shop 渲染铜币积分商城页面，展示实用道具及邀请码信息。
-func (h *Handler) Shop(c *gin.Context) {
-	ctx := c.Request.Context()
-	user := middleware.CurrentUser(c)
-
-	data := h.BaseData(c, "铜币积分商城", "shop")
-	data["ShopItems"] = h.coinSvc.ListActiveShopItems(ctx)
-	if user != nil {
-		data["InviteCodes"] = h.coinSvc.ListUserInviteCodes(ctx, user.ID)
-	}
-	c.HTML(http.StatusOK, "front/shop.html", data)
-}
-
 // Notifications 渲染消息通知与私信中心页面。
 func (h *Handler) Notifications(c *gin.Context) {
 	user := middleware.CurrentUser(c)

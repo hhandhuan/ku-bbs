@@ -13,18 +13,6 @@ import (
 	"kubbsv2/internal/service"
 )
 
-// Shop 渲染管理后台积分商城实用道具管理页面。
-func (h *Handler) Shop(c *gin.Context) {
-	ctx := c.Request.Context()
-	data := h.adminBaseData(c, "管理后台 - 积分商城管理", "shop")
-	data["ShopItemList"] = h.adminSvc.ListAllShopItems(ctx)
-	data["RoleTagModes"] = model.RoleTagModes
-	data["RoleTagTones"] = model.RoleTagTones
-	data["RoleTagIcons"] = model.RoleTagIcons
-	data["RoleTagShapes"] = model.RoleTagShapes
-	c.HTML(http.StatusOK, "admin/shop.html", data)
-}
-
 // Achievements 渲染管理后台荣誉成就管理页面，展示成就列表及图标/配色/解锁指标选项。
 func (h *Handler) Achievements(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -137,31 +125,6 @@ func (h *Handler) APISaveAchievementStyle(c *gin.Context) {
 		return
 	}
 	if err := h.siteSvc.SaveAchievementBadgeStyle(c.Request.Context(), middleware.CurrentUser(c), req, c.ClientIP()); err != nil {
-		handler.JSONErr(c, err)
-		return
-	}
-	handler.JSONOk(c, gin.H{"ok": true})
-}
-
-// APISaveShopItem 处理更新商城实用道具配置的后台接口请求。
-func (h *Handler) APISaveShopItem(c *gin.Context) {
-	var req struct {
-		ID          uint64 `json:"id" binding:"required"`
-		Name        string `json:"name" binding:"required"`
-		Icon        string `json:"icon"`
-		Tone        string `json:"tone"`
-		Price       uint   `json:"price"`
-		Description string `json:"description"`
-		ConfigJSON  string `json:"config_json"`
-		SortOrder   int    `json:"sort_order"`
-		IsActive    bool   `json:"is_active"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handler.JSONErr(c, service.ErrInvalidInput)
-		return
-	}
-	if err := h.adminSvc.SaveShopItem(c.Request.Context(), middleware.CurrentUser(c),
-		req.ID, req.Name, req.Icon, req.Tone, req.Price, req.Description, req.ConfigJSON, req.SortOrder, req.IsActive, c.ClientIP()); err != nil {
 		handler.JSONErr(c, err)
 		return
 	}

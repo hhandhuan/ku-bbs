@@ -26,12 +26,10 @@ type SiteConfig struct {
 	SiteSince         string `json:"site_since"`
 	SiteAnnouncement  string `json:"site_announcement"`
 	AllowRegister     bool   `json:"allow_register"`
-	RequireInviteCode bool   `json:"require_invite_code"`
 
 	// 新成员默认资料与初始资产
 	RegisterCoins        int    `json:"register_coins"`
 	RegisterReputation   int    `json:"register_reputation"`
-	DefaultRoleTitle     string `json:"default_role_title"`
 	DefaultUserBio       string `json:"default_user_bio"`
 	DefaultUserSignature string `json:"default_user_signature"`
 
@@ -136,7 +134,7 @@ func sanitizeSiteIconPath(p string) string {
 // normalizeThemePalette 规范化站点配色主题名称，非法值回退为 warm-teal。
 func normalizeThemePalette(p string) string {
 	switch strings.TrimSpace(p) {
-	case "modern-blue", "classic", "warm-teal":
+	case "warm-teal", "modern-blue", "warm-amber", "eye-sage", "sepia-book", "mist-slate":
 		return strings.TrimSpace(p)
 	default:
 		return "warm-teal"
@@ -213,7 +211,6 @@ func (c *SiteConfig) normalizeCaptchaFields() {
 // SecuritySettingsInput 封装管理后台安全风控与人机验证码配置的保存入参。
 type SecuritySettingsInput struct {
 	AllowRegister     bool    `json:"allow_register"`
-	RequireInviteCode bool    `json:"require_invite_code"`
 	SensitiveMode     string  `json:"sensitive_mode"`
 	SensitiveWords    string  `json:"sensitive_words"`
 	CaptchaTrigger    string  `json:"captcha_trigger"`
@@ -238,7 +235,6 @@ func DefaultSiteConfig(fallbackName string) SiteConfig {
 		AllowRegister:        true,
 		RegisterCoins:        80,
 		RegisterReputation:   5,
-		DefaultRoleTitle:     "注册会员",
 		DefaultUserBio:       "",
 		DefaultUserSignature: "",
 		PostCoins:            10,
@@ -327,16 +323,12 @@ func (s *SiteService) GetConfig(ctx context.Context) SiteConfig {
 	if v, ok := m["allow_register"]; ok {
 		cfg.AllowRegister = v != "0" && !strings.EqualFold(v, "false")
 	}
-	cfg.RequireInviteCode = m["require_invite_code"] == "1" || strings.EqualFold(m["require_invite_code"], "true")
 
 	if v, err := strconv.Atoi(m["register_coins"]); err == nil && v >= 0 && v <= 5000 {
 		cfg.RegisterCoins = v
 	}
 	if v, err := strconv.Atoi(m["register_reputation"]); err == nil && v >= 0 && v <= 500 {
 		cfg.RegisterReputation = v
-	}
-	if v := strings.TrimSpace(m["default_role_title"]); v != "" {
-		cfg.DefaultRoleTitle = v
 	}
 	if v, ok := m["default_user_bio"]; ok {
 		cfg.DefaultUserBio = strings.TrimSpace(v)
@@ -488,12 +480,6 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 	if cfg.HotViewsThreshold <= 0 {
 		cfg.HotViewsThreshold = 100
 	}
-	cfg.DefaultRoleTitle = strings.TrimSpace(cfg.DefaultRoleTitle)
-	if cfg.DefaultRoleTitle == "" {
-		cfg.DefaultRoleTitle = "注册会员"
-	} else if len([]rune(cfg.DefaultRoleTitle)) > 16 {
-		cfg.DefaultRoleTitle = string([]rune(cfg.DefaultRoleTitle)[:16])
-	}
 	cfg.DefaultUserBio = strings.TrimSpace(cfg.DefaultUserBio)
 	cfg.DefaultUserSignature = strings.TrimSpace(cfg.DefaultUserSignature)
 
@@ -509,10 +495,6 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 	if cfg.AllowRegister {
 		allowRegVal = "1"
 	}
-	invVal := "0"
-	if cfg.RequireInviteCode {
-		invVal = "1"
-	}
 	pairs := map[string]string{
 		"site_name":              cfg.SiteName,
 		"site_description":       strings.TrimSpace(cfg.SiteDescription),
@@ -520,10 +502,8 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 		"site_since":             strings.TrimSpace(cfg.SiteSince),
 		"site_announcement":      cfg.SiteAnnouncement,
 		"allow_register":         allowRegVal,
-		"require_invite_code":    invVal,
 		"register_coins":         strconv.Itoa(cfg.RegisterCoins),
 		"register_reputation":    strconv.Itoa(cfg.RegisterReputation),
-		"default_role_title":     cfg.DefaultRoleTitle,
 		"default_user_bio":       cfg.DefaultUserBio,
 		"default_user_signature": cfg.DefaultUserSignature,
 		"post_coins":             strconv.Itoa(cfg.PostCoins),
@@ -583,8 +563,8 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 	}
 	if s.rbac != nil {
 		s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "site.settings.update", "site", nil,
-			fmt.Sprintf("更新站点设置（邀请码注册:%v 发帖+%d 回复+%d 签到+%d 风控:%s）",
-				cfg.RequireInviteCode, cfg.PostCoins, cfg.ReplyCoins, cfg.CheckinCoins, cfg.SensitiveMode), ip)
+			fmt.Sprintf("更新站点设置（开放注册:%v 发帖+%d 回复+%d 签到+%d 风控:%s）",
+				cfg.AllowRegister, cfg.PostCoins, cfg.ReplyCoins, cfg.CheckinCoins, cfg.SensitiveMode), ip)
 	}
 	return nil
 }
@@ -599,7 +579,6 @@ func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User
 	cur.SiteAnnouncement = cfg.SiteAnnouncement
 	cur.RegisterCoins = cfg.RegisterCoins
 	cur.RegisterReputation = cfg.RegisterReputation
-	cur.DefaultRoleTitle = cfg.DefaultRoleTitle
 	cur.DefaultUserBio = cfg.DefaultUserBio
 	cur.DefaultUserSignature = cfg.DefaultUserSignature
 	cur.PostCoins = cfg.PostCoins
@@ -634,7 +613,6 @@ func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User
 func (s *SiteService) SaveSecuritySettings(ctx context.Context, operator *model.User, in SecuritySettingsInput, ip string) error {
 	cur := s.GetConfig(ctx)
 	cur.AllowRegister = in.AllowRegister
-	cur.RequireInviteCode = in.RequireInviteCode
 	cur.SensitiveMode = in.SensitiveMode
 	cur.SensitiveWords = in.SensitiveWords
 	cur.CaptchaTrigger = normalizeCaptchaTrigger(in.CaptchaTrigger)

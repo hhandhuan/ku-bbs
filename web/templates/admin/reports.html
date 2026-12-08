@@ -46,7 +46,7 @@
             </div>
             <div class="text-muted forum-num" style="font-size:11px;">单号 #{{ .ID }} · 提交于 {{ formatTime .CreatedAt }}</div>
           </td>
-          <td style="max-width:260px;">
+          <td class="admin-td-wrap" style="max-width:260px;">
             <div class="fw-medium">{{ .Reason }}</div>
             {{ if .Detail }}<div class="text-muted forum-preline-text mt-1" style="font-size:11.5px;">{{ .Detail }}</div>{{ end }}
           </td>

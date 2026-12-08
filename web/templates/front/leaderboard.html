@@ -30,7 +30,6 @@
         <div class="min-w-0 flex-grow-1">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <a href="/u/{{ .User.Username }}" class="fw-semibold text-decoration-none">{{ .User.Username }}</a>
-            {{ template "role_tag.html" .User }}
             {{ template "level_badge.html" .User }}
             {{ with .User.EquippedAchievementDef }}
             {{ template "medal_badge.html" . }}

@@ -3,7 +3,6 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h5 fw-bold mb-0">铜币明细</h1>
     <div class="d-flex align-items-center gap-2">
-      <a href="/shop" class="btn btn-sm forum-btn-primary">积分商城</a>
       <a href="/profile" class="btn btn-sm forum-btn-ghost">返回主页</a>
     </div>
   </div>
@@ -60,11 +59,6 @@
         <li class="nav-item"><a class="nav-link {{ if eq .Flow "income" }}active{{ end }}" href="/coins?flow=income">收入记录</a></li>
         <li class="nav-item"><a class="nav-link {{ if eq .Flow "expense" }}active{{ end }}" href="/coins?flow=expense">支出记录</a></li>
       </ul>
-      <div class="pe-3 d-none d-sm-flex align-items-center gap-2 small text-muted">
-        <button type="button" class="btn btn-sm forum-btn-ghost py-1 px-2 js-open-checkin-cal" style="font-size:12px;">
-          <i class="bi bi-calendar3 me-1"></i>签到日历
-        </button>
-      </div>
     </div>
 
     <div>
