@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `is_admin`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否管理员：0否 1是',
   `bio`               VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '个人简介',
   `signature`         VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '帖子底部个性签名',
-  `coins`             INT UNSIGNED    NOT NULL DEFAULT 80 COMMENT '铜币余额（无符号防负）',
+  `coins`             INT UNSIGNED    NOT NULL DEFAULT 80 COMMENT '酷币余额（无符号防负）',
   `reputation`        INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '社区威望',
   `equipped_achievement` VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '当前佩戴荣誉成就编码',
   `pinned_thread_id`  BIGINT UNSIGNED DEFAULT NULL COMMENT '个人主页置顶代表作主题ID',
@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS `threads` (
   `content_md`         MEDIUMTEXT      NOT NULL COMMENT 'Markdown 原文',
   `content_html`       MEDIUMTEXT      NOT NULL COMMENT '后端消毒后的安全 HTML',
   `tags_json`          JSON            DEFAULT NULL COMMENT '标签数组 JSON，如 ["经验分享","教程"]',
+  `cover_thumb`        VARCHAR(500)    NOT NULL DEFAULT '' COMMENT '公开正文首图缩略图URL（写时提取）',
+  `image_count`        INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '公开正文图片数量（写时提取）',
   `is_pinned`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否置顶：0否 1是',
   `is_digest`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否精华：0否 1是',
   `is_locked`          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否锁定禁止回复：0否 1是',
@@ -110,9 +112,9 @@ CREATE TABLE IF NOT EXISTS `threads` (
   `likes_count`        INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '点赞数',
   `replies_count`      INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '回复数',
   `accepted_reply_id`  BIGINT UNSIGNED DEFAULT NULL COMMENT '采纳的最佳答案回复ID',
-  `bounty_coins`       INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '悬赏铜币（0表示普通主题）',
+  `bounty_coins`       INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '悬赏酷币（0表示普通主题）',
   `bounty_paid`        TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '悬赏是否已发放/退还：0未结 1已结',
-  `tips_total`         INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '累计收到打赏铜币',
+  `tips_total`         INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '累计收到打赏酷币',
   `last_reply_user_id` BIGINT UNSIGNED DEFAULT NULL COMMENT '最后回复用户ID',
   `last_reply_at`      DATETIME        DEFAULT NULL COMMENT '最后回复时间',
   `bumped_at`          DATETIME        NOT NULL COMMENT '排序时间戳（新回复/顶帖卡更新）',
@@ -140,7 +142,7 @@ CREATE TABLE IF NOT EXISTS `replies` (
   `content_md`     TEXT            NOT NULL COMMENT '回复 Markdown 原文',
   `content_html`   TEXT            NOT NULL COMMENT '后端消毒后的安全 HTML',
   `likes_count`    INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '楼层点赞数',
-  `tips_total`     INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '楼层累计获赏铜币',
+  `tips_total`     INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '楼层累计获赏酷币',
   `deleted_at`     DATETIME        DEFAULT NULL COMMENT '软删除时间',
   `created_at`     DATETIME        NOT NULL,
   `updated_at`     DATETIME        NOT NULL,
@@ -184,20 +186,20 @@ CREATE TABLE IF NOT EXISTS `bookmarks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户收藏主题表';
 
 -- -----------------------------------------------------------------------------
--- 9b. 主题隐藏内容铜币解锁记录表 (thread_unlocks)
+-- 9b. 主题隐藏内容酷币解锁记录表 (thread_unlocks)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `thread_unlocks` (
   `user_id`    BIGINT UNSIGNED NOT NULL COMMENT '购买解锁的用户ID',
   `thread_id`  BIGINT UNSIGNED NOT NULL COMMENT '解锁的主题ID',
   `author_id`  BIGINT UNSIGNED NOT NULL COMMENT '收益作者用户ID',
-  `coins`      INT UNSIGNED    NOT NULL COMMENT '实付铜币数',
+  `coins`      INT UNSIGNED    NOT NULL COMMENT '实付酷币数',
   `created_at` DATETIME        NOT NULL,
   PRIMARY KEY (`user_id`, `thread_id`),
   KEY `idx_thread_unlocks_thread` (`thread_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='主题隐藏内容铜币解锁记录表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='主题隐藏内容酷币解锁记录表';
 
 -- -----------------------------------------------------------------------------
--- 10. 铜币流水账本表 (coin_logs) - 不可变追加日志
+-- 10. 酷币流水账本表 (coin_logs) - 不可变追加日志
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `coin_logs` (
   `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '流水ID',
@@ -211,7 +213,7 @@ CREATE TABLE IF NOT EXISTS `coin_logs` (
   PRIMARY KEY (`id`),
   KEY `idx_coin_logs_user_id` (`user_id`, `id` DESC),
   KEY `idx_coin_logs_biz` (`biz_type`, `biz_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='铜币收支流水账本表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='酷币收支流水账本表';
 
 -- -----------------------------------------------------------------------------
 -- 11. 社区荣誉成就配置表 (achievements)
@@ -518,7 +520,7 @@ INSERT IGNORE INTO `boards` (`slug`, `group_name`, `category`, `name`, `descript
 ('official-news',  '站务与社区引导', 'official', '站务公告', '社区重大通知、版规修订、功能更新与意见反馈。',         '重要站务通知请以管理员发帖为准，意见建议可在本版直接反馈。', 'bi-megaphone',       'node-rose',   10, 'staff_only', 1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('tech-dev',       '技术与数码交流', 'tech',     '技术讨论', '编程开发、架构设计、效率工具、AI 应用与开源项目交流。', '分享代码或配置片段请使用代码块格式，敏感信息请提前脱敏。',   'bi-code-slash',      'node-indigo', 20, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('tech-digital',   '技术与数码交流', 'tech',     '数码好物', '手机电脑、桌面外设、影音器材、选购建议与开箱评测。',   '分享开箱评测欢迎附上真实使用感受与优缺点总结。',             'bi-laptop',          'node-blue',   30, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
-('share-qa',       '创作与经验分享', 'share',    '问答互助', '学习工作与日常疑难杂症互助区，支持铜币悬赏与最佳答案。', '提问请尽量描述清楚背景与已尝试方案，解决后别忘采纳最佳答案。', 'bi-question-circle', 'node-teal',   40, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
+('share-qa',       '创作与经验分享', 'share',    '问答互助', '学习工作与日常疑难杂症互助区，支持酷币悬赏与最佳答案。', '提问请尽量描述清楚背景与已尝试方案，解决后别忘采纳最佳答案。', 'bi-question-circle', 'node-teal',   40, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('share-showcase', '创作与经验分享', 'share',    '作品展示', '个人项目、摄影图文、原创文章、设计作品与读书笔记。',   '鼓励原创分享，欢迎展示你的作品与创作思路，禁止纯推广引流。', 'bi-lightbulb',       'node-amber',  50, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('life-tea',       '生活与日常闲聊', 'life',     '社区茶馆', '日常随笔、美食旅行、影视音乐与轻松愉快的社区闲聊。',   '茶馆主打轻松友善的日常交流，理性讨论，拒绝人身攻击。',       'bi-cup-hot',         'node-slate',  60, 'all',        1, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('life-market',    '生活与日常闲聊', 'life',     '闲置交流', '成员个人闲置好物、书籍与数码配件流转分享。',           '发布请标明 [出]/[收]、成色与价格，仅限个人闲置交易。',       'bi-bag-check',       'node-green',  70, 'all',        2, 0, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
@@ -548,7 +550,7 @@ INSERT IGNORE INTO `roles` (`code`, `name`, `description`, `created_at`) VALUES
 INSERT IGNORE INTO `permissions` (`code`, `group_name`, `name`, `description`, `created_at`) VALUES
 ('admin.dashboard',      '基础', '访问后台仪表盘', '允许进入管理后台并查看运行统计', '2026-11-27 00:00:00'),
 ('admin.users.view',     '用户', '查看用户列表',   '允许检索与浏览注册用户数据', '2026-11-27 00:00:00'),
-('admin.users.manage',   '用户', '管理用户与铜币', '允许禁言/封禁用户、调整铜币与分配角色', '2026-11-27 00:00:00'),
+('admin.users.manage',   '用户', '管理用户与酷币', '允许禁言/封禁用户、调整酷币与分配角色', '2026-11-27 00:00:00'),
 ('admin.threads.manage', '内容', '管理社区主题',   '允许置顶、加精、锁定与删除主题', '2026-11-27 00:00:00'),
 ('admin.boards.manage',  '运营', '管理社区版块',   '允许新增、编辑、排序与隐藏版块', '2026-11-27 00:00:00'),
 ('admin.ads.manage',     '运营', '管理广告位',     '允许新增、编辑与启停全站广告位', '2026-11-27 00:00:00'),
@@ -642,7 +644,7 @@ CREATE TABLE IF NOT EXISTS `user_levels` (
   `tone`                VARCHAR(32)      NOT NULL DEFAULT 'lv-slate' COMMENT '徽章配色类名',
   `avatar_discount`     TINYINT UNSIGNED NOT NULL DEFAULT 100 COMMENT '自定义头像折扣百分比（0免费 50五折 100原价）',
   `cover_discount`      TINYINT UNSIGNED NOT NULL DEFAULT 100 COMMENT '自定义封面折扣百分比（0免费 50五折 100原价）',
-  `checkin_bonus_coins` INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '每日签到额外奖励铜币',
+  `checkin_bonus_coins` INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '每日签到额外奖励酷币',
   `updated_at`          DATETIME         NOT NULL,
   PRIMARY KEY (`level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户等级与权益配置表';

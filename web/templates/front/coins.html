@@ -1,13 +1,13 @@
 {{ define "content" }}
 <div class="container forum-container py-3 py-md-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h5 fw-bold mb-0">铜币明细</h1>
+    <h1 class="h5 fw-bold mb-0">酷币明细</h1>
     <div class="d-flex align-items-center gap-2">
       <a href="/profile" class="btn btn-sm forum-btn-ghost">返回主页</a>
     </div>
   </div>
 
-  <!-- 铜币资产概览 4 卡片 -->
+  <!-- 酷币资产概览 4 卡片 -->
   <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3">
       <div class="forum-card p-3 h-100 forum-coin-kpi">
@@ -26,7 +26,7 @@
           <span class="forum-coin-kpi-icon kpi-in"><i class="bi bi-arrow-down-left"></i></span>
         </div>
         <div class="fs-4 fw-bold font-monospace forum-coin-plus">+{{ .Summary.TotalIncome }}</div>
-        <div class="text-muted" style="font-size:11.5px;">本月获得 <strong class="font-monospace">+{{ .Summary.MonthIncome }}</strong> 铜币</div>
+        <div class="text-muted" style="font-size:11.5px;">本月获得 <strong class="font-monospace">+{{ .Summary.MonthIncome }}</strong> 酷币</div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
@@ -36,7 +36,7 @@
           <span class="forum-coin-kpi-icon kpi-out"><i class="bi bi-arrow-up-right"></i></span>
         </div>
         <div class="fs-4 fw-bold font-monospace forum-coin-minus">-{{ .Summary.TotalExpense }}</div>
-        <div class="text-muted" style="font-size:11.5px;">本月消耗 <strong class="font-monospace">-{{ .Summary.MonthExpense }}</strong> 铜币</div>
+        <div class="text-muted" style="font-size:11.5px;">本月消耗 <strong class="font-monospace">-{{ .Summary.MonthExpense }}</strong> 酷币</div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
@@ -71,7 +71,7 @@
           <div class="min-w-0">
             <div class="small fw-medium text-truncate">{{ .Reason }}</div>
             <div class="text-muted" style="font-size:12px;">
-              {{ formatTime .CreatedAt }} · 变动后余额 <span class="font-monospace">{{ .BalanceAfter }}</span> 铜币
+              {{ formatTime .CreatedAt }} · 变动后余额 <span class="font-monospace">{{ .BalanceAfter }}</span> 酷币
             </div>
           </div>
         </div>
@@ -82,7 +82,7 @@
       {{ else }}
       <div class="text-center py-5 text-muted small">
         <i class="bi bi-inbox d-block fs-3 mb-2 opacity-50"></i>
-        当前筛选下暂无铜币流水记录
+        当前筛选下暂无酷币流水记录
       </div>
       {{ end }}
     </div>
@@ -91,7 +91,7 @@
     <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span class="text-muted small">共 <strong>{{ .TotalLogs }}</strong> 条记录 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <nav aria-label="铜币流水分页">
+        <nav aria-label="酷币流水分页">
           <ul class="pagination pagination-sm forum-pagination mb-0">
             <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/coins?flow={{ .Flow }}&page={{ sub .Page 1 }}#coinLedger">上一页</a></li>
             {{ range pageNumbers .Page .TotalPages }}

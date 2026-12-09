@@ -284,7 +284,7 @@ func TestHiddenContentParsingAndRedaction(t *testing.T) {
 	if strings.Contains(lockedHTML, "REPLY_SECRET_7788") || strings.Contains(lockedHTML, "COIN_SECRET_9900") {
 		t.Fatalf("locked view leaked secret content: %s", lockedHTML)
 	}
-	if !strings.Contains(lockedHTML, "is-locked") || !strings.Contains(lockedHTML, "25 铜币") {
+	if !strings.Contains(lockedHTML, "is-locked") || !strings.Contains(lockedHTML, "25 酷币") {
 		t.Fatalf("locked view missing prompt UI: %s", lockedHTML)
 	}
 

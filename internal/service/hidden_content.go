@@ -142,7 +142,7 @@ func StripHiddenBlocks(src string) string {
 	return strings.Join(out, "\n\n")
 }
 
-// ExtractThreadUnlockPrice 提取主题中声明的最高铜币解锁价格；若不含付费块则返回 0。
+// ExtractThreadUnlockPrice 提取主题中声明的最高酷币解锁价格；若不含付费块则返回 0。
 func ExtractThreadUnlockPrice(src string) uint {
 	if !strings.Contains(src, ":::coin") {
 		return 0
@@ -195,19 +195,19 @@ func RenderThreadContentForViewer(md *MarkdownRenderer, threadID uint64, content
 				price = seg.coins
 			}
 			if st.IsPreview {
-				out.WriteString(renderUnlockedHiddenCard("bi-coin", fmt.Sprintf("预览：铜币付费内容（解锁定价 %d 铜币）", price), md.RenderSafeHTML(seg.body)))
+				out.WriteString(renderUnlockedHiddenCard("bi-coin", fmt.Sprintf("预览：酷币付费内容（解锁定价 %d 酷币）", price), md.RenderSafeHTML(seg.body)))
 			} else if st.Privileged || st.HasUnlocked {
-				out.WriteString(renderUnlockedHiddenCard("bi-unlock-fill", fmt.Sprintf("已解锁 · 铜币专享内容（已有 %d 人解锁）", st.UnlockCount), md.RenderSafeHTML(seg.body)))
+				out.WriteString(renderUnlockedHiddenCard("bi-unlock-fill", fmt.Sprintf("已解锁 · 酷币专享内容（已有 %d 人解锁）", st.UnlockCount), md.RenderSafeHTML(seg.body)))
 			} else {
-				actionHTML := fmt.Sprintf(`<button type="button" class="btn btn-sm forum-btn-primary js-unlock-thread" data-thread-id="%d" data-coins="%d"><i class="bi bi-coin me-1"></i>支付 %d 铜币解锁</button>`, threadID, price, price)
+				actionHTML := fmt.Sprintf(`<button type="button" class="btn btn-sm forum-btn-primary js-unlock-thread" data-thread-id="%d" data-coins="%d"><i class="bi bi-coin me-1"></i>支付 %d 酷币解锁</button>`, threadID, price, price)
 				if st.IsGuest {
-					actionHTML = fmt.Sprintf(`<a href="/auth?redirect=/t/%d" class="btn btn-sm forum-btn-primary"><i class="bi bi-box-arrow-in-right me-1"></i>登录后解锁（%d 铜币）</a>`, threadID, price)
+					actionHTML = fmt.Sprintf(`<a href="/auth?redirect=/t/%d" class="btn btn-sm forum-btn-primary"><i class="bi bi-box-arrow-in-right me-1"></i>登录后解锁（%d 酷币）</a>`, threadID, price)
 				}
 				out.WriteString(renderLockedHiddenCard(
 					true,
 					"bi-coin",
-					fmt.Sprintf("本段内容需支付 %d 铜币解锁查看", price),
-					fmt.Sprintf("已有 %d 位坛友解锁 · 所付铜币将全额转入作者账户", st.UnlockCount),
+					fmt.Sprintf("本段内容需支付 %d 酷币解锁查看", price),
+					fmt.Sprintf("已有 %d 位坛友解锁 · 所付酷币将全额转入作者账户", st.UnlockCount),
 					actionHTML,
 				))
 			}

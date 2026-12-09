@@ -97,6 +97,7 @@
           {{ end }}
         </div>
 
+        {{ if gt .TotalPages 1 }}
         <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
           <span class="text-muted small">共 <strong>{{ .TotalThreads }}</strong> 条主题 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
           <div class="d-flex flex-wrap align-items-center gap-2">
@@ -126,6 +127,7 @@
             {{ end }}
           </div>
         </div>
+        {{ end }}
       </section>
     </main>
 
@@ -139,14 +141,14 @@
         {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
         <button type="button" id="btnCheckin" data-reward="{{ .SiteConfig.CheckinCoins }}" class="btn btn-sm forum-btn-checkin w-100 mb-2" {{ if .CheckedIn }}disabled{{ end }}>
           {{ if .CheckedIn }}
-            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 铜币)
+            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 酷币)
           {{ else }}
-            <i class="bi bi-calendar2-check me-1"></i> 今日签到 · 领 +{{ .SiteConfig.CheckinCoins }} 铜币
+            <i class="bi bi-calendar2-check me-1"></i> 今日签到 · 领 +{{ .SiteConfig.CheckinCoins }} 酷币
           {{ end }}
         </button>
         <div class="text-muted text-center small" id="checkinHint">
           今日已有 <strong>{{ .CheckinCount }}</strong> 人签到{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
-          {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 铜币</div>{{ end }}
+          {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 酷币</div>{{ end }}
         </div>
       </div>
 

@@ -19,11 +19,12 @@
       data-max-avatar-mb="{{ if .UploadConfig.MaxAvatarMB }}{{ .UploadConfig.MaxAvatarMB }}{{ else }}2{{ end }}"
       data-max-cover-mb="{{ if .UploadConfig.MaxCoverMB }}{{ .UploadConfig.MaxCoverMB }}{{ else }}5{{ end }}"
       data-max-brand-kb="{{ if .UploadConfig.MaxBrandKB }}{{ .UploadConfig.MaxBrandKB }}{{ else }}1024{{ end }}">
+  <a href="#main-content" class="visually-hidden-focusable position-fixed top-0 start-0 m-2 px-3 py-2 rounded bg-body border shadow-sm small fw-semibold" style="z-index:1100;">跳至正文</a>
   {{ template "header.html" . }}
 
-  <div class="forum-page-wrap">
+  <main id="main-content" class="forum-page-wrap">
     {{ template "content" . }}
-  </div>
+  </main>
 
   {{ template "footer.html" . }}
 

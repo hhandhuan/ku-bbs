@@ -33,7 +33,7 @@ type SiteConfig struct {
 	DefaultUserBio       string `json:"default_user_bio"`
 	DefaultUserSignature string `json:"default_user_signature"`
 
-	// 铜币激励与装扮费用
+	// 酷币激励与装扮费用
 	PostCoins         int `json:"post_coins"`
 	ReplyCoins        int `json:"reply_coins"`
 	CheckinCoins      int `json:"checkin_coins"`
@@ -467,7 +467,7 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 		cfg.AcceptAnswerCoins < 0 || cfg.AcceptAnswerCoins > 500 ||
 		cfg.AcceptAnswerRep < 0 || cfg.AcceptAnswerRep > 200 ||
 		cfg.BountyAcceptRep < 0 || cfg.BountyAcceptRep > 200 {
-		return fmt.Errorf("%w: 铜币或威望激励配置超出合理范围", ErrInvalidInput)
+		return fmt.Errorf("%w: 酷币或威望激励配置超出合理范围", ErrInvalidInput)
 	}
 	if cfg.DailyRepCap <= 0 {
 		cfg.DailyRepCap = DefaultDailyRepCap
@@ -569,7 +569,7 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 	return nil
 }
 
-// SaveSiteSettings 在保留安全风控配置的前提下更新站点基础信息、新成员默认资料、铜币威望规则与外观设置。
+// SaveSiteSettings 在保留安全风控配置的前提下更新站点基础信息、新成员默认资料、酷币威望规则与外观设置。
 func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User, cfg SiteConfig, ip string) error {
 	cur := s.GetConfig(ctx)
 	cur.SiteName = cfg.SiteName
@@ -724,7 +724,7 @@ func applySensitiveFilter(text, wordsRaw, mode string) (string, error) {
 
 // ---------- Custom Avatar Upload (Coin-gated with Level Discount, Immediate Apply) ----------
 
-// SubmitCustomAvatar 在事务内按用户等级折扣扣除铜币并立即应用新的自定义头像。
+// SubmitCustomAvatar 在事务内按用户等级折扣扣除酷币并立即应用新的自定义头像。
 func (s *SiteService) SubmitCustomAvatar(ctx context.Context, userID uint64, avatarURL string) (coinsSpent int, balance uint, err error) {
 	baseCost := s.GetConfig(ctx).AvatarUploadCoins
 	now := time.Now()
@@ -738,7 +738,7 @@ func (s *SiteService) SubmitCustomAvatar(ctx context.Context, userID uint64, ava
 		cost := model.EffectiveUploadCost(baseCost, lv.AvatarDiscount)
 
 		if cost > 0 {
-			reason := "上传自定义头像消耗铜币"
+			reason := "上传自定义头像消耗酷币"
 			if cost < baseCost {
 				reason = fmt.Sprintf("上传自定义头像（LV%d 折扣价）", lv.Level)
 			}
@@ -762,7 +762,7 @@ func (s *SiteService) SubmitCustomAvatar(ctx context.Context, userID uint64, ava
 
 // ---------- Custom Profile Cover Upload (Coin-gated with Level Discount, Immediate Apply) ----------
 
-// SubmitCustomCover 在事务内按用户等级折扣扣除铜币并立即应用新的个人主页封面与纵向位置。
+// SubmitCustomCover 在事务内按用户等级折扣扣除酷币并立即应用新的个人主页封面与纵向位置。
 func (s *SiteService) SubmitCustomCover(ctx context.Context, userID uint64, coverURL string, posY int) (coinsSpent int, balance uint, err error) {
 	if posY < 0 {
 		posY = 0
@@ -781,7 +781,7 @@ func (s *SiteService) SubmitCustomCover(ctx context.Context, userID uint64, cove
 		cost := model.EffectiveUploadCost(baseCost, lv.CoverDiscount)
 
 		if cost > 0 {
-			reason := "上传自定义主页封面消耗铜币"
+			reason := "上传自定义主页封面消耗酷币"
 			if cost < baseCost {
 				reason = fmt.Sprintf("上传自定义主页封面（LV%d 折扣价）", lv.Level)
 			}

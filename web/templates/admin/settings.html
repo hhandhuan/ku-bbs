@@ -18,7 +18,7 @@
         </button>
         <button type="button" class="admin-settings-tab" data-tab="economy" role="tab" aria-selected="false">
           <i class="bi bi-sliders2"></i>
-          <span>铜币与威望规则</span>
+          <span>酷币与威望规则</span>
         </button>
       </nav>
 
@@ -272,11 +272,11 @@
       <div class="forum-card-header fw-semibold">新注册会员初始资料与资产</div>
       <div class="p-3 d-flex flex-column gap-3" style="max-width:720px;">
         <div class="row g-3">
-          <div class="col-sm-4 js-setting-item" data-keywords="注册赠送铜币 初始金币 新手福利 register_coins">
-            <label for="cfgRegisterCoins" class="form-label small fw-medium mb-1">注册赠送铜币</label>
+          <div class="col-sm-4 js-setting-item" data-keywords="注册赠送酷币 初始金币 新手福利 register_coins">
+            <label for="cfgRegisterCoins" class="form-label small fw-medium mb-1">注册赠送酷币</label>
             <div class="input-group input-group-sm">
               <input type="number" id="cfgRegisterCoins" name="register_coins" class="form-control forum-num" min="0" max="5000" value="{{ .SiteConfig.RegisterCoins }}" required>
-              <span class="input-group-text">铜币</span>
+              <span class="input-group-text">酷币</span>
             </div>
           </div>
           <div class="col-sm-4 js-setting-item" data-keywords="注册初始威望 新手威望 register_reputation">
@@ -301,47 +301,47 @@
     </section>
   </div>
 
-  <!-- ==================== Tab 4: 铜币与威望规则 ==================== -->
+  <!-- ==================== Tab 4: 酷币与威望规则 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="economy">
     <div class="row g-3">
-      <!-- 左栏：铜币规则 -->
+      <!-- 左栏：酷币规则 -->
       <div class="col-lg-6">
         <section class="forum-card h-100">
           <div class="forum-card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">铜币奖励与消耗</span>
+            <span class="fw-semibold">酷币奖励与消耗</span>
             <span class="small text-muted">设为 0 关闭</span>
           </div>
           <div class="admin-rule-list">
-            <div class="admin-rule-row js-setting-item" data-keywords="发帖奖励铜币 主题金币 post_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="发帖奖励酷币 主题金币 post_coins">
               <div>
                 <div class="admin-rule-title">发表新主题奖励</div>
                 <div class="admin-rule-desc">每次成功发布新主题即时发放</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgPostCoins" name="post_coins" class="form-control forum-num text-end" min="0" max="500" value="{{ .SiteConfig.PostCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="回复奖励铜币 回帖金币 reply_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="回复奖励酷币 回帖金币 reply_coins">
               <div>
                 <div class="admin-rule-title">参与回复奖励</div>
                 <div class="admin-rule-desc">在主题下发表有效回复即时发放</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgReplyCoins" name="reply_coins" class="form-control forum-num text-end" min="0" max="200" value="{{ .SiteConfig.ReplyCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="每日签到铜币 打卡奖励 checkin_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="每日签到酷币 打卡奖励 checkin_coins">
               <div>
                 <div class="admin-rule-title">每日签到基础奖励</div>
                 <div class="admin-rule-desc">高等级会员可额外叠加等级签到加成</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgCheckinCoins" name="checkin_coins" class="form-control forum-num text-end" min="0" max="200" value="{{ .SiteConfig.CheckinCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
@@ -352,40 +352,40 @@
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgStreakBonus" name="streak_7_bonus" class="form-control forum-num text-end" min="0" max="500" value="{{ .SiteConfig.Streak7Bonus }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="最佳答案 采纳奖励铜币 问答 accept_answer_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="最佳答案 采纳奖励酷币 问答 accept_answer_coins">
               <div>
                 <div class="admin-rule-title">普通帖首次采纳最佳答案</div>
                 <div class="admin-rule-desc">非悬赏帖被楼主首次采纳时系统赠予答主</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgAcceptCoins" name="accept_answer_coins" class="form-control forum-num text-end" min="0" max="500" value="{{ .SiteConfig.AcceptAnswerCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="自定义头像 上传费用 头像铜币 avatar_upload_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="自定义头像 上传费用 头像酷币 avatar_upload_coins">
               <div>
                 <div class="admin-rule-title">上传自定义头像基础定价</div>
                 <div class="admin-rule-desc">按用户当前等级享受对应折扣（0 为免费）</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgAvatarCoins" name="avatar_upload_coins" class="form-control forum-num text-end" min="0" max="5000" value="{{ .SiteConfig.AvatarUploadCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="自定义封面 主页背景 封面铜币 cover_upload_coins">
+            <div class="admin-rule-row js-setting-item" data-keywords="自定义封面 主页背景 封面酷币 cover_upload_coins">
               <div>
                 <div class="admin-rule-title">上传个人主页封面基础定价</div>
                 <div class="admin-rule-desc">按用户当前等级享受对应折扣（0 为免费）</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgCoverCoins" name="cover_upload_coins" class="form-control forum-num text-end" min="0" max="5000" value="{{ .SiteConfig.CoverUploadCoins }}" required>
-                <span class="input-group-text">铜币</span>
+                <span class="input-group-text">酷币</span>
               </div>
             </div>
           </div>

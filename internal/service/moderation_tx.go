@@ -11,7 +11,7 @@ import (
 	"kubbsv2/internal/model"
 )
 
-// softDeleteThreadTx 在事务中软删除主题、退还未结算的托管悬赏铜币并扣减所属版块的主题计数。
+// softDeleteThreadTx 在事务中软删除主题、退还未结算的托管悬赏酷币并扣减所属版块的主题计数。
 func softDeleteThreadTx(tx *gorm.DB, t *model.Thread, refundReason string, now time.Time) error {
 	updates := map[string]any{
 		"deleted_at": now,
@@ -19,7 +19,7 @@ func softDeleteThreadTx(tx *gorm.DB, t *model.Thread, refundReason string, now t
 	}
 	if t.BountyCoins > 0 && !t.BountyPaid {
 		if refundReason == "" {
-			refundReason = fmt.Sprintf("下架未结悬赏主题《%s》退还铜币", t.Title)
+			refundReason = fmt.Sprintf("下架未结悬赏主题《%s》退还酷币", t.Title)
 		}
 		if _, err := adjustCoinsTx(tx, t.UserID, int(t.BountyCoins), "bounty_refund", &t.ID, refundReason, now); err != nil {
 			return err

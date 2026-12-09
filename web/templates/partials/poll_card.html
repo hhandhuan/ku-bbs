@@ -24,7 +24,7 @@
         </span>
         <span class="forum-num text-muted">{{ .VotesCount }} 票 ({{ .Percent }}%)</span>
       </div>
-      <div class="forum-poll-track">
+      <div class="forum-poll-track" role="progressbar" aria-valuenow="{{ .Percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ .Label }} 得票率 {{ .Percent }}%">
         <div class="forum-poll-fill" style="width: {{ .Percent }}%;"></div>
       </div>
     </div>

@@ -56,8 +56,8 @@
             <h1 class="forum-thread-headline">
               {{- if .Thread.IsLocked }}<span class="forum-thread-lock-chip me-1"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>已锁定</span>{{ end -}}
               {{- if gt .Thread.BountyCoins 0 -}}
-                {{- if .Thread.BountyPaid }}<span class="f-badge f-badge-accepted me-1"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>已结悬赏 {{ .Thread.BountyCoins }} 铜币</span>
-                {{- else }}<span class="f-badge f-badge-bounty me-1"><i class="bi bi-coin me-1" aria-hidden="true"></i>悬赏 {{ .Thread.BountyCoins }} 铜币</span>{{ end -}}
+                {{- if .Thread.BountyPaid }}<span class="f-badge f-badge-accepted me-1"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>已结悬赏 {{ .Thread.BountyCoins }} 酷币</span>
+                {{- else }}<span class="f-badge f-badge-bounty me-1"><i class="bi bi-coin me-1" aria-hidden="true"></i>悬赏 {{ .Thread.BountyCoins }} 酷币</span>{{ end -}}
               {{- end -}}
               <span>{{ .Thread.Title }}</span>
             </h1>
@@ -71,7 +71,7 @@
             <div class="forum-thread-author-meta">
               <div class="forum-thread-author-row">
                 <a href="/u/{{ .Thread.Author.Username }}" class="forum-thread-author-name js-user-card-trigger" data-username="{{ .Thread.Author.Username }}" aria-haspopup="dialog">{{ .Thread.Author.Username }}</a>
-                
+                {{ if .Thread.Author.IsAdmin }}<span class="f-staff-admin"><i class="bi bi-shield-check" aria-hidden="true"></i>管理员</span>{{ else if and .BoardModIDs (index .BoardModIDs .Thread.UserID) }}<span class="f-staff-mod"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>本版版主</span>{{ end }}
                 {{ template "level_badge_compact.html" .Thread.Author }}
                 {{ with .Thread.Author.EquippedAchievementDef }}
                 {{ template "medal_badge.html" . }}
@@ -100,7 +100,7 @@
           <div class="forum-bounty-callout mb-4">
             <div class="forum-bounty-callout-icon"><i class="bi bi-coin" aria-hidden="true"></i></div>
             <div class="min-w-0 flex-grow-1">
-              <div class="forum-bounty-callout-title">悬赏问答进行中 · 已托管 <strong>{{ .Thread.BountyCoins }} 铜币</strong></div>
+              <div class="forum-bounty-callout-title">悬赏问答进行中 · 已托管 <strong>{{ .Thread.BountyCoins }} 酷币</strong></div>
               <div class="forum-bounty-callout-desc">楼主采纳最佳答案后赏金将自动全额发放给答主{{ if gt .SiteConfig.BountyAcceptRep 0 }}，并额外奖励 +{{ .SiteConfig.BountyAcceptRep }} 社区威望{{ end }}。</div>
             </div>
             <a href="#replyBox" class="btn btn-sm forum-btn-primary flex-shrink-0">我来解答</a>
@@ -121,7 +121,7 @@
 
           {{ if .Thread.Author.Signature }}
           <div class="forum-thread-sig">
-            <i class="bi bi-Feather forum-thread-sig-mark" aria-hidden="true"></i>
+            <i class="bi bi-feather forum-thread-sig-mark" aria-hidden="true"></i>
             <span>{{ .Thread.Author.Signature }}</span>
           </div>
           {{ end }}
@@ -136,7 +136,7 @@
             </button>
 
             <div class="dropdown d-inline-flex">
-              <button type="button" id="btnTipThreadToggle" class="forum-thread-act-btn {{ if gt .Thread.TipsTotal 0 }}is-tipped{{ end }}" data-bs-toggle="dropdown" aria-expanded="false" title="打赏铜币支持作者">
+              <button type="button" id="btnTipThreadToggle" class="forum-thread-act-btn {{ if gt .Thread.TipsTotal 0 }}is-tipped{{ end }}" data-bs-toggle="dropdown" aria-expanded="false" title="打赏酷币支持作者">
                 <i class="bi bi-coin" aria-hidden="true"></i>
                 <span>打赏</span>
                 <span class="forum-num forum-thread-act-count" id="threadTipCount">{{ .Thread.TipsTotal }}</span>
@@ -147,9 +147,9 @@
                   <i class="bi bi-coin text-warning" aria-hidden="true"></i>
                 </div>
                 <div class="forum-reply-tip-grid">
-                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="5">+5<span>铜币</span></button>
-                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="10">+10<span>铜币</span></button>
-                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="20">+20<span>铜币</span></button>
+                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="5">+5<span>酷币</span></button>
+                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="10">+10<span>酷币</span></button>
+                  <button class="forum-reply-tip-choice js-tip-thread" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="20">+20<span>酷币</span></button>
                 </div>
               </div>
             </div>
@@ -215,6 +215,7 @@
                 <header class="forum-reply-head">
                   <div class="forum-reply-identity">
                     <a href="/u/{{ .Author.Username }}" class="forum-reply-author js-user-card-trigger" data-username="{{ .Author.Username }}" aria-haspopup="dialog">{{ .Author.Username }}</a>
+                    {{ if .Author.IsAdmin }}<span class="f-staff-admin"><i class="bi bi-shield-check" aria-hidden="true"></i>管理员</span>{{ else if and $.BoardModIDs (index $.BoardModIDs .UserID) }}<span class="f-staff-mod"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>本版版主</span>{{ end }}
                     {{ if eq .UserID $.Thread.UserID }}<span class="forum-reply-op-badge">楼主</span>{{ end }}
                     {{ if $.Thread.IsAcceptedReply .ID }}<span class="forum-reply-accepted-badge"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>最佳答案</span>{{ end }}
                   </div>
@@ -254,7 +255,7 @@
                     </button>
 
                     <div class="dropdown d-inline-flex">
-                      <button type="button" class="forum-reply-btn {{ if gt .TipsTotal 0 }}has-tips{{ end }}" data-reply-tip-btn data-bs-toggle="dropdown" aria-expanded="false" aria-label="打赏第 {{ .FloorNum }} 楼" title="打赏铜币鼓励答主">
+                      <button type="button" class="forum-reply-btn {{ if gt .TipsTotal 0 }}has-tips{{ end }}" data-reply-tip-btn data-bs-toggle="dropdown" aria-expanded="false" aria-label="打赏第 {{ .FloorNum }} 楼" title="打赏酷币鼓励答主">
                         <i class="bi bi-coin" aria-hidden="true"></i>
                         <span class="forum-num" data-reply-tip-label>{{ if gt .TipsTotal 0 }}{{ .TipsTotal }}{{ else }}打赏{{ end }}</span>
                       </button>
@@ -264,12 +265,12 @@
                           <i class="bi bi-coin text-warning" aria-hidden="true"></i>
                         </div>
                         <div class="forum-reply-tip-grid">
-                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="5">+5<span>铜币</span></button>
-                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="10">+10<span>铜币</span></button>
-                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="20">+20<span>铜币</span></button>
+                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="5">+5<span>酷币</span></button>
+                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="10">+10<span>酷币</span></button>
+                          <button type="button" class="forum-reply-tip-choice js-tip-reply" data-reply-id="{{ .ID }}" data-amount="20">+20<span>酷币</span></button>
                         </div>
                         <div class="text-muted mt-2 pt-1 border-top" style="font-size:11px;" data-reply-tip-summary{{ if not .TipsTotal }} hidden{{ end }}>
-                          本楼已累计获赏 <strong class="forum-num" data-reply-tip-total>{{ .TipsTotal }}</strong> 铜币
+                          本楼已累计获赏 <strong class="forum-num" data-reply-tip-total>{{ .TipsTotal }}</strong> 酷币
                         </div>
                       </div>
                     </div>
@@ -282,7 +283,7 @@
 
                   <div class="forum-reply-actions-secondary">
                     {{ if and $.IsAuthor (ne .UserID $.Thread.UserID) (not $.Thread.BountyPaid) (not $.Thread.AcceptedReplyID) }}
-                    <button type="button" class="forum-reply-btn forum-reply-accept-quick js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}" title="{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 铜币{{ else }}采纳此楼为最佳答案{{ end }}">
+                    <button type="button" class="forum-reply-btn forum-reply-accept-quick js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}" title="{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳此楼为最佳答案{{ end }}">
                       <i class="bi bi-check2-circle" aria-hidden="true"></i>
                       <span>采纳</span>
                     </button>
@@ -297,7 +298,7 @@
                           {{ if $.Thread.IsAcceptedReply .ID }}
                           <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="0"><i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>取消采纳</button></li>
                           {{ else }}
-                          <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 铜币{{ else }}采纳为最佳答案{{ end }}</button></li>
+                          <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳为最佳答案{{ end }}</button></li>
                           {{ end }}
                           <li><hr class="dropdown-divider my-1"></li>
                         {{ end }}
@@ -400,7 +401,7 @@
             "ReplyPreviewClass" true
           ) }}
           <div class="d-flex justify-content-between align-items-center mt-2 pt-1">
-            <span class="text-muted" style="font-size:12px;">{{ if gt .SiteConfig.ReplyCoins 0 }}<i class="bi bi-coin text-warning me-1" aria-hidden="true"></i>回复奖励 +{{ .SiteConfig.ReplyCoins }} 铜币{{ end }}</span>
+            <span class="text-muted" style="font-size:12px;">{{ if gt .SiteConfig.ReplyCoins 0 }}<i class="bi bi-coin text-warning me-1" aria-hidden="true"></i>回复奖励 +{{ .SiteConfig.ReplyCoins }} 酷币{{ end }}</span>
             <div class="d-flex align-items-center gap-2">
               <span class="text-muted d-none d-sm-inline" style="font-size:12px;">Ctrl + Enter</span>
               <button type="submit" class="btn btn-sm forum-btn-primary px-3">发表回复</button>
@@ -594,12 +595,17 @@
 <div class="modal fade" id="forumLightboxModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-xl">
     <div class="modal-content bg-transparent border-0 shadow-none">
-      <div class="d-flex justify-content-end gap-2 mb-2">
-        <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark bg-opacity-75"><i class="bi bi-box-arrow-up-right me-1"></i>查看原图</a>
-        <button type="button" class="btn btn-sm btn-dark bg-opacity-75" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i></button>
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <span id="lightboxCounter" class="badge text-bg-dark bg-opacity-75 font-monospace d-none"></span>
+        <div class="d-flex justify-content-end gap-2 ms-auto">
+          <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark bg-opacity-75"><i class="bi bi-box-arrow-up-right me-1"></i>查看原图</a>
+          <button type="button" class="btn btn-sm btn-dark bg-opacity-75" data-bs-dismiss="modal" aria-label="关闭预览"><i class="bi bi-x-lg"></i></button>
+        </div>
       </div>
-      <div class="text-center">
+      <div class="position-relative text-center">
+        <button type="button" id="lightboxPrevBtn" class="forum-lb-nav forum-lb-prev d-none" aria-label="上一张"><i class="bi bi-chevron-left"></i></button>
         <img id="lightboxImg" src="" alt="图片预览" class="img-fluid rounded shadow-lg" style="max-height:82vh;object-fit:contain;">
+        <button type="button" id="lightboxNextBtn" class="forum-lb-nav forum-lb-next d-none" aria-label="下一张"><i class="bi bi-chevron-right"></i></button>
       </div>
     </div>
   </div>

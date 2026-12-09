@@ -182,7 +182,7 @@ func (s *SiteService) ResolveReport(ctx context.Context, operator *model.User, r
 			if rep.TargetType == "thread" {
 				var t model.Thread
 				if err := tx.Where("id = ? AND deleted_at IS NULL", rep.TargetID).First(&t).Error; err == nil {
-					reason := fmt.Sprintf("举报核实下架未结悬赏主题《%s》退还铜币", t.Title)
+					reason := fmt.Sprintf("举报核实下架未结悬赏主题《%s》退还酷币", t.Title)
 					if err := softDeleteThreadTx(tx, &t, reason, now); err != nil {
 						return err
 					}

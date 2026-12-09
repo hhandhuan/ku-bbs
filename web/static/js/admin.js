@@ -33,10 +33,24 @@
       if (!modalEl) return;
       document.getElementById("coinTargetUserId").value = coinBtn.dataset.userId;
       document.getElementById("coinTargetUsername").textContent = coinBtn.dataset.username || "";
-      document.getElementById("coinTargetBalance").textContent = `${coinBtn.dataset.coins || 0} 铜币`;
+      document.getElementById("coinTargetBalance").textContent = `${coinBtn.dataset.coins || 0} 酷币`;
       document.getElementById("coinDeltaInput").value = "50";
       document.getElementById("coinReasonInput").value = "管理员活动奖励";
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      return;
+    }
+
+    const renameUserBtn = e.target.closest(".js-rename-user");
+    if (renameUserBtn) {
+      const modalEl = document.getElementById("adminRenameUserModal");
+      if (!modalEl) return;
+      const uname = renameUserBtn.dataset.username || "";
+      document.getElementById("renameTargetUserId").value = renameUserBtn.dataset.userId;
+      document.getElementById("renameTargetUsername").textContent = uname;
+      const input = document.getElementById("renameUsernameInput");
+      input.value = uname;
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      setTimeout(() => { input.focus(); input.select(); }, 150);
       return;
     }
 
@@ -314,7 +328,7 @@
     try {
       await apiFetch(`/api/v1/admin/users/${uid}/coins`, "POST", { delta, reason });
       bootstrap.Modal.getInstance(document.getElementById("adminCoinModal"))?.hide();
-      flashTip("铜币调整成功，已写入流水与审计日志", "success");
+      flashTip("酷币调整成功，已写入流水与审计日志", "success");
       window.location.reload();
     } catch {}
   });
@@ -330,6 +344,28 @@
       navigator.clipboard?.writeText(pwd).catch(() => {});
       showToast("已生成随机密码并复制到剪贴板", "info");
     }
+  });
+
+  document.getElementById("adminRenameUserForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uid = document.getElementById("renameTargetUserId").value;
+    const oldName = document.getElementById("renameTargetUsername").textContent || "";
+    const newName = document.getElementById("renameUsernameInput").value.trim();
+    const runeLen = Array.from(newName).length;
+    if (runeLen < 2 || runeLen > 16) {
+      showToast("用户名需 2~16 字", "warning");
+      return;
+    }
+    if (newName === oldName) {
+      showToast("新用户名与当前用户名相同", "warning");
+      return;
+    }
+    try {
+      await apiFetch(`/api/v1/admin/users/${uid}/username`, "PUT", { username: newName });
+      bootstrap.Modal.getInstance(document.getElementById("adminRenameUserModal"))?.hide();
+      flashTip(`已将用户「${oldName}」更名为「${newName}」`, "success");
+      window.location.reload();
+    } catch {}
   });
 
   document.getElementById("adminResetPwdForm")?.addEventListener("submit", async (e) => {

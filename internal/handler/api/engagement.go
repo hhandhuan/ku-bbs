@@ -27,7 +27,7 @@ func (h *Handler) CheckIn(c *gin.Context) {
 	})
 }
 
-// UnlockThreadContent 处理使用铜币解锁主题隐藏内容的 JSON API 请求。
+// UnlockThreadContent 处理使用酷币解锁主题隐藏内容的 JSON API 请求。
 func (h *Handler) UnlockThreadContent(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
@@ -66,7 +66,7 @@ func (h *Handler) TipThread(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"tips_total": totalTips, "balance": balance})
 }
 
-// TipReply 处理使用铜币打赏回复的 JSON API 请求，未指定金额时使用默认打赏额度。
+// TipReply 处理使用酷币打赏回复的 JSON API 请求，未指定金额时使用默认打赏额度。
 func (h *Handler) TipReply(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)

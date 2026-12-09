@@ -391,7 +391,7 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 		return nil, err
 	}
 	if !model.IsValidBountyTier(bountyCoins) {
-		return nil, fmt.Errorf("%w: 悬赏金额仅支持 0 / 20 / 50 / 100 铜币", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: 悬赏金额仅支持 0 / 20 / 50 / 100 酷币", ErrInvalidInput)
 	}
 	var err error
 	title, contentMD, err = validateThreadInput(title, contentMD)
@@ -435,6 +435,7 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	postCoins := cfg.PostCoins
 
 	now := time.Now()
+	coverThumb, imageCount := extractPublicImageSummary(contentMD)
 	t := model.Thread{
 		BoardID:     board.ID,
 		UserID:      userID,
@@ -442,6 +443,8 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 		ContentMD:   contentMD,
 		ContentHTML: s.md.RenderSafeHTML(StripHiddenBlocks(contentMD)),
 		TagsJSON:    tagsBytes,
+		CoverThumb:  coverThumb,
+		ImageCount:  imageCount,
 		BountyCoins: bountyCoins,
 		BountyPaid:  false,
 		BumpedAt:    now,
@@ -455,7 +458,7 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 			return err
 		}
 		if bountyCoins > 0 {
-			if _, err := adjustCoinsTx(tx, userID, -int(bountyCoins), "bounty_escrow", &t.ID, fmt.Sprintf("发布悬赏主题《%s》托管铜币", t.Title), now); err != nil {
+			if _, err := adjustCoinsTx(tx, userID, -int(bountyCoins), "bounty_escrow", &t.ID, fmt.Sprintf("发布悬赏主题《%s》托管酷币", t.Title), now); err != nil {
 				return err
 			}
 		}
@@ -552,6 +555,7 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 	}
 
 	tagsBytes, _ := json.Marshal(sanitizeThreadTags(tags))
+	coverThumb, imageCount := extractPublicImageSummary(contentMD)
 	now := time.Now()
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&model.Thread{}).Where("id = ?", threadID).Updates(map[string]any{
@@ -560,6 +564,8 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 			"content_md":   contentMD,
 			"content_html": s.md.RenderSafeHTML(StripHiddenBlocks(contentMD)),
 			"tags_json":    tagsBytes,
+			"cover_thumb":  coverThumb,
+			"image_count":  imageCount,
 			"updated_at":   now,
 		}).Error; err != nil {
 			return err
@@ -886,7 +892,7 @@ func (s *ForumService) GetAcceptedReply(ctx context.Context, replyID *uint64) *m
 	return &r
 }
 
-// DeleteOwnThread 校验作者身份后在事务内软删除主题、退还未结算悬赏铜币并扣减版块主题计数。
+// DeleteOwnThread 校验作者身份后在事务内软删除主题、退还未结算悬赏酷币并扣减版块主题计数。
 func (s *ForumService) DeleteOwnThread(ctx context.Context, userID, threadID uint64) (string, error) {
 	now := time.Now()
 	var boardSlug string
@@ -899,7 +905,7 @@ func (s *ForumService) DeleteOwnThread(ctx context.Context, userID, threadID uin
 			return ErrForbidden
 		}
 		boardSlug = t.Board.Slug
-		reason := fmt.Sprintf("删除未结悬赏主题《%s》退还铜币", t.Title)
+		reason := fmt.Sprintf("删除未结悬赏主题《%s》退还酷币", t.Title)
 		return softDeleteThreadTx(tx, &t, reason, now)
 	})
 	if err != nil {
@@ -1002,12 +1008,12 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 		var notifyContent string
 		if t.BountyCoins > 0 {
 			updates["bounty_paid"] = true
-			if _, err := adjustCoinsTx(tx, r.UserID, int(t.BountyCoins), "bounty_win", &t.ID, fmt.Sprintf("回答被采纳获得《%s》悬赏铜币", t.Title), now); err != nil {
+			if _, err := adjustCoinsTx(tx, r.UserID, int(t.BountyCoins), "bounty_win", &t.ID, fmt.Sprintf("回答被采纳获得《%s》悬赏酷币", t.Title), now); err != nil {
 				return err
 			}
 			_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, cfg.BountyAcceptRep, 0, now)
 			rewarded = true
-			notifyContent = fmt.Sprintf("恭喜！你的回答被采纳为最佳答案，已自动发放 %d 悬赏铜币与 +%d 威望。", t.BountyCoins, cfg.BountyAcceptRep)
+			notifyContent = fmt.Sprintf("恭喜！你的回答被采纳为最佳答案，已自动发放 %d 悬赏酷币与 +%d 威望。", t.BountyCoins, cfg.BountyAcceptRep)
 		} else {
 			// Normal thread: award configured coins & reputation only once per thread
 			var already int64
@@ -1023,7 +1029,7 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 				}
 				rewarded = true
 			}
-			notifyContent = fmt.Sprintf("感谢你的热心解答，该回复已置顶高亮展示（首次采纳奖励 +%d 铜币、+%d 威望）。", cfg.AcceptAnswerCoins, cfg.AcceptAnswerRep)
+			notifyContent = fmt.Sprintf("感谢你的热心解答，该回复已置顶高亮展示（首次采纳奖励 +%d 酷币、+%d 威望）。", cfg.AcceptAnswerCoins, cfg.AcceptAnswerRep)
 		}
 
 		if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(updates).Error; err != nil {

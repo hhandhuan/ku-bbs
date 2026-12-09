@@ -43,6 +43,7 @@ func registerAdminAPIRoutes(api *gin.RouterGroup, rbacSvc *service.RBACService, 
 	adminAPI := api.Group("/admin")
 	{
 		adminAPI.PUT("/users/:id/status", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIUpdateUserStatus)
+		adminAPI.PUT("/users/:id/username", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIUpdateUsername)
 		adminAPI.PUT("/users/:id/password", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIResetUserPassword)
 		adminAPI.POST("/users/:id/coins", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIAdjustUserCoins)
 		adminAPI.PUT("/users/:id/roles", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APISetUserRoles)

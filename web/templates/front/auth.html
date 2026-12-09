@@ -31,6 +31,12 @@
           </form>
 
           <form id="pageRegisterForm" class="d-none" data-redirect="{{ .Redirect }}" data-reg-coins="{{ .SiteConfig.RegisterCoins }}">
+            {{ if not .SiteConfig.AllowRegister }}
+            <div class="alert alert-warning small py-2 mb-3">
+              <i class="bi bi-exclamation-circle me-1"></i>当前社区已暂停新用户注册，如有疑问请联系管理员。
+            </div>
+            {{ end }}
+            <fieldset {{ if not .SiteConfig.AllowRegister }}disabled{{ end }}>
             <div class="mb-3">
               <label for="regName" class="form-label small fw-medium mb-1">社区昵称（2~16字）</label>
               <input type="text" id="regName" class="form-control" minlength="2" maxlength="16" required>
@@ -51,12 +57,8 @@
                 <img id="regCaptchaImg" src="" alt="验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="reg" title="点击刷新验证码">
               </div>
             </div>
-            {{ if not .SiteConfig.AllowRegister }}
-            <div class="alert alert-warning small py-2 mb-3">
-              <i class="bi bi-exclamation-circle me-1"></i>当前社区已暂停新用户注册，如有疑问请联系管理员。
-            </div>
-            {{ end }}
-            <button type="submit" class="btn forum-btn-primary w-100" {{ if not .SiteConfig.AllowRegister }}disabled{{ end }}>{{ if gt .SiteConfig.RegisterCoins 0 }}注册并赠送 {{ .SiteConfig.RegisterCoins }} 铜币{{ else }}立即注册{{ end }}</button>
+            <button type="submit" class="btn forum-btn-primary w-100">{{ if gt .SiteConfig.RegisterCoins 0 }}注册并赠送 {{ .SiteConfig.RegisterCoins }} 酷币{{ else }}立即注册{{ end }}</button>
+            </fieldset>
           </form>
         </div>
       </div>

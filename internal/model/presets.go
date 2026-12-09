@@ -17,12 +17,12 @@ type DefaultSiteIcon struct {
 }
 
 var DefaultSiteIcons = []DefaultSiteIcon{
-	{Path: "/static/icons/site-1.svg", Label: "对话"},
-	{Path: "/static/icons/site-2.svg", Label: "棱镜"},
-	{Path: "/static/icons/site-3.svg", Label: "山野"},
-	{Path: "/static/icons/site-4.svg", Label: "终端"},
-	{Path: "/static/icons/site-5.svg", Label: "书页"},
-	{Path: "/static/icons/site-6.svg", Label: "星球"},
+	{Path: "/static/icons/site-1.svg", Label: "暖纸青绿"},
+	{Path: "/static/icons/site-2.svg", Label: "现代晴蓝"},
+	{Path: "/static/icons/site-3.svg", Label: "陶土琥珀"},
+	{Path: "/static/icons/site-4.svg", Label: "竹影护眼"},
+	{Path: "/static/icons/site-5.svg", Label: "羊皮书卷"},
+	{Path: "/static/icons/site-6.svg", Label: "烟岚雾蓝"},
 }
 
 type BoardIconOption struct {

@@ -41,8 +41,8 @@
           </div>
         </div>
       </div>
-      <div class="d-flex align-items-center gap-2 flex-shrink-0">
-        <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
+      <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+        <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-ghost border-primary text-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
           {{ if .Board.Followed }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注版块{{ end }}
         </button>
         {{ if .Board.CanViewerPost }}
@@ -66,15 +66,25 @@
             <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=hot">热议</a></li>
           </ul>
           <form action="/b/{{ .Board.Slug }}" method="get" class="pe-2 pb-1">
-            <input type="search" name="q" value="{{ .BoardQuery }}" class="form-control form-control-sm" placeholder="版内搜索..." style="width:160px;">
+            {{ if and .Filter (ne .Filter "all") }}<input type="hidden" name="filter" value="{{ .Filter }}">{{ end }}
+            <input type="search" name="q" value="{{ .BoardQuery }}" class="form-control form-control-sm" placeholder="版内搜索..." aria-label="版内搜索" style="width:160px;max-width:100%;">
           </form>
         </div>
+        {{ if .BoardQuery }}
+        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center small" style="background:var(--f-surface-subtle);">
+          <span>版内搜索「<strong>{{ .BoardQuery }}</strong>」找到 <strong>{{ .TotalThreads }}</strong> 条主题</span>
+          <a href="/b/{{ .Board.Slug }}{{ if and .Filter (ne .Filter "all") }}?filter={{ .Filter }}{{ end }}" class="text-primary text-decoration-none">清除搜索</a>
+        </div>
+        {{ end }}
         <div>
           {{ if .Threads }}
             {{ range .Threads }}{{ template "thread_row.html" . }}{{ end }}
           {{ else }}
-          <div class="text-center py-5 text-muted small">
-            本版块暂无主题{{ if .Board.CanViewerPost }}，<a href="/new?board={{ .Board.Slug }}" class="text-primary">来发第一帖</a>{{ end }}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+            <div class="small">
+              {{ if .BoardQuery }}未找到包含「{{ .BoardQuery }}」的主题{{ else }}本版块暂无主题{{ if .Board.CanViewerPost }}，<a href="/new?board={{ .Board.Slug }}" class="text-primary">来发第一帖</a>{{ end }}{{ end }}
+            </div>
           </div>
           {{ end }}
         </div>

@@ -312,10 +312,46 @@ func (s *AdminService) ResetUserPassword(ctx context.Context, operator *model.Us
 	return nil
 }
 
-// AdjustUserCoins 在事务中调整指定用户的铜币余额（单次范围 -10000 ~ +10000）并记录审计日志。
+// UpdateUsername 由管理员修改指定用户的用户名，校验长度与唯一性并写入审计日志。
+func (s *AdminService) UpdateUsername(ctx context.Context, operator *model.User, targetID uint64, newUsername, ip string) error {
+	newUsername = strings.TrimSpace(newUsername)
+	runeLen := len([]rune(newUsername))
+	if runeLen < model.UsernameMinRunes || runeLen > model.UsernameMaxRunes {
+		return fmt.Errorf("%w: 用户名需 %d~%d 字", ErrInvalidInput, model.UsernameMinRunes, model.UsernameMaxRunes)
+	}
+	var target model.User
+	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
+		return ErrNotFound
+	}
+	if target.IsAdmin && (operator == nil || !operator.IsAdmin) {
+		return fmt.Errorf("%w: 仅超级管理员可修改超级管理员用户名", ErrForbidden)
+	}
+	if target.Username == newUsername {
+		return fmt.Errorf("%w: 新用户名与当前用户名相同", ErrInvalidInput)
+	}
+	var exists int64
+	if err := s.db.WithContext(ctx).Model(&model.User{}).
+		Where("username = ? AND id <> ?", newUsername, targetID).Count(&exists).Error; err != nil {
+		return err
+	}
+	if exists > 0 {
+		return fmt.Errorf("%w: 该用户名已被其他成员占用", ErrConflict)
+	}
+	if err := s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", targetID).Updates(map[string]any{
+		"username":   newUsername,
+		"updated_at": time.Now(),
+	}).Error; err != nil {
+		return err
+	}
+	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.username", "user", &targetID,
+		fmt.Sprintf("将用户 #%d 的用户名由「%s」修改为「%s」", targetID, target.Username, newUsername), ip)
+	return nil
+}
+
+// AdjustUserCoins 在事务中调整指定用户的酷币余额（单次范围 -10000 ~ +10000）并记录审计日志。
 func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User, targetID uint64, delta int, reason, ip string) (uint, error) {
 	if delta == 0 || delta > model.MaxAdminCoinDelta || delta < -model.MaxAdminCoinDelta {
-		return 0, fmt.Errorf("%w: 单次铜币调整范围为 -%d ~ +%d", ErrInvalidInput, model.MaxAdminCoinDelta, model.MaxAdminCoinDelta)
+		return 0, fmt.Errorf("%w: 单次酷币调整范围为 -%d ~ +%d", ErrInvalidInput, model.MaxAdminCoinDelta, model.MaxAdminCoinDelta)
 	}
 	var target model.User
 	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
@@ -323,7 +359,7 @@ func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		reason = "管理员后台调整铜币"
+		reason = "管理员后台调整酷币"
 	}
 	var balance uint
 	now := time.Now()
@@ -336,7 +372,7 @@ func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User
 		return 0, err
 	}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.coins", "user", &targetID,
-		fmt.Sprintf("调整用户「%s」铜币 %+d（原因：%s），余额 %d", target.Username, delta, reason, balance), ip)
+		fmt.Sprintf("调整用户「%s」酷币 %+d（原因：%s），余额 %d", target.Username, delta, reason, balance), ip)
 	return balance, nil
 }
 

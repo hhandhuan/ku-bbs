@@ -70,7 +70,7 @@
             </div>
           </td>
           <td class="text-nowrap forum-num">
-            <div><span class="fw-semibold text-warning">{{ .Coins }}</span> <span class="text-muted">铜币</span></div>
+            <div><span class="fw-semibold text-warning">{{ .Coins }}</span> <span class="text-muted">酷币</span></div>
             <div class="text-muted" style="font-size:11px;">LV{{ .Level }} · {{ .Reputation }} 威望</div>
           </td>
           <td>
@@ -110,6 +110,7 @@
               {{ end }}
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-adjust-coins" data-user-id="{{ .ID }}" data-username="{{ .Username }}" data-coins="{{ .Coins }}">调币</button>
               {{ if or (not .IsAdmin) (and $.CurrentUser $.CurrentUser.IsAdmin) }}
+              <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-rename-user" data-user-id="{{ .ID }}" data-username="{{ .Username }}">改名</button>
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-reset-user-pwd" data-user-id="{{ .ID }}" data-username="{{ .Username }}">改密</button>
               {{ end }}
               {{ if and (not .IsAdmin) (or (not $.CurrentUser) (ne $.CurrentUser.ID .ID)) }}
@@ -187,12 +188,12 @@
   </div>
 </div>
 
-<!-- 弹窗 2：调整用户铜币 -->
+<!-- 弹窗 2：调整用户酷币 -->
 <div class="modal fade" id="adminCoinModal" tabindex="-1" aria-labelledby="adminCoinModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content forum-modal">
       <div class="modal-header py-2">
-        <h6 class="modal-title fw-bold" id="adminCoinModalTitle"><i class="bi bi-coin text-warning me-1"></i>调整用户铜币</h6>
+        <h6 class="modal-title fw-bold" id="adminCoinModalTitle"><i class="bi bi-coin text-warning me-1"></i>调整用户酷币</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
       </div>
       <form id="adminCoinForm">
@@ -213,7 +214,7 @@
             </div>
           </div>
           <div class="mb-1">
-            <label for="coinReasonInput" class="form-label small fw-medium mb-1">调整原因（将写入铜币流水与审计日志）</label>
+            <label for="coinReasonInput" class="form-label small fw-medium mb-1">调整原因（将写入酷币流水与审计日志）</label>
             <input type="text" id="coinReasonInput" class="form-control form-control-sm" value="管理员活动奖励" maxlength="100" required>
           </div>
         </div>
@@ -252,6 +253,34 @@
         <div class="modal-footer py-2">
           <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
           <button type="submit" class="btn btn-sm forum-btn-primary">确认重置密码</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 4：修改用户名 -->
+<div class="modal fade" id="adminRenameUserModal" tabindex="-1" aria-labelledby="adminRenameUserModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="adminRenameUserModalTitle"><i class="bi bi-pencil-square text-primary me-1"></i>修改用户名</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <form id="adminRenameUserForm">
+        <input type="hidden" id="renameTargetUserId">
+        <div class="modal-body">
+          <div class="small text-muted mb-3">
+            当前用户名：<strong id="renameTargetUsername" class="text-body"></strong> · 修改后个人主页链接 <code>/u/新用户名</code> 将同步生效，操作将写入审计日志。
+          </div>
+          <div class="mb-2">
+            <label for="renameUsernameInput" class="form-label small fw-medium mb-1">新用户名（2 ~ 16 字，不可与他人重复）</label>
+            <input type="text" id="renameUsernameInput" class="form-control form-control-sm" minlength="2" maxlength="16" placeholder="请输入新用户名" required>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm forum-btn-ghost" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-sm forum-btn-primary">确认修改</button>
         </div>
       </form>
     </div>

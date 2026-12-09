@@ -39,7 +39,7 @@ const (
 	DefaultReplyTipCoins = 5
 	MaxReplyTipCoins     = 50
 
-	// 帖内付费解锁隐藏内容铜币边界
+	// 帖内付费解锁隐藏内容酷币边界
 	MinHiddenUnlockCoins     = 1
 	MaxHiddenUnlockCoins     = 200
 	DefaultHiddenUnlockCoins = 10
@@ -53,7 +53,7 @@ const (
 	MaxBoardPostDays       = 365
 )
 
-// AllowedBountyTiers 悬赏问答允许选择的托管铜币档位。
+// AllowedBountyTiers 悬赏问答允许选择的托管酷币档位。
 var AllowedBountyTiers = []uint{0, 20, 50, 100}
 
 // IsValidBountyTier 判断给定悬赏金额是否在系统允许的档位中。
@@ -66,7 +66,7 @@ func IsValidBountyTier(coins uint) bool {
 	return false
 }
 
-// AllowedThreadTipTiers 主题打赏允许选择的铜币档位。
+// AllowedThreadTipTiers 主题打赏允许选择的酷币档位。
 var AllowedThreadTipTiers = []int{5, 10, 20}
 
 // IsValidThreadTipTier 判断给定主题打赏金额是否在允许档位中。

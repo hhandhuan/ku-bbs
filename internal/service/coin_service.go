@@ -17,7 +17,7 @@ type CoinService struct {
 	siteSvc *SiteService
 }
 
-// NewCoinService 创建并返回铜币、签到与商城服务实例。
+// NewCoinService 创建并返回酷币、签到与商城服务实例。
 func NewCoinService(db *gorm.DB, rdb *redis.Client, siteSvc *SiteService) *CoinService {
 	return &CoinService{db: db, rdb: rdb, siteSvc: siteSvc}
 }
@@ -62,7 +62,7 @@ func (s *CoinService) CheckinStatus(ctx context.Context, userID uint64) (bool, i
 	return checkedIn, count, streak
 }
 
-// CheckIn 处理用户每日签到，通过 Redis Bitmap 防重，在事务中发放铜币、连签奖励与威望。
+// CheckIn 处理用户每日签到，通过 Redis Bitmap 防重，在事务中发放酷币、连签奖励与威望。
 func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, int, int, error) {
 	key := checkinBitmapKeyFor(time.Now())
 	prev, err := s.rdb.SetBit(ctx, key, int64(userID), 1).Result()
@@ -129,7 +129,7 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 	return count, balance, streak, bonus, nil
 }
 
-// UnlockThreadContent 校验主题付费隐藏块价格后，在事务中扣除购买者铜币、记录解锁凭据并全额转入作者账户。
+// UnlockThreadContent 校验主题付费隐藏块价格后，在事务中扣除购买者酷币、记录解锁凭据并全额转入作者账户。
 func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID uint64) (uint, uint, error) {
 	now := time.Now()
 	var balance, price uint
@@ -142,7 +142,7 @@ func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID
 		}
 		price = ExtractThreadUnlockPrice(t.ContentMD)
 		if price == 0 {
-			return fmt.Errorf("%w: 该主题不含需铜币解锁的隐藏内容", ErrInvalidInput)
+			return fmt.Errorf("%w: 该主题不含需酷币解锁的隐藏内容", ErrInvalidInput)
 		}
 		if t.UserID == buyerID {
 			return fmt.Errorf("%w: 作者本人可直接查看，无需重复解锁", ErrInvalidInput)
@@ -182,7 +182,7 @@ func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID
 			UserID:    authorID,
 			ActorID:   &buyerID,
 			Type:      "tip",
-			Title:     fmt.Sprintf("%s 支付 %d 铜币解锁了你的主题《%s》隐藏内容", buyer.Username, price, t.Title),
+			Title:     fmt.Sprintf("%s 支付 %d 酷币解锁了你的主题《%s》隐藏内容", buyer.Username, price, t.Title),
 			Link:      fmt.Sprintf("/t/%d", t.ID),
 			IsRead:    false,
 			CreatedAt: now,
@@ -194,10 +194,10 @@ func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID
 	return balance, price, err
 }
 
-// TipThread 在事务中完成主题打赏的铜币转账、主题累计打赏统计更新及站内通知发送。
+// TipThread 在事务中完成主题打赏的酷币转账、主题累计打赏统计更新及站内通知发送。
 func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, amount int) (uint, uint, error) {
 	if !model.IsValidThreadTipTier(amount) {
-		return 0, 0, fmt.Errorf("%w: 打赏金额仅支持 5 / 10 / 20 铜币", ErrInvalidInput)
+		return 0, 0, fmt.Errorf("%w: 打赏金额仅支持 5 / 10 / 20 酷币", ErrInvalidInput)
 	}
 	now := time.Now()
 	var totalTips, balance uint
@@ -235,7 +235,7 @@ func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, 
 			UserID:    t.UserID,
 			ActorID:   &senderID,
 			Type:      "tip",
-			Title:     fmt.Sprintf("%s 打赏了你的主题《%s》%d 铜币", actor.Username, t.Title, amount),
+			Title:     fmt.Sprintf("%s 打赏了你的主题《%s》%d 酷币", actor.Username, t.Title, amount),
 			Link:      fmt.Sprintf("/t/%d", t.ID),
 			IsRead:    false,
 			CreatedAt: now,
@@ -247,10 +247,10 @@ func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, 
 	return totalTips, balance, err
 }
 
-// TipReply 在事务中完成回复打赏的铜币转账、回复累计打赏统计更新及站内通知发送。
+// TipReply 在事务中完成回复打赏的酷币转账、回复累计打赏统计更新及站内通知发送。
 func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, amount int) (uint, uint, error) {
 	if amount <= 0 || amount > model.MaxReplyTipCoins {
-		return 0, 0, fmt.Errorf("%w: 单次回复打赏金额需在 1~%d 铜币之间", ErrInvalidInput, model.MaxReplyTipCoins)
+		return 0, 0, fmt.Errorf("%w: 单次回复打赏金额需在 1~%d 酷币之间", ErrInvalidInput, model.MaxReplyTipCoins)
 	}
 	now := time.Now()
 	var totalTips, balance uint
@@ -288,7 +288,7 @@ func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, am
 			UserID:    r.UserID,
 			ActorID:   &senderID,
 			Type:      "tip",
-			Title:     fmt.Sprintf("%s 打赏了你的 #%d 楼回复 %d 铜币", actor.Username, r.FloorNum, amount),
+			Title:     fmt.Sprintf("%s 打赏了你的 #%d 楼回复 %d 酷币", actor.Username, r.FloorNum, amount),
 			Link:      fmt.Sprintf("/t/%d#floor-%d", r.ThreadID, r.FloorNum),
 			IsRead:    false,
 			CreatedAt: now,
@@ -300,7 +300,7 @@ func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, am
 	return totalTips, balance, err
 }
 
-// CoinSummary 汇总用户的铜币历史累计收支与当月收支统计。
+// CoinSummary 汇总用户的酷币历史累计收支与当月收支统计。
 type CoinSummary struct {
 	TotalIncome  int64
 	TotalExpense int64
@@ -309,7 +309,7 @@ type CoinSummary struct {
 	TotalCount   int64
 }
 
-// GetCoinSummary 统计用户的历史及本月铜币收支总额与流水笔数。
+// GetCoinSummary 统计用户的历史及本月酷币收支总额与流水笔数。
 func (s *CoinService) GetCoinSummary(ctx context.Context, userID uint64) CoinSummary {
 	var res CoinSummary
 	if userID == 0 {
@@ -331,7 +331,7 @@ func (s *CoinService) GetCoinSummary(ctx context.Context, userID uint64) CoinSum
 	return res
 }
 
-// ListCoinLogs 按收支方向分页查询用户的铜币变动流水记录及总条数。
+// ListCoinLogs 按收支方向分页查询用户的酷币变动流水记录及总条数。
 func (s *CoinService) ListCoinLogs(ctx context.Context, userID uint64, flow string, page, pageSize int) ([]model.CoinLog, int64) {
 	if page < 1 {
 		page = 1

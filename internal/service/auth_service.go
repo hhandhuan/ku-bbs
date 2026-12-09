@@ -36,7 +36,7 @@ func NewAuthService(db *gorm.DB, rdb *redis.Client, ttlHours int, siteSvc *SiteS
 	}
 }
 
-// Register 校验注册配置与邀请码，在事务中创建新用户、发放初始铜币并建立登录会话。
+// Register 校验注册配置与邀请码，在事务中创建新用户、发放初始酷币并建立登录会话。
 func (s *AuthService) Register(ctx context.Context, username, email, password string) (*model.User, string, error) {
 	username = strings.TrimSpace(username)
 	email = strings.TrimSpace(strings.ToLower(email))
@@ -100,7 +100,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password st
 				Delta:        int(initCoins),
 				BalanceAfter: initCoins,
 				BizType:      "register",
-				Reason:       "新会员注册赠送铜币",
+				Reason:       "新会员注册赠送酷币",
 				CreatedAt:    now,
 			}).Error
 		}
@@ -337,7 +337,7 @@ func (s *AuthService) GetFollowStatus(ctx context.Context, viewerID, targetID ui
 	return
 }
 
-// GetActiveUsers 按社区威望与铜币降序查询活跃用户列表。
+// GetActiveUsers 按社区威望与酷币降序查询活跃用户列表。
 func (s *AuthService) GetActiveUsers(ctx context.Context, limit int) ([]model.User, error) {
 	var users []model.User
 	err := s.db.WithContext(ctx).

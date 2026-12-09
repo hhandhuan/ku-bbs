@@ -120,7 +120,28 @@ func (h *Handler) APIResetUserPassword(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"ok": true})
 }
 
-// APIAdjustUserCoins 处理手动调整指定用户铜币余额的后台接口请求。
+// APIUpdateUsername 处理管理员修改指定用户名的后台接口请求。
+func (h *Handler) APIUpdateUsername(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	var req struct {
+		Username string `json:"username" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	if err := h.adminSvc.UpdateUsername(c.Request.Context(), middleware.CurrentUser(c), id, req.Username, c.ClientIP()); err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"ok": true})
+}
+
+// APIAdjustUserCoins 处理手动调整指定用户酷币余额的后台接口请求。
 func (h *Handler) APIAdjustUserCoins(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

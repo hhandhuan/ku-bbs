@@ -43,7 +43,7 @@
               <span class="fw-medium forum-num">{{ formatDate .ProfileUser.CreatedAt }}</span>
             </div>
             <div class="forum-settings-meta-row">
-              <span class="text-muted">可用铜币</span>
+              <span class="text-muted">可用酷币</span>
               <a href="/coins" class="fw-semibold text-warning text-decoration-none forum-num">{{ .ProfileUser.Coins }} <i class="bi bi-chevron-right small"></i></a>
             </div>
           </div>
@@ -162,7 +162,7 @@
             <label class="form-label small fw-semibold mb-2">默认头像（免费）</label>
             <div class="row g-2" id="avatarPickerGrid">
               {{ range .DefaultAvatars }}
-              <div class="col-3">
+              <div class="col-4 col-sm-3">
                 <button type="button" class="forum-avatar-pick w-100 {{ if eq .Path $.ProfileUser.AvatarURL }}active{{ end }}" data-avatar="{{ .Path }}">
                   <span class="forum-avatar-pick-check"><i class="bi bi-check-circle-fill"></i></span>
                   <img src="{{ .Path }}" alt="{{ .Label }}" class="forum-avatar forum-avatar-img mx-auto mb-1">

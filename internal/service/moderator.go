@@ -43,6 +43,36 @@ func attachBoardModerators(ctx context.Context, db *gorm.DB, boards []model.Boar
 	}
 }
 
+// GetBoardModeratorIDs 返回指定版块当前所有版主的用户 ID 集合。
+func (s *ForumService) GetBoardModeratorIDs(ctx context.Context, boardID uint64) map[uint64]bool {
+	res := make(map[uint64]bool)
+	if s.db == nil || boardID == 0 {
+		return res
+	}
+	var ids []uint64
+	_ = s.db.WithContext(ctx).Model(&model.BoardModerator{}).
+		Where("board_id = ?", boardID).
+		Pluck("user_id", &ids).Error
+	for _, id := range ids {
+		res[id] = true
+	}
+	return res
+}
+
+// ListUserModeratedBoards 返回指定用户担任版主的版块列表（按排序升序）。
+func (s *ForumService) ListUserModeratedBoards(ctx context.Context, userID uint64) []model.Board {
+	if s.db == nil || userID == 0 {
+		return nil
+	}
+	var boards []model.Board
+	_ = s.db.WithContext(ctx).
+		Joins("JOIN board_moderators bm ON bm.board_id = boards.id").
+		Where("bm.user_id = ? AND boards.is_hidden = 0", userID).
+		Order("boards.sort_order ASC, boards.id ASC").
+		Find(&boards).Error
+	return boards
+}
+
 // parseModeratorUsernames 解析逗号/空格分隔的版主用户名列表并去重（单版块最多 8 名版主）。
 func parseModeratorUsernames(raw string) []string {
 	parts := strings.FieldsFunc(raw, func(r rune) bool {
@@ -231,7 +261,7 @@ func executeThreadModeration(
 	case "delete":
 		detail = fmt.Sprintf("删除主题《%s》", t.Title)
 		if err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			reason := fmt.Sprintf("版务删除未结悬赏主题《%s》退还铜币", t.Title)
+			reason := fmt.Sprintf("版务删除未结悬赏主题《%s》退还酷币", t.Title)
 			return softDeleteThreadTx(tx, t, reason, now)
 		}); err != nil {
 			return "", err

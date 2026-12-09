@@ -23,8 +23,9 @@
 
     {{ if eq .ActiveTab "messages" }}
     <div class="row g-0" style="min-height:420px;">
-      <div class="col-md-4 border-end">
+      <div class="col-md-4 forum-dm-sidebar">
         <div class="p-2 border-bottom small fw-semibold text-muted">会话列表</div>
+        <div class="forum-dm-list">
         {{ range .Conversations }}
         <a href="/notifications?tab=messages&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
           <img src="{{ .Peer.AvatarURL }}" alt="{{ .Peer.Username }}" class="forum-mini-avatar forum-avatar-img">
@@ -37,8 +38,12 @@
           </div>
         </a>
         {{ else }}
-        <div class="p-3 small text-muted">暂无历史会话</div>
+        <div class="p-4 text-center text-muted">
+          <i class="bi bi-chat-dots fs-3 d-block mb-1 opacity-50"></i>
+          <div class="small">暂无历史会话</div>
+        </div>
         {{ end }}
+        </div>
       </div>
       <div class="col-md-8 d-flex flex-column">
         {{ if .ActivePeer }}

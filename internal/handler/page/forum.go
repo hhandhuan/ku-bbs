@@ -267,6 +267,7 @@ func (h *Handler) Thread(c *gin.Context) {
 		data["AllBoards"] = allBoards
 	}
 	data["Thread"] = thread
+	data["BoardModIDs"] = h.forumSvc.GetBoardModeratorIDs(ctx, thread.BoardID)
 	data["AcceptedReply"] = h.forumSvc.GetAcceptedReply(ctx, thread.AcceptedReplyID)
 	data["Poll"] = h.forumSvc.GetThreadPoll(ctx, thread.ID, viewerID)
 	data["Replies"] = replies
@@ -369,6 +370,7 @@ func (h *Handler) EditPost(c *gin.Context) {
 	data := h.BaseData(c, "编辑主题", "home")
 	data["Boards"] = boards
 	data["Thread"] = thread
+	data["BoardModIDs"] = h.forumSvc.GetBoardModeratorIDs(ctx, thread.BoardID)
 	data["TagsStr"] = strings.Join(thread.ParseTags(), ", ")
 	data["IsEdit"] = true
 	c.HTML(http.StatusOK, "front/new_post.html", data)

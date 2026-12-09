@@ -91,7 +91,7 @@
             </button>
             {{ if not .IsEdit }}
             <button type="button" class="forum-post-extra-pill js-toggle-post-extra" data-extra="bounty">
-              <i class="bi bi-coin"></i><span id="postExtraBountyLabel">铜币悬赏</span>
+              <i class="bi bi-coin"></i><span id="postExtraBountyLabel">酷币悬赏</span>
             </button>
             <button type="button" class="forum-post-extra-pill js-toggle-post-extra" data-extra="poll">
               <i class="bi bi-bar-chart"></i><span id="postExtraPollLabel">附加投票</span>
@@ -108,19 +108,19 @@
           </div>
 
           {{ if not .IsEdit }}
-          <!-- 附加面板 2：铜币悬赏 -->
+          <!-- 附加面板 2：酷币悬赏 -->
           <div id="postExtraPanel-bounty" class="forum-post-extra-box mb-3 d-none">
             <div class="row g-2 align-items-center">
               <div class="col-sm-5">
-                <select id="editorBounty" class="form-select form-select-sm" aria-label="铜币悬赏额度">
+                <select id="editorBounty" class="form-select form-select-sm" aria-label="酷币悬赏额度">
                   <option value="0" selected>不设悬赏（普通主题）</option>
-                  <option value="20">悬赏 20 铜币</option>
-                  <option value="50">悬赏 50 铜币</option>
-                  <option value="100">悬赏 100 铜币</option>
+                  <option value="20">悬赏 20 酷币</option>
+                  <option value="50">悬赏 50 酷币</option>
+                  <option value="100">悬赏 100 酷币</option>
                 </select>
               </div>
               <div class="col-sm-7 small text-muted">
-                可用余额 <strong class="text-warning forum-num">{{ .CurrentUser.Coins }}</strong> 铜币 · 采纳最佳答案后自动发放，删帖未采纳自动退还。
+                可用余额 <strong class="text-warning forum-num">{{ .CurrentUser.Coins }}</strong> 酷币 · 采纳最佳答案后自动发放，删帖未采纳自动退还。
               </div>
             </div>
           </div>
@@ -162,7 +162,7 @@
           {{ end }}
 
           <div class="d-flex justify-content-between align-items-center pt-1">
-            <a href="/" class="btn btn-sm forum-btn-ghost">取消</a>
+            <a href="{{ if .IsEdit }}/t/{{ .Thread.ID }}{{ else }}/{{ end }}" class="btn btn-sm forum-btn-ghost">取消</a>
             <div class="d-flex align-items-center gap-2">
               <span class="text-muted d-none d-sm-inline" style="font-size:12px;">Ctrl + Enter 发布</span>
               <button type="submit" class="btn btn-sm forum-btn-primary px-4">{{ if .IsEdit }}保存修改{{ else }}发布主题{{ if gt .SiteConfig.PostCoins 0 }} (+{{ .SiteConfig.PostCoins }} 币){{ end }}{{ end }}</button>

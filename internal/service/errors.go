@@ -19,7 +19,7 @@ var (
 	ErrNotFound          = errors.New("资源不存在")
 	ErrForbidden         = errors.New("无权限执行此操作")
 	ErrConflict          = errors.New("操作冲突或已存在")
-	ErrInsufficientCoins = errors.New("铜币余额不足")
+	ErrInsufficientCoins = errors.New("酷币余额不足")
 	ErrInvalidInput      = errors.New("输入参数不合法")
 )
 
@@ -90,7 +90,7 @@ func invalidateUnreadCache(ctx context.Context, rdb *redis.Client, userID uint64
 	_ = rdb.Del(ctx, fmt.Sprintf("kubbs:unread:%d:v%d", userID, ver), fmt.Sprintf("kubbs:unread:%d", userID)).Err()
 }
 
-// adjustCoinsTx 在已有数据库事务中原子增减用户铜币余额并写入不可变的铜币流水记录。
+// adjustCoinsTx 在已有数据库事务中原子增减用户酷币余额并写入不可变的酷币流水记录。
 func adjustCoinsTx(tx *gorm.DB, userID uint64, delta int, bizType string, bizID *uint64, reason string, now time.Time) (uint, error) {
 	if delta < 0 {
 		cost := uint(-delta)

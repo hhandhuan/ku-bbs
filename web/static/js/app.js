@@ -137,16 +137,16 @@
     try {
       const data = await apiFetch("/api/v1/checkin", "POST");
       btn.disabled = true;
-      btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 铜币)`;
+      btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 酷币)`;
       const hint = document.getElementById("checkinHint");
       if (hint) {
         const streakPart = data.streak ? ` · 已连签 <strong>${data.streak}</strong> 天` : "";
-        hint.innerHTML = `今日已有 <strong>${data.checkin_count}</strong> 人打卡${streakPart} · 余额 ${data.balance} 铜币`;
+        hint.innerHTML = `今日已有 <strong>${data.checkin_count}</strong> 人打卡${streakPart} · 余额 ${data.balance} 酷币`;
       }
       if (data.bonus > 0) {
-        showToast(`连续签到 ${data.streak} 天！获得 +${reward} 铜币及额外连签奖励 +${data.bonus} 铜币`, "success");
+        showToast(`连续签到 ${data.streak} 天！获得 +${reward} 酷币及额外连签奖励 +${data.bonus} 酷币`, "success");
       } else {
-        showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 铜币`, "success");
+        showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 酷币`, "success");
       }
     } catch {
       // handled
@@ -232,7 +232,7 @@
           toggleBtn.classList.toggle("is-tipped", data.tips_total > 0);
           bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
         }
-        showToast(`已打赏楼主 +${amount} 铜币，剩余 ${data.balance} 铜币`, "success");
+        showToast(`已打赏楼主 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
         // handled
       }
@@ -247,15 +247,15 @@
       const coins = Number(unlockBtn.dataset.coins || 10);
       const ok = await showConfirmModal({
         title: "解锁隐藏内容",
-        message: `确认支付 ${coins} 铜币解锁本帖隐藏内容吗？支付的铜币将全额转入作者账户。`,
-        confirmText: `支付 ${coins} 铜币解锁`,
+        message: `确认支付 ${coins} 酷币解锁本帖隐藏内容吗？支付的酷币将全额转入作者账户。`,
+        confirmText: `支付 ${coins} 酷币解锁`,
         danger: false,
       });
       if (!ok) return;
       unlockBtn.disabled = true;
       try {
         const data = await apiFetch(`/api/v1/threads/${threadId}/unlock`, "POST");
-        flashTip(`解锁成功！已扣除 ${data.spent} 铜币，剩余 ${data.balance} 铜币`, "success");
+        flashTip(`解锁成功！已扣除 ${data.spent} 酷币，剩余 ${data.balance} 酷币`, "success");
         window.location.reload();
       } catch {
         unlockBtn.disabled = false;
@@ -381,7 +381,7 @@
         if (toggleBtn) {
           bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
         }
-        showToast(`已打赏该楼层 +${amount} 铜币，剩余 ${data.balance} 铜币`, "success");
+        showToast(`已打赏该楼层 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
         // handled
       } finally {
@@ -477,7 +477,7 @@
     }
   });
 
-  // 发帖页折叠式附加项（标签 / 铜币悬赏 / 附加投票）
+  // 发帖页折叠式附加项（标签 / 酷币悬赏 / 附加投票）
   (() => {
     const syncPostExtraPills = () => {
       const tagsVal = document.getElementById("editorTags")?.value.trim() || "";
@@ -497,7 +497,7 @@
       if (bountyBtn && bountyPanel) {
         const open = !bountyPanel.classList.contains("d-none");
         bountyBtn.classList.toggle("active", open || bountyVal > 0);
-        if (bountyLbl) bountyLbl.textContent = bountyVal > 0 ? `悬赏 ${bountyVal} 币` : "铜币悬赏";
+        if (bountyLbl) bountyLbl.textContent = bountyVal > 0 ? `悬赏 ${bountyVal} 币` : "酷币悬赏";
       }
 
       const pollChk = document.getElementById("togglePollBuilder");
@@ -1050,7 +1050,7 @@
         captcha_id: document.getElementById("regCaptchaId").value,
         captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
       });
-      const coinNote = regCoins > 0 ? `！已赠送 ${regCoins} 铜币` : "！";
+      const coinNote = regCoins > 0 ? `！已赠送 ${regCoins} 酷币` : "！";
       flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}${coinNote}`, "success");
       window.location.href = redirect;
     } catch {
@@ -2006,15 +2006,104 @@
   }
   highlightCodeBlocks(document);
 
-  // Image lightbox, own thread/reply edit/delete, best answer, recycle bin & friend links
+  // 自适应智能图片画廊：将连续出现的 2 张及以上纯图片归组为宫格，不破坏图文混排
+  function isImageOnlyParagraph(el) {
+    if (!el || el.tagName !== "P") return false;
+    let hasImg = false;
+    for (const node of el.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.textContent.trim() !== "") return false;
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.tagName === "IMG") {
+          hasImg = true;
+        } else if (node.tagName !== "BR") {
+          return false;
+        }
+      }
+    }
+    return hasImg;
+  }
+
+  function enhanceImageGalleries(root) {
+    (root || document).querySelectorAll(".forum-post-content").forEach((container) => {
+      const children = Array.from(container.children);
+      let i = 0;
+      while (i < children.length) {
+        if (!isImageOnlyParagraph(children[i])) {
+          i++;
+          continue;
+        }
+        const run = [children[i]];
+        let j = i + 1;
+        while (j < children.length && isImageOnlyParagraph(children[j])) {
+          run.push(children[j]);
+          j++;
+        }
+        const imgs = [];
+        run.forEach((p) => p.querySelectorAll("img").forEach((im) => imgs.push(im)));
+        if (imgs.length >= 2) {
+          const grid = document.createElement("div");
+          const colClass = imgs.length === 2 ? "cols-2" : imgs.length === 4 ? "cols-4" : "cols-3";
+          grid.className = `forum-img-grid ${colClass}`;
+          imgs.forEach((im) => {
+            const cell = document.createElement("div");
+            cell.className = "forum-img-cell";
+            cell.appendChild(im);
+            grid.appendChild(cell);
+          });
+          run[0].before(grid);
+          run.forEach((p) => p.remove());
+        }
+        i = j;
+      }
+    });
+  }
+  enhanceImageGalleries(document);
+
+  // Image lightbox (supports gallery prev/next & keyboard), own thread/reply edit/delete, best answer, recycle bin & friend links
+  let lightboxImages = [];
+  let lightboxIndex = 0;
+  function renderLightboxAt(idx) {
+    if (!lightboxImages.length) return;
+    lightboxIndex = (idx + lightboxImages.length) % lightboxImages.length;
+    const src = lightboxImages[lightboxIndex];
+    const imgEl = document.getElementById("lightboxImg");
+    const linkEl = document.getElementById("lightboxOrigLink");
+    const counterEl = document.getElementById("lightboxCounter");
+    const prevBtn = document.getElementById("lightboxPrevBtn");
+    const nextBtn = document.getElementById("lightboxNextBtn");
+    if (imgEl) imgEl.src = src;
+    if (linkEl) linkEl.href = src;
+    const multi = lightboxImages.length > 1;
+    if (counterEl) {
+      counterEl.textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+      counterEl.classList.toggle("d-none", !multi);
+    }
+    prevBtn?.classList.toggle("d-none", !multi);
+    nextBtn?.classList.toggle("d-none", !multi);
+  }
+  document.getElementById("lightboxPrevBtn")?.addEventListener("click", () => renderLightboxAt(lightboxIndex - 1));
+  document.getElementById("lightboxNextBtn")?.addEventListener("click", () => renderLightboxAt(lightboxIndex + 1));
+  document.addEventListener("keydown", (e) => {
+    const modalEl = document.getElementById("forumLightboxModal");
+    if (!modalEl || !modalEl.classList.contains("show") || lightboxImages.length <= 1) return;
+    if (e.key === "ArrowLeft") renderLightboxAt(lightboxIndex - 1);
+    if (e.key === "ArrowRight") renderLightboxAt(lightboxIndex + 1);
+  });
+
   document.addEventListener("click", async (e) => {
     const img = e.target.closest(".forum-post-content img");
     if (img) {
       const modalEl = document.getElementById("forumLightboxModal");
       if (modalEl) {
+        const scope = img.closest(".forum-post-content") || document;
+        const list = Array.from(scope.querySelectorAll("img"))
+          .map((el) => el.getAttribute("src") || "")
+          .filter(Boolean);
         const src = img.getAttribute("src") || "";
-        document.getElementById("lightboxImg").src = src;
-        document.getElementById("lightboxOrigLink").href = src;
+        lightboxImages = list.length ? list : [src];
+        const idx = lightboxImages.indexOf(src);
+        renderLightboxAt(idx >= 0 ? idx : 0);
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
       }
       return;
@@ -2128,8 +2217,8 @@
     if (cost > 0) {
       const ok = await showConfirmModal({
         title: "确认上传自定义头像",
-        message: `上传自定义头像将消耗 ${cost} 铜币并立即生效，确定继续吗？`,
-        confirmText: `消耗 ${cost} 铜币上传`,
+        message: `上传自定义头像将消耗 ${cost} 酷币并立即生效，确定继续吗？`,
+        confirmText: `消耗 ${cost} 酷币上传`,
         danger: false,
       });
       if (!ok) return;
@@ -2150,7 +2239,7 @@
       }
       flashTip(
         json.data?.coins_spent > 0
-          ? `自定义头像更换成功！已消耗 ${json.data.coins_spent} 铜币`
+          ? `自定义头像更换成功！已消耗 ${json.data.coins_spent} 酷币`
           : "自定义头像更换成功！",
         "success"
       );
@@ -2218,8 +2307,8 @@
       if (cost > 0) {
         const ok = await showConfirmModal({
           title: "确认上传自定义封面",
-          message: `上传自定义主页封面将消耗 ${cost} 铜币并立即生效，确定继续吗？`,
-          confirmText: `消耗 ${cost} 铜币上传`,
+          message: `上传自定义主页封面将消耗 ${cost} 酷币并立即生效，确定继续吗？`,
+          confirmText: `消耗 ${cost} 酷币上传`,
           danger: false,
         });
         if (!ok) return;
@@ -2241,7 +2330,7 @@
         }
         flashTip(
           json.data?.coins_spent > 0
-            ? `自定义封面更换成功！已消耗 ${json.data.coins_spent} 铜币`
+            ? `自定义封面更换成功！已消耗 ${json.data.coins_spent} 酷币`
             : "自定义封面更换成功！",
           "success"
         );
@@ -2422,6 +2511,12 @@
 
     function renderCardBadges(d) {
       const parts = [];
+      if (d.is_admin) {
+        parts.push(`<span class="f-staff-admin"><i class="bi bi-shield-check" aria-hidden="true"></i>管理员</span>`);
+      } else if (Array.isArray(d.moderated_boards) && d.moderated_boards.length > 0) {
+        const names = d.moderated_boards.map((b) => b.name).join("、");
+        parts.push(`<span class="f-staff-mod" title="负责版块：${escHTML(names)}"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>版主</span>`);
+      }
       if (d.level_label) {
         const lvIcon = d.level_badge_icon ? `<i class="bi ${escHTML(d.level_badge_icon)} me-1"></i>` : "";
         parts.push(`<span class="forum-lv-badge ${escHTML(d.level_badge_class || "")}">${lvIcon}${escHTML(d.level_label)}</span>`);

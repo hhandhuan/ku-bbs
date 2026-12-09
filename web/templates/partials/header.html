@@ -18,16 +18,16 @@
 
       <div class="collapse navbar-collapse" id="mainNavbar">
         <ul class="navbar-nav me-auto gap-lg-1">
-          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "home" }}active{{ end }}" href="/">社区首页</a></li>
-          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" href="/boards">全部版块</a></li>
-          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" href="/?filter=digest">精华区</a></li>
-          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "leaderboard" }}active{{ end }}" href="/leaderboard">排行榜</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "home" }}active{{ end }}" {{ if eq .ActiveNav "home" }}aria-current="page"{{ end }} href="/">社区首页</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" {{ if eq .ActiveNav "boards" }}aria-current="page"{{ end }} href="/boards">全部版块</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" {{ if eq .ActiveNav "digest" }}aria-current="page"{{ end }} href="/?filter=digest">精华区</a></li>
+          <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "leaderboard" }}active{{ end }}" {{ if eq .ActiveNav "leaderboard" }}aria-current="page"{{ end }} href="/leaderboard">排行榜</a></li>
         </ul>
 
         <form action="/" method="get" class="forum-search me-lg-3 my-2 my-lg-0" role="search">
           <div class="input-group input-group-sm">
             <span class="input-group-text bg-transparent border-end-0 text-muted"><i class="bi bi-search"></i></span>
-            <input type="search" name="q" value="{{ .Query }}" class="form-control border-start-0 ps-0" placeholder="搜索主题、正文或作者...">
+            <input type="search" name="q" value="{{ .Query }}" class="form-control border-start-0 ps-0" placeholder="搜索主题、正文或作者..." aria-label="搜索主题、正文或作者">
           </div>
         </form>
 
@@ -50,7 +50,7 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
               <li><a class="dropdown-item" href="/u/{{ .CurrentUser.Username }}"><i class="bi bi-person me-2"></i>个人主页</a></li>
-              <li><a class="dropdown-item" href="/coins"><i class="bi bi-coin me-2 text-warning"></i>铜币明细 (<span class="forum-num">{{ .CurrentUser.Coins }}</span>)</a></li>
+              <li><a class="dropdown-item" href="/coins"><i class="bi bi-coin me-2 text-warning"></i>酷币明细 (<span class="forum-num">{{ .CurrentUser.Coins }}</span>)</a></li>
               <li><a class="dropdown-item" href="/bookmarks"><i class="bi bi-bookmark me-2"></i>我的收藏</a></li>
               <li><a class="dropdown-item" href="/settings"><i class="bi bi-gear me-2"></i>账号设置</a></li>
               {{ if .HasAdminAccess }}

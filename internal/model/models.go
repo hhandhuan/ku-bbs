@@ -322,6 +322,8 @@ type Thread struct {
 	LastReplyUser *User    `gorm:"foreignKey:LastReplyUserID" json:"last_reply_user,omitempty"`
 	Tags          []string `gorm:"-" json:"tags"`
 	HasPoll       bool     `gorm:"-" json:"has_poll"`
+	CoverThumb    string   `gorm:"size:500;not null;default:''" json:"cover_thumb,omitempty"`
+	ImageCount    int      `gorm:"not null;default:0" json:"image_count,omitempty"`
 }
 
 // IsAcceptedReply 判断指定回复 ID 是否为当前主题已采纳的最佳答案。

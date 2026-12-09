@@ -93,6 +93,7 @@ func (h *Handler) Profile(c *gin.Context) {
 	isFollowing, followersCount, followingCount := h.authSvc.GetFollowStatus(ctx, viewerID, target.ID)
 
 	data := h.BaseData(c, target.Username+" 的主页", "profile")
+	data["ModeratedBoards"] = h.forumSvc.ListUserModeratedBoards(ctx, target.ID)
 	data["ProfileUser"] = target
 	data["IsSelf"] = isSelf
 	data["IsFollowing"] = isFollowing
@@ -154,7 +155,7 @@ func (h *Handler) Settings(c *gin.Context) {
 	c.HTML(http.StatusOK, "front/settings.html", data)
 }
 
-// Coins 渲染当前登录用户的独立铜币明细与收支账单页面。
+// Coins 渲染当前登录用户的独立酷币明细与收支账单页面。
 func (h *Handler) Coins(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	if user == nil {
@@ -183,7 +184,7 @@ func (h *Handler) Coins(c *gin.Context) {
 		logs, _ = h.coinSvc.ListCoinLogs(ctx, user.ID, flow, page, pageSize)
 	}
 
-	data := h.BaseData(c, "铜币明细", "coins")
+	data := h.BaseData(c, "酷币明细", "coins")
 	data["Summary"] = h.coinSvc.GetCoinSummary(ctx, user.ID)
 	data["CoinLogs"] = logs
 	data["Flow"] = flow

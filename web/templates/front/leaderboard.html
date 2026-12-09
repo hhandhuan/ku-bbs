@@ -22,7 +22,7 @@
 
     <div>
       {{ range .Entries }}
-      <div class="forum-leader-row d-flex align-items-center gap-3 px-3 py-3 border-bottom">
+      <div class="forum-leader-row d-flex align-items-center gap-3 px-3 py-3">
         <div class="forum-leader-rank {{ if eq .Rank 1 }}rank-1{{ else if eq .Rank 2 }}rank-2{{ else if eq .Rank 3 }}rank-3{{ end }}">{{ .Rank }}</div>
         <a href="/u/{{ .User.Username }}" class="flex-shrink-0">
           <img src="{{ .User.AvatarURL }}" alt="{{ .User.Username }}" class="forum-avatar forum-avatar-img">
@@ -30,6 +30,7 @@
         <div class="min-w-0 flex-grow-1">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <a href="/u/{{ .User.Username }}" class="fw-semibold text-decoration-none">{{ .User.Username }}</a>
+            {{ if .User.IsAdmin }}<span class="f-staff-admin"><i class="bi bi-shield-check" aria-hidden="true"></i>管理员</span>{{ end }}
             {{ template "level_badge.html" .User }}
             {{ with .User.EquippedAchievementDef }}
             {{ template "medal_badge.html" . }}
@@ -47,7 +48,10 @@
         </div>
       </div>
       {{ else }}
-      <div class="text-center py-5 text-muted small">暂无榜单数据，快去发帖、回复或解答问题上榜吧</div>
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-trophy fs-2 d-block mb-2 opacity-50"></i>
+        <div class="small">暂无榜单数据，快去发帖、回复或解答问题上榜吧</div>
+      </div>
       {{ end }}
     </div>
   </section>

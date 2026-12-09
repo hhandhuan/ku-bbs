@@ -1,6 +1,13 @@
 <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs><linearGradient id="si5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9c6b43"/><stop offset="100%" stop-color="#633f22"/></linearGradient></defs>
-  <rect width="64" height="64" rx="16" fill="url(#si5)"/>
-  <path d="M15 21C15 19.3 16.3 18 18 18H26C29.3 18 32 20.7 32 24V46C32 43.8 30.2 42 28 42H18C16.3 42 15 40.7 15 39V21Z" fill="#fbf7ec" fill-opacity="0.96"/>
-  <path d="M49 21C49 19.3 47.7 18 46 18H38C34.7 18 32 20.7 32 24V46C32 43.8 33.8 42 36 42H46C47.7 42 49 40.7 49 39V21Z" fill="#f4ecd8" fill-opacity="0.92"/>
+  <defs>
+    <linearGradient id="ku5-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9c6b43"/>
+      <stop offset="100%" stop-color="#7c5230"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#ku5-bg)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="13.5" stroke="#e6c9a2" stroke-opacity="0.28" stroke-width="1.5"/>
+  <path d="M13 23C13 17.5 17.5 13 23 13H41C46.5 13 51 17.5 51 23V37C51 42.5 46.5 47 41 47H28.5L18 53.5V47H23C17.5 47 13 42.5 13 37V23Z" fill="#fbf6ec" fill-opacity="0.97"/>
+  <rect x="22" y="20.5" width="5.5" height="19" rx="2.75" fill="#6e4726"/>
+  <path d="M40.5 21.8L29.8 30L40.8 38.2" stroke="#7c5230" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

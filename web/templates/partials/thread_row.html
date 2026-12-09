@@ -26,7 +26,13 @@
       {{ end }}
     </div>
   </div>
-  <a href="/t/{{ .ID }}#replies" class="forum-reply-pill" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览">
+  {{ if .CoverThumb }}
+  <a href="/t/{{ .ID }}" class="forum-thread-thumb d-none d-sm-block" aria-label="查看帖子配图">
+    <img src="{{ .CoverThumb }}" alt="" loading="lazy">
+    {{ if gt .ImageCount 1 }}<span class="forum-thread-thumb-badge"><i class="bi bi-images me-1" aria-hidden="true"></i>{{ .ImageCount }}</span>{{ end }}
+  </a>
+  {{ end }}
+  <a href="/t/{{ .ID }}#replies" class="forum-reply-pill" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
     {{ .RepliesCount }}
   </a>
 </article>

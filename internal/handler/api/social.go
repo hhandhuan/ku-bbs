@@ -60,9 +60,17 @@ func (h *Handler) GetUserCard(c *gin.Context) {
 		}
 	}
 
+	modBoards := h.forumSvc.ListUserModeratedBoards(ctx, target.ID)
+	modBoardItems := make([]gin.H, 0, len(modBoards))
+	for _, b := range modBoards {
+		modBoardItems = append(modBoardItems, gin.H{"name": b.Name, "slug": b.Slug})
+	}
+
 	handler.JSONOk(c, gin.H{
 		"id":                target.ID,
 		"username":          target.Username,
+		"is_admin":          target.IsAdmin,
+		"moderated_boards":  modBoardItems,
 		"avatar_url":        target.AvatarURL(),
 		"cover_url":         target.CoverURL(),
 		"cover_pos_y":       target.SafeCoverPosY(),
