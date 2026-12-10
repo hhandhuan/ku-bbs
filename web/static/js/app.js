@@ -2656,4 +2656,50 @@
       if (cardEl && activeTrigger) positionCard(activeTrigger);
     }, { passive: true });
   })();
+
+  // 顶部搜索框 "/" 快捷键聚焦 & Esc 失焦
+  (() => {
+    const searchInput = document.querySelector(".forum-search-input");
+    if (!searchInput) return;
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable)) {
+          return;
+        }
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      } else if (e.key === "Escape" && document.activeElement === searchInput) {
+        searchInput.blur();
+      }
+    });
+  })();
+
+  // 长页面轻量“返回顶部”浮动按钮
+  (() => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "forum-back-top";
+    btn.setAttribute("aria-label", "返回顶部");
+    btn.title = "返回顶部";
+    btn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+    document.body.appendChild(btn);
+
+    let ticking = false;
+    const toggle = () => {
+      btn.classList.toggle("is-visible", window.scrollY > 400);
+      ticking = false;
+    };
+    window.addEventListener("scroll", () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(toggle);
+      }
+    }, { passive: true });
+
+    btn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  })();
 })();
