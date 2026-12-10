@@ -19,32 +19,39 @@
             <i class="bi bi-pin-angle me-1"></i>{{ if .Thread.IsPinned }}取消置顶{{ else }}置顶{{ end }}
           </button>
           <button type="button" class="btn btn-sm {{ if .Thread.IsDigest }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_digest">
-            <i class="bi bi-award me-1"></i>{{ if .Thread.IsDigest }}取消精华{{ else }}设为精华{{ end }}
+            <i class="bi bi-award me-1"></i>{{ if .Thread.IsDigest }}取消精华{{ else }}精华{{ end }}
           </button>
-          <button type="button" class="btn btn-sm {{ if .Thread.IsLocked }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_lock">
-            <i class="bi {{ if .Thread.IsLocked }}bi-unlock{{ else }}bi-lock{{ end }} me-1"></i>{{ if .Thread.IsLocked }}解锁回复{{ else }}锁定回复{{ end }}
-          </button>
-          {{ if .AllBoards }}
           <div class="dropdown">
             <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-folder-symlink me-1"></i>移动版块
+              <i class="bi bi-sliders me-1"></i>更多治理
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li>
+                <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_lock">
+                  <i class="bi {{ if .Thread.IsLocked }}bi-unlock{{ else }}bi-lock{{ end }} me-2"></i>{{ if .Thread.IsLocked }}解锁回复{{ else }}锁定回复{{ end }}
+                </button>
+              </li>
+              {{ if .AllBoards }}
+              <li><hr class="dropdown-divider my-1"></li>
+              <li class="dropdown-header py-1">移动至其他版块</li>
               {{ range .AllBoards }}
               {{ if ne .ID $.Thread.BoardID }}
               <li>
                 <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ $.Thread.ID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
-                  <i class="bi {{ .Icon }} text-muted me-2"></i>移至「{{ .Name }}」
+                  <i class="bi {{ .Icon }} text-muted me-2"></i>{{ .Name }}
                 </button>
               </li>
               {{ end }}
               {{ end }}
+              {{ end }}
+              <li><hr class="dropdown-divider my-1"></li>
+              <li>
+                <button type="button" class="dropdown-item text-danger js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="delete" data-title="{{ .Thread.Title }}">
+                  <i class="bi bi-trash3 me-2"></i>下架删帖
+                </button>
+              </li>
             </ul>
           </div>
-          {{ end }}
-          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="delete" data-title="{{ .Thread.Title }}">
-            <i class="bi bi-trash3 me-1"></i>下架删帖
-          </button>
         </div>
       </section>
       {{ end }}
@@ -85,13 +92,6 @@
                 <a href="#replies" class="forum-thread-submeta-link forum-num"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>{{ .TotalReplies }} 回复</a>
               </div>
             </div>
-
-            {{ if .IsAuthor }}
-            <div class="forum-thread-owner-ops">
-              <a href="/t/{{ .Thread.ID }}/edit" class="forum-thread-owner-btn" title="编辑主题"><i class="bi bi-pencil" aria-hidden="true"></i><span>编辑</span></a>
-              <button type="button" class="forum-thread-owner-btn is-danger js-delete-own-thread" data-id="{{ .Thread.ID }}" data-title="{{ .Thread.Title }}" title="删除主题"><i class="bi bi-trash3" aria-hidden="true"></i><span>删除</span></button>
-            </div>
-            {{ end }}
           </div>
         </header>
 
@@ -159,17 +159,34 @@
               <span data-bookmark-label>{{ if .Bookmarked }}已收藏{{ else }}收藏{{ end }}</span>
             </button>
 
-            <button type="button" id="btnShareThread" class="forum-thread-act-btn" title="复制帖子链接">
-              <i class="bi bi-link-45deg" aria-hidden="true"></i>
-              <span class="d-none d-sm-inline">分享</span>
-            </button>
-
-            {{ if and .CurrentUser (not .IsAuthor) }}
-            <button type="button" class="forum-thread-act-btn is-muted js-open-report" data-type="thread" data-id="{{ .Thread.ID }}" data-label="主题《{{ .Thread.Title }}》" title="举报违规内容">
-              <i class="bi bi-flag" aria-hidden="true"></i>
-              <span class="d-none d-md-inline">举报</span>
-            </button>
-            {{ end }}
+            <div class="dropdown d-inline-flex">
+              <button type="button" class="forum-thread-act-btn px-2" data-bs-toggle="dropdown" aria-expanded="false" aria-label="更多主题操作" title="更多操作">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+              </button>
+              <ul class="dropdown-menu shadow-sm small">
+                <li>
+                  <button type="button" id="btnShareThread" class="dropdown-item">
+                    <i class="bi bi-link-45deg me-2" aria-hidden="true"></i>复制帖子链接
+                  </button>
+                </li>
+                {{ if .IsAuthor }}
+                <li><a href="/t/{{ .Thread.ID }}/edit" class="dropdown-item"><i class="bi bi-pencil me-2" aria-hidden="true"></i>编辑主题</a></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <li>
+                  <button type="button" class="dropdown-item text-danger js-delete-own-thread" data-id="{{ .Thread.ID }}" data-title="{{ .Thread.Title }}">
+                    <i class="bi bi-trash3 me-2" aria-hidden="true"></i>删除主题
+                  </button>
+                </li>
+                {{ else if .CurrentUser }}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li>
+                  <button type="button" class="dropdown-item text-danger js-open-report" data-type="thread" data-id="{{ .Thread.ID }}" data-label="主题《{{ .Thread.Title }}》">
+                    <i class="bi bi-flag me-2" aria-hidden="true"></i>举报违规内容
+                  </button>
+                </li>
+                {{ end }}
+              </ul>
+            </div>
           </div>
 
           <a href="#replyBox" class="btn btn-sm forum-btn-primary forum-thread-reply-cta js-jump-reply">

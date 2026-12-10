@@ -57,6 +57,7 @@ func (h *Handler) Home(c *gin.Context) {
 	}
 
 	homeCategories := h.forumSvc.ListHomeCategories(ctx)
+	activeCats := h.forumSvc.ListActiveCategories(ctx)
 	boards, _ := h.forumSvc.ListBoards(ctx, uid)
 	overviewBoards := boards
 	if len(overviewBoards) > model.HomeOverviewBoardsLimit {
@@ -79,6 +80,8 @@ func (h *Handler) Home(c *gin.Context) {
 	data := h.BaseData(c, "社区首页", activeNav)
 	data["HomeCategories"] = homeCategories
 	data["Boards"] = overviewBoards
+	data["BoardGroups"] = groupBoardsByCategory(boards, activeCats)
+	data["TotalBoards"] = len(boards)
 	data["Threads"] = threads
 	data["TotalThreads"] = total
 	data["Page"] = page
@@ -97,22 +100,14 @@ func (h *Handler) Home(c *gin.Context) {
 	c.HTML(http.StatusOK, "front/index.html", data)
 }
 
-// Boards 渲染全部版块列表页，并按分类对版块进行分组展示。
-func (h *Handler) Boards(c *gin.Context) {
-	ctx := c.Request.Context()
-	var uid uint64
-	viewer := middleware.CurrentUser(c)
-	if viewer != nil {
-		uid = viewer.ID
-	}
-	boards, _ := h.forumSvc.ListBoards(ctx, uid)
-	h.forumSvc.AttachBoardAccess(ctx, boards, viewer)
-	activeCats := h.forumSvc.ListActiveCategories(ctx)
+// boardGroup 表示按分类聚合后的版块分组。
+type boardGroup struct {
+	Name   string
+	Boards []model.Board
+}
 
-	type boardGroup struct {
-		Name   string
-		Boards []model.Board
-	}
+// groupBoardsByCategory 按启用分类顺序对版块进行分组，未命中分类的版块回退到 GroupName 或默认分区。
+func groupBoardsByCategory(boards []model.Board, activeCats []model.BoardCategory) []boardGroup {
 	catNameByCode := make(map[string]string, len(activeCats))
 	groupOrder := make([]string, 0, len(activeCats))
 	groupMap := make(map[string][]model.Board)
@@ -148,9 +143,23 @@ func (h *Handler) Boards(c *gin.Context) {
 			groups = append(groups, boardGroup{Name: name, Boards: groupMap[name]})
 		}
 	}
+	return groups
+}
+
+// Boards 渲染全部版块列表页，并按分类对版块进行分组展示。
+func (h *Handler) Boards(c *gin.Context) {
+	ctx := c.Request.Context()
+	var uid uint64
+	viewer := middleware.CurrentUser(c)
+	if viewer != nil {
+		uid = viewer.ID
+	}
+	boards, _ := h.forumSvc.ListBoards(ctx, uid)
+	h.forumSvc.AttachBoardAccess(ctx, boards, viewer)
+	activeCats := h.forumSvc.ListActiveCategories(ctx)
 
 	data := h.BaseData(c, "全部版块", "boards")
-	data["BoardGroups"] = groups
+	data["BoardGroups"] = groupBoardsByCategory(boards, activeCats)
 	c.HTML(http.StatusOK, "front/boards.html", data)
 }
 
