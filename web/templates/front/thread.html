@@ -59,15 +59,17 @@
       <!-- 1楼主题详情主卡片 -->
       <article class="forum-card forum-thread-article mb-3" id="floor-1">
         <header class="forum-thread-hero">
+          {{ if or .Thread.IsLocked (gt .Thread.BountyCoins 0) }}
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            {{- if .Thread.IsLocked }}<span class="forum-thread-lock-chip"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>已锁定</span>{{ end -}}
+            {{- if gt .Thread.BountyCoins 0 -}}
+              {{- if .Thread.BountyPaid }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>已结悬赏 {{ .Thread.BountyCoins }} 酷币</span>
+              {{- else }}<span class="f-badge f-badge-bounty"><i class="bi bi-coin me-1" aria-hidden="true"></i>悬赏 {{ .Thread.BountyCoins }} 酷币</span>{{ end -}}
+            {{- end -}}
+          </div>
+          {{ end }}
           <div class="forum-thread-title-row">
-            <h1 class="forum-thread-headline">
-              {{- if .Thread.IsLocked }}<span class="forum-thread-lock-chip me-1"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>已锁定</span>{{ end -}}
-              {{- if gt .Thread.BountyCoins 0 -}}
-                {{- if .Thread.BountyPaid }}<span class="f-badge f-badge-accepted me-1"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>已结悬赏 {{ .Thread.BountyCoins }} 酷币</span>
-                {{- else }}<span class="f-badge f-badge-bounty me-1"><i class="bi bi-coin me-1" aria-hidden="true"></i>悬赏 {{ .Thread.BountyCoins }} 酷币</span>{{ end -}}
-              {{- end -}}
-              <span>{{ .Thread.Title }}</span>
-            </h1>
+            <h1 class="forum-thread-headline">{{ .Thread.Title }}</h1>
             <span class="forum-thread-op-pill">#1楼 · 楼主</span>
           </div>
 
