@@ -2,13 +2,17 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
 )
@@ -159,18 +163,26 @@ func (s *AdminService) RecycleAction(ctx context.Context, operator *model.User, 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if targetType == "thread" {
 			var t model.Thread
-			if err := tx.Where("id = ? AND deleted_at IS NOT NULL", id).First(&t).Error; err != nil {
-				return ErrNotFound
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ? AND deleted_at IS NOT NULL", id).First(&t).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return ErrNotFound
+				}
+				return err
 			}
 			if action == "restore" {
-				if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(map[string]any{
+				boardUpdate := tx.Model(&model.Board{}).Where("id = ?", t.BoardID).
+					UpdateColumn("topics_count", gorm.Expr("topics_count + 1"))
+				if boardUpdate.Error != nil {
+					return boardUpdate.Error
+				}
+				if boardUpdate.RowsAffected == 0 {
+					return fmt.Errorf("%w: 原版块已删除，无法恢复该主题", ErrConflict)
+				}
+				return tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(map[string]any{
 					"deleted_at": nil,
 					"updated_at": now,
-				}).Error; err != nil {
-					return err
-				}
-				return tx.Model(&model.Board{}).Where("id = ?", t.BoardID).
-					UpdateColumn("topics_count", gorm.Expr("topics_count + 1")).Error
+				}).Error
 			}
 			// purge
 			return purgeThreadTx(tx, t.ID)
@@ -254,22 +266,63 @@ func (s *AdminService) ListUsersPage(ctx context.Context, keyword, statusFilter 
 	return users, total, counts
 }
 
+// userForAccountChange 锁定目标账号并用数据库中的权限确认操作范围。
+func userForAccountChange(tx *gorm.DB, operator *model.User, targetID uint64) (*model.User, error) {
+	var target model.User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&target, targetID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if operator.IsAdmin {
+		return &target, nil
+	}
+	if target.IsAdmin {
+		return nil, fmt.Errorf("%w: 仅超级管理员可管理超级管理员账号", ErrForbidden)
+	}
+	targetPerms, err := loadUserPermissionCodes(tx, targetID)
+	if err != nil {
+		return nil, err
+	}
+	operatorPerms, err := loadUserPermissionCodes(tx, operator.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(operatorPerms, PermAdminUsersManage) {
+		return nil, ErrForbidden
+	}
+	for _, code := range targetPerms {
+		if !slices.Contains(operatorPerms, code) {
+			return nil, fmt.Errorf("%w: 无权管理拥有更高后台权限的账号", ErrForbidden)
+		}
+	}
+	return &target, nil
+}
+
 // UpdateUserStatus 修改指定用户的账号状态（正常/禁言/封禁），禁止修改自身状态并记录审计日志。
 func (s *AdminService) UpdateUserStatus(ctx context.Context, operator *model.User, targetID uint64, status int8, ip string) error {
 	if status < 1 || status > 3 {
 		return ErrInvalidInput
 	}
+	if operator == nil {
+		return ErrForbidden
+	}
 	if operator.ID == targetID {
 		return fmt.Errorf("%w: 不能修改自己的账号状态", ErrInvalidInput)
 	}
-	var target model.User
-	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
-		return ErrNotFound
-	}
-	if err := s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", targetID).Updates(map[string]any{
-		"status":     status,
-		"updated_at": time.Now(),
-	}).Error; err != nil {
+	var username string
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		target, err := userForAccountChange(tx, operator, targetID)
+		if err != nil {
+			return err
+		}
+		username = target.Username
+		return tx.Model(target).Updates(map[string]any{
+			"status":     status,
+			"updated_at": time.Now(),
+		}).Error
+	}); err != nil {
 		return err
 	}
 	if status == model.UserStatusBanned {
@@ -278,37 +331,41 @@ func (s *AdminService) UpdateUserStatus(ctx context.Context, operator *model.Use
 	}
 	labels := map[int8]string{model.UserStatusNormal: "正常", model.UserStatusMuted: "禁言", model.UserStatusBanned: "封禁"}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.status", "user", &targetID,
-		fmt.Sprintf("将用户「%s」状态修改为：%s", target.Username, labels[status]), ip)
+		fmt.Sprintf("将用户「%s」状态修改为：%s", username, labels[status]), ip)
 	return nil
 }
 
 // ResetUserPassword 由管理员直接重置指定用户的登录密码，吊销该用户已有会话并写入审计日志。
 func (s *AdminService) ResetUserPassword(ctx context.Context, operator *model.User, targetID uint64, newPassword, ip string) error {
+	if operator == nil {
+		return ErrForbidden
+	}
 	if len(newPassword) < model.PasswordMinLen {
 		return fmt.Errorf("%w: 新密码长度不能少于 %d 位", ErrInvalidInput, model.PasswordMinLen)
-	}
-	var target model.User
-	if err := s.db.WithContext(ctx).First(&target, targetID).Error; err != nil {
-		return ErrNotFound
-	}
-	if target.IsAdmin && (operator == nil || !operator.IsAdmin) {
-		return fmt.Errorf("%w: 仅超级管理员可重置超级管理员账号密码", ErrForbidden)
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
-	if err := s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", targetID).Updates(map[string]any{
-		"password_hash": string(hash),
-		"updated_at":    time.Now(),
-	}).Error; err != nil {
+	var username string
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		target, err := userForAccountChange(tx, operator, targetID)
+		if err != nil {
+			return err
+		}
+		username = target.Username
+		return tx.Model(target).Updates(map[string]any{
+			"password_hash": string(hash),
+			"updated_at":    time.Now(),
+		}).Error
+	}); err != nil {
 		return err
 	}
-	if operator == nil || operator.ID != targetID {
+	if operator.ID != targetID {
 		revokeUserSessions(ctx, s.rdb, targetID)
 	}
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.reset_password", "user", &targetID,
-		fmt.Sprintf("管理员重置了用户「%s」的登录密码并吊销历史会话", target.Username), ip)
+		fmt.Sprintf("管理员重置了用户「%s」的登录密码并吊销历史会话", username), ip)
 	return nil
 }
 
@@ -563,14 +620,20 @@ type SaveBoardInput struct {
 	Moderators   *string `json:"moderators"`
 }
 
+var boardIconPattern = regexp.MustCompile(`^bi-[a-z0-9]+(-[a-z0-9]+)*$`)
+
 // SaveBoard 新增或更新版块信息（含准入规则、默认样式与版主名单同步）并记录审计日志。
 func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, in SaveBoardInput, ip string) error {
 	slug := strings.TrimSpace(in.Slug)
 	name := strings.TrimSpace(in.Name)
 	category := strings.TrimSpace(in.Category)
 	groupName := strings.TrimSpace(in.GroupName)
+	icon := strings.TrimSpace(in.Icon)
 	if (in.ID == 0 && slug == "") || name == "" {
 		return fmt.Errorf("%w: 版块 slug 与名称不能为空", ErrInvalidInput)
+	}
+	if icon != "" && (len(icon) > 64 || !boardIconPattern.MatchString(icon)) {
+		return fmt.Errorf("%w: 版块图标必须是有效的 Bootstrap Icons 类名", ErrInvalidInput)
 	}
 	if category != "" && groupName == "" {
 		var cat model.BoardCategory
@@ -603,7 +666,7 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, in S
 			Name:         name,
 			Description:  strings.TrimSpace(in.Description),
 			Notice:       strings.TrimSpace(in.Notice),
-			Icon:         strings.TrimSpace(in.Icon),
+			Icon:         icon,
 			Tone:         strings.TrimSpace(in.Tone),
 			SortOrder:    in.SortOrder,
 			IsHidden:     in.IsHidden,
@@ -624,6 +687,13 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, in S
 		if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			if err := tx.Create(&b).Error; err != nil {
 				return err
+			}
+			if !allowReply {
+				// GORM Create 会对 false 应用字段默认值，显式写入用户设置。
+				if err := tx.Model(&b).UpdateColumn("allow_reply", false).Error; err != nil {
+					return err
+				}
+				b.AllowReply = false
 			}
 			if in.Moderators != nil {
 				var txErr error
@@ -657,8 +727,8 @@ func (s *AdminService) SaveBoard(ctx context.Context, operator *model.User, in S
 	if strings.TrimSpace(category) != "" {
 		updates["category"] = strings.TrimSpace(category)
 	}
-	if strings.TrimSpace(in.Icon) != "" {
-		updates["icon"] = strings.TrimSpace(in.Icon)
+	if icon != "" {
+		updates["icon"] = icon
 	}
 	if strings.TrimSpace(in.Tone) != "" {
 		updates["tone"] = strings.TrimSpace(in.Tone)
@@ -711,19 +781,21 @@ func (s *AdminService) SetBoardModerators(ctx context.Context, operator *model.U
 // DeleteBoard 校验版块下无有效主题后，在事务中清理版块关注关系、删除版块并刷新统计缓存。
 func (s *AdminService) DeleteBoard(ctx context.Context, operator *model.User, id uint64, ip string) error {
 	var b model.Board
-	if err := s.db.WithContext(ctx).First(&b, id).Error; err != nil {
-		return ErrNotFound
-	}
-	var activeThreads int64
-	if err := s.db.WithContext(ctx).Model(&model.Thread{}).
-		Where("board_id = ? AND deleted_at IS NULL", id).Count(&activeThreads).Error; err != nil {
-		return err
-	}
-	if activeThreads > 0 {
-		return fmt.Errorf("%w: 该版块下仍有 %d 篇主题，请先转移或删除主题后再删除版块", ErrConflict, activeThreads)
-	}
-
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&b, id).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		var activeThreads int64
+		if err := tx.Model(&model.Thread{}).
+			Where("board_id = ? AND deleted_at IS NULL", id).Count(&activeThreads).Error; err != nil {
+			return err
+		}
+		if activeThreads > 0 {
+			return fmt.Errorf("%w: 该版块下仍有 %d 篇主题，请先转移或删除主题后再删除版块", ErrConflict, activeThreads)
+		}
 		if err := tx.Where("board_id = ?", id).Delete(&model.BoardFollow{}).Error; err != nil {
 			return err
 		}

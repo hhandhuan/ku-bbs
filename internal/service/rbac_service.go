@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
 )
@@ -22,6 +24,7 @@ const (
 	PermAdminAdsManage     = "admin.ads.manage"
 	PermAdminRBACManage    = "admin.rbac.manage"
 	PermAdminLogsView      = "admin.logs.view"
+	superAdminRoleCode     = "super_admin"
 )
 
 type RBACService struct {
@@ -68,15 +71,10 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 		}
 	}
 
-	var codes []string
-	_ = s.db.WithContext(ctx).Raw(`
-		SELECT DISTINCT p.code
-		FROM permissions p
-		JOIN role_permissions rp ON rp.permission_id = p.id
-		JOIN user_roles ur ON ur.role_id = rp.role_id
-		WHERE ur.user_id = ?
-	`, user.ID).Scan(&codes).Error
-
+	codes, err := loadUserPermissionCodes(s.db.WithContext(ctx), user.ID)
+	if err != nil {
+		return perms
+	}
 	for _, c := range codes {
 		perms[c] = true
 	}
@@ -84,6 +82,18 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 		_ = s.rdb.Set(ctx, cacheKey, data, UserPermsCacheTTL).Err()
 	}
 	return perms
+}
+
+func loadUserPermissionCodes(db *gorm.DB, userID uint64) ([]string, error) {
+	var codes []string
+	err := db.Raw(`
+		SELECT DISTINCT p.code
+		FROM permissions p
+		JOIN role_permissions rp ON rp.permission_id = p.id
+		JOIN user_roles ur ON ur.role_id = rp.role_id
+		WHERE ur.user_id = ?
+	`, userID).Scan(&codes).Error
+	return codes, err
 }
 
 // HasPermission 判断指定用户是否具备给定的权限码。
@@ -137,6 +147,9 @@ func (s *RBACService) UpdateRolePermissions(ctx context.Context, operator *model
 	if err := s.db.WithContext(ctx).First(&role, roleID).Error; err != nil {
 		return ErrNotFound
 	}
+	if role.Code == superAdminRoleCode && (operator == nil || !operator.IsAdmin) {
+		return fmt.Errorf("%w: 仅超级管理员可修改超级管理员角色", ErrForbidden)
+	}
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("role_id = ?", roleID).Delete(&model.RolePermission{}).Error; err != nil {
@@ -171,13 +184,29 @@ func (s *RBACService) UpdateRolePermissions(ctx context.Context, operator *model
 
 // SetUserRoles 在事务内重新分配用户的角色列表，失效其权限缓存并记录审计日志。
 func (s *RBACService) SetUserRoles(ctx context.Context, operator *model.User, targetUserID uint64, roleIDs []uint64, ip string) error {
+	if !s.HasPermission(ctx, operator, PermAdminRBACManage) {
+		return ErrForbidden
+	}
 	now := time.Now()
 	var target model.User
-	if err := s.db.WithContext(ctx).First(&target, targetUserID).Error; err != nil {
-		return ErrNotFound
-	}
-
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&target, targetUserID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if !operator.IsAdmin {
+			var protectedRoles int64
+			if err := tx.Table("roles").
+				Where("code = ? AND (id IN ? OR id IN (SELECT role_id FROM user_roles WHERE user_id = ?))", superAdminRoleCode, roleIDs, targetUserID).
+				Count(&protectedRoles).Error; err != nil {
+				return err
+			}
+			if target.IsAdmin || protectedRoles > 0 {
+				return fmt.Errorf("%w: 仅超级管理员可分配或修改超级管理员角色", ErrForbidden)
+			}
+		}
 		if err := tx.Where("user_id = ?", targetUserID).Delete(&model.UserRole{}).Error; err != nil {
 			return err
 		}
@@ -197,7 +226,7 @@ func (s *RBACService) SetUserRoles(ctx context.Context, operator *model.User, ta
 	}
 
 	s.InvalidateUserPerms(ctx, targetUserID)
-	s.RecordAuditLog(ctx, operator, PermAdminUsersManage, "user.roles", "user", &targetUserID,
+	s.RecordAuditLog(ctx, operator, PermAdminRBACManage, "user.roles", "user", &targetUserID,
 		fmt.Sprintf("为用户「%s」重新分配角色（共 %d 个）", target.Username, len(roleIDs)), ip)
 	return nil
 }

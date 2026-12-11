@@ -339,7 +339,7 @@ func (s *CoinService) ListCoinLogs(ctx context.Context, userID uint64, flow stri
 	if pageSize <= 0 || pageSize > model.MaxListPageSize {
 		pageSize = 20
 	}
-	q := s.db.WithContext(ctx).Model(&model.CoinLog{}).Where("user_id = ?", userID)
+	q := s.db.WithContext(ctx).Model(&model.CoinLog{}).Where("user_id = ? AND delta <> 0", userID)
 	switch flow {
 	case "income":
 		q = q.Where("delta > 0")

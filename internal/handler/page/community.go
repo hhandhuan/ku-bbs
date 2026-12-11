@@ -55,10 +55,11 @@ func (h *Handler) Notifications(c *gin.Context) {
 			activePeer = &p
 		}
 		if activePeer != nil {
-			// Mark incoming DMs from activePeer as read BEFORE computing header unread badge
-			h.socialSvc.MarkConversationRead(ctx, user.ID, activePeer.ID)
-			convs = h.socialSvc.ListConversations(ctx, user.ID)
 			messages = h.socialSvc.ListMessagesWithPeer(ctx, user.ID, activePeer.ID)
+			if len(messages) > 0 {
+				h.socialSvc.MarkConversationRead(ctx, user.ID, activePeer.ID, messages[len(messages)-1].ID)
+				convs = h.socialSvc.ListConversations(ctx, user.ID)
+			}
 		}
 	}
 

@@ -230,10 +230,18 @@ func executeThreadModeration(
 			}).Error; err != nil {
 				return err
 			}
-			_ = tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).
-				UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error
-			_ = tx.Model(&model.Board{}).Where("id = ?", destBoard.ID).
-				UpdateColumn("topics_count", gorm.Expr("topics_count + 1")).Error
+			if err := tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).
+				UpdateColumn("topics_count", gorm.Expr("topics_count - 1")).Error; err != nil {
+				return err
+			}
+			boardUpdate := tx.Model(&model.Board{}).Where("id = ?", destBoard.ID).
+				UpdateColumn("topics_count", gorm.Expr("topics_count + 1"))
+			if boardUpdate.Error != nil {
+				return boardUpdate.Error
+			}
+			if boardUpdate.RowsAffected == 0 {
+				return ErrNotFound
+			}
 			if t.UserID != operator.ID {
 				_ = tx.Create(&model.Notification{
 					UserID:    t.UserID,

@@ -397,7 +397,9 @@
     const iconBox = document.getElementById("boardModalIconPreview");
     if (iconBox) {
       iconBox.className = `forum-node-icon ${tone} flex-shrink-0`;
-      iconBox.innerHTML = `<i class="bi ${icon}"></i>`;
+      const iconEl = document.createElement("i");
+      iconEl.className = `bi ${icon}`;
+      iconBox.replaceChildren(iconEl);
     }
     const nameBox = document.getElementById("boardModalNamePreview");
     if (nameBox) nameBox.textContent = name;
@@ -458,7 +460,9 @@
     if (daysEl) daysEl.value = String(b.minDays || 0);
     const replyEl = document.getElementById("boardFieldAllowReply");
     if (replyEl) replyEl.checked = b.allowReply !== false;
-    document.getElementById("boardFieldIcon").value = b.icon || "bi-chat-square-text";
+    const icon = b.icon || "";
+    const safeIcon = icon.length <= 64 && /^bi-[a-z0-9]+(-[a-z0-9]+)*$/.test(icon) ? icon : "bi-chat-square-text";
+    document.getElementById("boardFieldIcon").value = safeIcon;
     document.getElementById("boardFieldTone").value = b.tone || "node-blue";
 
     const searchEl = document.getElementById("boardIconSearch");
@@ -466,7 +470,7 @@
       searchEl.value = "";
       modalEl.querySelectorAll(".js-icon-cell").forEach((c) => c.classList.remove("d-none"));
     }
-    modalEl.querySelectorAll(".js-pick-icon").forEach((el) => el.classList.toggle("active", el.dataset.icon === b.icon));
+    modalEl.querySelectorAll(".js-pick-icon").forEach((el) => el.classList.toggle("active", el.dataset.icon === safeIcon));
     modalEl.querySelectorAll(".js-pick-tone").forEach((el) => el.classList.toggle("active", el.dataset.tone === b.tone));
     syncBoardModalPreview();
     bootstrap.Modal.getOrCreateInstance(modalEl).show();

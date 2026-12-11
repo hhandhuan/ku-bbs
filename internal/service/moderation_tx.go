@@ -2,17 +2,31 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
 )
 
 // softDeleteThreadTx 在事务中软删除主题、退还未结算的托管悬赏酷币并扣减所属版块的主题计数。
-func softDeleteThreadTx(tx *gorm.DB, t *model.Thread, refundReason string, now time.Time) error {
+func softDeleteThreadTx(tx *gorm.DB, thread *model.Thread, refundReason string, now time.Time) error {
+	// 采纳与删除共用主题行锁，退款必须依据锁内读取的最新悬赏状态。
+	var t model.Thread
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id = ? AND deleted_at IS NULL", thread.ID).First(&t).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if t.BoardID != thread.BoardID {
+		return fmt.Errorf("%w: 主题版块已变更，请刷新后重试", ErrConflict)
+	}
 	updates := map[string]any{
 		"deleted_at": now,
 		"updated_at": now,

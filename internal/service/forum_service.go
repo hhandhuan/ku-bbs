@@ -490,11 +490,15 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 				}
 			}
 		}
-		if err := tx.Model(&model.Board{}).Where("id = ?", board.ID).Updates(map[string]any{
+		boardUpdate := tx.Model(&model.Board{}).Where("id = ?", board.ID).Updates(map[string]any{
 			"topics_count": gorm.Expr("topics_count + 1"),
 			"updated_at":   now,
-		}).Error; err != nil {
-			return err
+		})
+		if boardUpdate.Error != nil {
+			return boardUpdate.Error
+		}
+		if boardUpdate.RowsAffected == 0 {
+			return ErrNotFound
 		}
 		if postCoins > 0 {
 			if _, err := adjustCoinsTx(tx, userID, postCoins, "post", &t.ID, "发表新主题奖励", now); err != nil {
@@ -571,14 +575,22 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 			return err
 		}
 		if t.BoardID != board.ID {
-			_ = tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).Updates(map[string]any{
+			if err := tx.Model(&model.Board{}).Where("id = ? AND topics_count > 0", t.BoardID).Updates(map[string]any{
 				"topics_count": gorm.Expr("topics_count - 1"),
 				"updated_at":   now,
-			}).Error
-			_ = tx.Model(&model.Board{}).Where("id = ?", board.ID).Updates(map[string]any{
+			}).Error; err != nil {
+				return err
+			}
+			boardUpdate := tx.Model(&model.Board{}).Where("id = ?", board.ID).Updates(map[string]any{
 				"topics_count": gorm.Expr("topics_count + 1"),
 				"updated_at":   now,
-			}).Error
+			})
+			if boardUpdate.Error != nil {
+				return boardUpdate.Error
+			}
+			if boardUpdate.RowsAffected == 0 {
+				return ErrNotFound
+			}
 		}
 		return nil
 	})
@@ -1017,15 +1029,18 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 		} else {
 			// Normal thread: award configured coins & reputation only once per thread
 			var already int64
-			_ = tx.Model(&model.CoinLog{}).Where("biz_type = ? AND biz_id = ?", "best_answer", t.ID).Count(&already).Error
+			if err := tx.Model(&model.CoinLog{}).Where("biz_type = ? AND biz_id = ?", "best_answer", t.ID).Count(&already).Error; err != nil {
+				return err
+			}
 			if already == 0 && (cfg.AcceptAnswerCoins > 0 || cfg.AcceptAnswerRep > 0) {
-				if cfg.AcceptAnswerCoins > 0 {
-					if _, err := adjustCoinsTx(tx, r.UserID, cfg.AcceptAnswerCoins, "best_answer", &t.ID, fmt.Sprintf("回复被采纳为《%s》最佳答案", t.Title), now); err != nil {
-						return err
-					}
+				// 只发威望时也保留零额流水，供后续采纳判断是否已发过奖励。
+				if _, err := adjustCoinsTx(tx, r.UserID, cfg.AcceptAnswerCoins, "best_answer", &t.ID, fmt.Sprintf("回复被采纳为《%s》最佳答案", t.Title), now); err != nil {
+					return err
 				}
 				if cfg.AcceptAnswerRep > 0 {
-					_, _ = grantReputationTx(ctx, tx, s.rdb, r.UserID, cfg.AcceptAnswerRep, 0, now)
+					if _, err := grantReputationTx(ctx, tx, s.rdb, r.UserID, cfg.AcceptAnswerRep, 0, now); err != nil {
+						return err
+					}
 				}
 				rewarded = true
 			}
@@ -1061,9 +1076,14 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 func (s *ForumService) CountUserContent(ctx context.Context, userID uint64) (threadsCount, repliesCount int64) {
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 		Where("user_id = ? AND deleted_at IS NULL", userID).Count(&threadsCount).Error
-	_ = s.db.WithContext(ctx).Model(&model.Reply{}).
-		Where("user_id = ? AND deleted_at IS NULL", userID).Count(&repliesCount).Error
+	_ = s.publicUserReplies(ctx, userID).Count(&repliesCount).Error
 	return
+}
+
+func (s *ForumService) publicUserReplies(ctx context.Context, userID uint64) *gorm.DB {
+	return s.db.WithContext(ctx).Model(&model.Reply{}).
+		Joins("JOIN threads ON threads.id = replies.thread_id AND threads.deleted_at IS NULL").
+		Where("replies.user_id = ? AND replies.deleted_at IS NULL", userID)
 }
 
 // ListUserThreads 按发布时间倒序分页查询指定用户的主题列表并补全投票标记。
@@ -1097,12 +1117,11 @@ func (s *ForumService) ListUserReplies(ctx context.Context, userID uint64, page,
 		pageSize = 20
 	}
 	var total int64
-	_ = s.db.WithContext(ctx).Model(&model.Reply{}).
-		Where("user_id = ? AND deleted_at IS NULL", userID).Count(&total).Error
+	_ = s.publicUserReplies(ctx, userID).Count(&total).Error
 	var list []model.Reply
-	_ = s.db.WithContext(ctx).Preload("Thread", func(db *gorm.DB) *gorm.DB { return db.Omit("ContentMD", "ContentHTML") }).
-		Where("user_id = ? AND deleted_at IS NULL", userID).
-		Order("created_at DESC").
+	_ = s.publicUserReplies(ctx, userID).
+		Preload("Thread", func(db *gorm.DB) *gorm.DB { return db.Omit("ContentMD", "ContentHTML") }).
+		Order("replies.created_at DESC, replies.id DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Find(&list).Error
 	return list, total

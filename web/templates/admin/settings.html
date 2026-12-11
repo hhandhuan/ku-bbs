@@ -87,13 +87,15 @@
           </div>
         </section>
 
+        {{ if and .CurrentUser .CurrentUser.IsAdmin }}
         <section class="forum-card flex-grow-1 js-setting-item" data-keywords="统计代码 head 脚本 umami 百度统计 验证标签 custom_head_html">
           <div class="forum-card-header fw-semibold">统计代码与 &lt;head&gt; 注入</div>
           <div class="p-3">
             <textarea id="cfgCustomHead" name="custom_head_html" class="form-control form-control-sm font-monospace" rows="4" placeholder="&lt;script defer src=&quot;https://analytics.example.com/script.js&quot; data-website-id=&quot;...&quot;&gt;&lt;/script&gt;">{{ .SiteConfig.CustomHeadHTML }}</textarea>
-            <div class="form-text mt-1" style="font-size:11.5px;">仅限受信任管理员填写（如 Umami / Google Analytics / 搜索引擎站点验证 meta）。</div>
+            <div class="form-text mt-1" style="font-size:11.5px;">仅超级管理员可配置（如 Umami / Google Analytics / 搜索引擎站点验证 meta）。</div>
           </div>
         </section>
+        {{ end }}
       </div>
     </div>
   </div>

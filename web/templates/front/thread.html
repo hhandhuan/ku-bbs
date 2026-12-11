@@ -408,7 +408,7 @@
           <span>{{ .BoardReplyBlockReason }}</span>
         </div>
         {{ else if .CurrentUser }}
-        <form id="replyForm" data-thread-id="{{ .Thread.ID }}" novalidate>
+        <form id="replyForm" data-draft-user-id="{{ .CurrentUser.ID }}" data-thread-id="{{ .Thread.ID }}" novalidate>
           {{ template "md_toolbar.html" (dict
             "ID" "replyTextarea"
             "PreviewID" "replyPreviewBox"

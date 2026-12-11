@@ -100,7 +100,7 @@
           </td>
           <td class="pe-3 text-end">
             <div class="d-inline-flex gap-1 align-items-center justify-content-end">
-              {{ if not .IsAdmin }}
+              {{ if and (not .IsAdmin) (index $.Perms "admin.rbac.manage") }}
               <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 js-open-user-roles"
                 data-user-id="{{ .ID }}"
                 data-username="{{ .Username }}"
@@ -167,6 +167,7 @@
           </div>
           <div class="d-flex flex-column gap-2" id="roleModalCheckList">
             {{ range .AllRoles }}
+            {{ if or (ne .Code "super_admin") (and $.CurrentUser $.CurrentUser.IsAdmin) }}
             <label class="forum-poll-option d-flex align-items-start gap-2 m-0">
               <input class="form-check-input mt-1 js-modal-role-chk" type="checkbox" value="{{ .ID }}">
               <div>
@@ -174,6 +175,7 @@
                 <div class="text-muted" style="font-size:11.5px;">{{ .Description }}</div>
               </div>
             </label>
+            {{ end }}
             {{ else }}
             <div class="text-center py-3 small text-muted">暂无可分配的 RBAC 角色</div>
             {{ end }}

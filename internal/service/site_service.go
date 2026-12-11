@@ -20,12 +20,12 @@ import (
 const siteConfigCacheKey = "kubbs:site:config"
 
 type SiteConfig struct {
-	SiteName          string `json:"site_name"`
-	SiteDescription   string `json:"site_description"`
-	SiteKeywords      string `json:"site_keywords"`
-	SiteSince         string `json:"site_since"`
-	SiteAnnouncement  string `json:"site_announcement"`
-	AllowRegister     bool   `json:"allow_register"`
+	SiteName         string `json:"site_name"`
+	SiteDescription  string `json:"site_description"`
+	SiteKeywords     string `json:"site_keywords"`
+	SiteSince        string `json:"site_since"`
+	SiteAnnouncement string `json:"site_announcement"`
+	AllowRegister    bool   `json:"allow_register"`
 
 	// 新成员默认资料与初始资产
 	RegisterCoins        int    `json:"register_coins"`
@@ -67,12 +67,12 @@ type SiteConfig struct {
 	CaptchaSpeed      float64 `json:"captcha_speed"`
 	ThemePalette      string  `json:"theme_palette"`
 	DefaultTheme      string  `json:"default_theme"`
-	PageSize       int    `json:"page_size"`
-	SiteLogo       string `json:"site_logo"`
-	SiteFavicon    string `json:"site_favicon"`
-	ICPNumber      string `json:"icp_number"`
-	CustomHeadHTML string `json:"custom_head_html"`
-	FooterText     string `json:"footer_text"`
+	PageSize          int     `json:"page_size"`
+	SiteLogo          string  `json:"site_logo"`
+	SiteFavicon       string  `json:"site_favicon"`
+	ICPNumber         string  `json:"icp_number"`
+	CustomHeadHTML    string  `json:"custom_head_html"`
+	FooterText        string  `json:"footer_text"`
 }
 
 // SafePageSize 返回合法的每页主题条数配置，非法值回退为 20。
@@ -450,8 +450,8 @@ func (s *SiteService) GetConfig(ctx context.Context) SiteConfig {
 	return cfg
 }
 
-// SaveConfig 校验并在事务内持久化完整站点配置，随后清除配置缓存并记录审计日志。
-func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg SiteConfig, ip string) error {
+// saveConfig 校验并持久化站点配置，随后清除配置缓存并记录审计日志。
+func (s *SiteService) saveConfig(ctx context.Context, operator *model.User, cfg SiteConfig, updateCustomHead bool, ip string) error {
 	cfg.SiteName = strings.TrimSpace(cfg.SiteName)
 	if cfg.SiteName == "" {
 		return fmt.Errorf("%w: 站点名称不能为空", ErrInvalidInput)
@@ -538,8 +538,10 @@ func (s *SiteService) SaveConfig(ctx context.Context, operator *model.User, cfg 
 		"site_logo":              sanitizeSiteIconPath(cfg.SiteLogo),
 		"site_favicon":           sanitizeSiteIconPath(cfg.SiteFavicon),
 		"icp_number":             strings.TrimSpace(cfg.ICPNumber),
-		"custom_head_html":       strings.TrimSpace(cfg.CustomHeadHTML),
 		"footer_text":            cfg.FooterText,
+	}
+	if updateCustomHead && operator != nil && operator.IsAdmin {
+		pairs["custom_head_html"] = strings.TrimSpace(cfg.CustomHeadHTML)
 	}
 
 	now := time.Now()
@@ -606,7 +608,7 @@ func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User
 	cur.ICPNumber = cfg.ICPNumber
 	cur.CustomHeadHTML = cfg.CustomHeadHTML
 	cur.FooterText = cfg.FooterText
-	return s.SaveConfig(ctx, operator, cur, ip)
+	return s.saveConfig(ctx, operator, cur, true, ip)
 }
 
 // SaveSecuritySettings 更新注册开关、邀请码策略、人机验证码引擎及敏感词风控配置。
@@ -622,7 +624,7 @@ func (s *SiteService) SaveSecuritySettings(ctx context.Context, operator *model.
 	cur.CaptchaPalette = normalizeCaptchaPalette(in.CaptchaPalette)
 	cur.CaptchaLength = normalizeCaptchaLength(in.CaptchaLength)
 	cur.CaptchaSpeed = normalizeCaptchaSpeed(in.CaptchaSpeed)
-	return s.SaveConfig(ctx, operator, cur, ip)
+	return s.saveConfig(ctx, operator, cur, false, ip)
 }
 
 // FilterSensitive 依据当前站点敏感词配置对文本执行拦截校验或脱敏替换。

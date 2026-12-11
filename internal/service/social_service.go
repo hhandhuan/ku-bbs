@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -278,10 +279,10 @@ func (s *SocialService) MarkAllRead(ctx context.Context, userID uint64) error {
 	return err
 }
 
-// MarkConversationRead 将来自指定对话用户的未读私信全部标记为已读并失效未读缓存。
-func (s *SocialService) MarkConversationRead(ctx context.Context, userID, peerID uint64) {
+// MarkConversationRead 将指定会话中截至已加载位置的私信标记为已读。
+func (s *SocialService) MarkConversationRead(ctx context.Context, userID, peerID, throughID uint64) {
 	res := s.db.WithContext(ctx).Model(&model.DirectMessage{}).
-		Where("receiver_id = ? AND sender_id = ? AND is_read = 0", userID, peerID).
+		Where("receiver_id = ? AND sender_id = ? AND is_read = 0 AND id <= ?", userID, peerID, throughID).
 		Update("is_read", true)
 	if res.Error == nil && res.RowsAffected > 0 {
 		s.InvalidateUserUnread(ctx, userID)
@@ -330,13 +331,16 @@ func (s *SocialService) ListConversations(ctx context.Context, userID uint64) []
 	return result
 }
 
-// ListMessagesWithPeer 按时间升序查询当前用户与指定用户之间的私信聊天记录。
+// ListMessagesWithPeer 查询最近 100 条私信，按发送顺序返回。
 func (s *SocialService) ListMessagesWithPeer(ctx context.Context, userID, peerID uint64) []model.DirectMessage {
 	convKey := makeConvKey(userID, peerID)
 	var msgs []model.DirectMessage
-	_ = s.db.WithContext(ctx).Preload("Sender").
+	if err := s.db.WithContext(ctx).Preload("Sender").
 		Where("conv_key = ?", convKey).
-		Order("id ASC").Limit(100).Find(&msgs).Error
+		Order("id DESC").Limit(100).Find(&msgs).Error; err != nil {
+		return nil
+	}
+	slices.Reverse(msgs)
 	return msgs
 }
 

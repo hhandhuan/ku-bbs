@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -183,7 +184,7 @@ func (s *SiteService) ResolveReport(ctx context.Context, operator *model.User, r
 				var t model.Thread
 				if err := tx.Where("id = ? AND deleted_at IS NULL", rep.TargetID).First(&t).Error; err == nil {
 					reason := fmt.Sprintf("举报核实下架未结悬赏主题《%s》退还酷币", t.Title)
-					if err := softDeleteThreadTx(tx, &t, reason, now); err != nil {
+					if err := softDeleteThreadTx(tx, &t, reason, now); err != nil && !errors.Is(err, ErrNotFound) {
 						return err
 					}
 				}

@@ -3200,38 +3200,6 @@ body.has-md-fullscreen {
   border-color: var(--f-border);
 }
 
-/* 回到顶部悬浮按钮 */
-.forum-back-top {
-  position: fixed;
-  right: 20px;
-  bottom: 24px;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  background: var(--f-surface);
-  border: 1px solid var(--f-border);
-  color: var(--f-text-secondary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 1020;
-}
-
-.forum-back-top.show {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.forum-back-top:hover {
-  color: var(--f-brand);
-  border-color: var(--f-brand-border);
-  transform: translateY(-2px);
-}
-
 /* 酷币、勋章与积分商城 */
 .forum-coin-badge {
   display: inline-flex;
@@ -5145,12 +5113,14 @@ body.has-md-fullscreen {
   z-index: 40;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transform: translateY(10px);
   transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .forum-back-top.is-visible {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translateY(0);
 }
 .forum-back-top:hover {

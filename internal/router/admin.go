@@ -46,7 +46,7 @@ func registerAdminAPIRoutes(api *gin.RouterGroup, rbacSvc *service.RBACService, 
 		adminAPI.PUT("/users/:id/username", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIUpdateUsername)
 		adminAPI.PUT("/users/:id/password", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIResetUserPassword)
 		adminAPI.POST("/users/:id/coins", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APIAdjustUserCoins)
-		adminAPI.PUT("/users/:id/roles", middleware.RequirePermAPI(rbacSvc, service.PermAdminUsersManage), adminH.APISetUserRoles)
+		adminAPI.PUT("/users/:id/roles", middleware.RequirePermAPI(rbacSvc, service.PermAdminRBACManage), adminH.APISetUserRoles)
 		adminAPI.POST("/threads/:id/moderate", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APIModerateThread)
 		adminAPI.POST("/reports/:id/resolve", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APIResolveReport)
 		adminAPI.POST("/recycle", middleware.RequirePermAPI(rbacSvc, service.PermAdminThreadsManage), adminH.APIRecycleAction)

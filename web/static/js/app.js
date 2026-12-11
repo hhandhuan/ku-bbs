@@ -4,6 +4,29 @@
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
   const FLASH_KEY = "kubbs_client_flash_tip";
   const escHTML = (s) => String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const editorUploads = new WeakMap();
+
+  function editorDraftKey(form) {
+    const { draftUserId, threadId } = form.dataset;
+    if (!draftUserId) return "";
+    return threadId ? `kubbs_draft_reply_${draftUserId}_${threadId}` : `kubbs_draft_new_post_${draftUserId}`;
+  }
+
+  function clearEditorDraft(form) {
+    const key = editorDraftKey(form);
+    if (!key) return;
+    try { localStorage.removeItem(key); } catch {}
+  }
+
+  function hasPendingEditorUpload(textarea) {
+    if (!editorUploads.has(textarea)) return false;
+    showToast("图片正在上传，请上传完成后再提交", "warning");
+    return true;
+  }
+
+  function draftContent(textarea) {
+    return (textarea?.value || "").replace(/!\[正在上传图片 [a-z0-9]{0,5}\.\.\.\]\(\)/g, "");
+  }
 
   const TIP_ICONS = {
     success: "bi-check-circle-fill",
@@ -123,13 +146,6 @@
     });
   });
 
-  // Back to top
-  const backBtn = document.getElementById("forumBackTop");
-  if (backBtn) {
-    window.addEventListener("scroll", () => backBtn.classList.toggle("show", window.scrollY > 320), { passive: true });
-    backBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
-  }
-
   // Daily check-in (with consecutive streak & 7-day bonus)
   document.getElementById("btnCheckin")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
@@ -214,16 +230,28 @@
     }
   });
 
+  async function copyLink(url, successMessage) {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(successMessage, "success");
+    } catch {
+      showToast("复制失败，请检查剪贴板权限后重试", "error");
+    }
+  }
+
   document.getElementById("btnShareThread")?.addEventListener("click", () => {
-    navigator.clipboard?.writeText(window.location.href).catch(() => {});
-    showToast("帖子链接已复制", "success");
+    copyLink(window.location.href, "帖子链接已复制");
   });
 
-  document.querySelectorAll(".js-tip-thread").forEach((btn) => {
+  const threadTipOptions = Array.from(document.querySelectorAll(".js-tip-thread"));
+  threadTipOptions.forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const id = btn.dataset.threadId;
       const amount = Number(btn.dataset.amount);
       const toggleBtn = document.getElementById("btnTipThreadToggle");
+      const options = threadTipOptions.filter((option) => option.dataset.threadId === id && !option.disabled);
+      options.forEach((option) => { option.disabled = true; });
       try {
         const data = await apiFetch(`/api/v1/threads/${id}/tip`, "POST", { amount });
         const cntEl = document.getElementById("threadTipCount");
@@ -235,6 +263,8 @@
         showToast(`已打赏楼主 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
         // handled
+      } finally {
+        options.forEach((option) => { option.disabled = false; });
       }
     });
   });
@@ -409,13 +439,13 @@
     if (copyFloorBtn) {
       const floor = copyFloorBtn.dataset.floor;
       const url = new URL(window.location.href);
+      url.searchParams.delete("page");
       url.searchParams.set("floor", floor);
       if (url.searchParams.get("sort") === "author" || url.searchParams.get("sort") === "hot") {
         url.searchParams.set("sort", "asc");
       }
       url.hash = `floor-${floor}`;
-      navigator.clipboard?.writeText(url.toString()).catch(() => {});
-      showToast(`已复制 #${floor}楼 固定链接`, "success");
+      await copyLink(url.toString(), `已复制 #${floor}楼 固定链接`);
       return;
     }
 
@@ -450,6 +480,7 @@
     const form = e.currentTarget;
     const threadId = form.dataset.threadId;
     const ta = document.getElementById("replyTextarea");
+    if (hasPendingEditorUpload(ta)) return;
     const content = ta?.value.trim() || "";
     if (!content) {
       ensureEditorWritable(ta);
@@ -462,7 +493,7 @@
         content,
         quote_reply_id: activeQuoteReplyId,
       });
-      localStorage.removeItem(`kubbs_draft_reply_${threadId}`);
+      clearEditorDraft(form);
       flashTip("回复发表成功！", "success");
       const floorNum = data?.reply?.floor_num;
       const curSort = new URLSearchParams(window.location.search).get("sort") || "asc";
@@ -586,6 +617,7 @@
     const editId = form.dataset.editId;
     const titleEl = document.getElementById("editorTitle");
     const contentEl = document.getElementById("editorContent");
+    if (hasPendingEditorUpload(contentEl)) return;
     const payload = {
       board_slug: document.getElementById("editorBoard").value,
       title: titleEl?.value.trim() || "",
@@ -625,7 +657,7 @@
       const data = editId
         ? await apiFetch(`/api/v1/threads/${editId}`, "PUT", payload)
         : await apiFetch("/api/v1/threads", "POST", payload);
-      if (!editId) localStorage.removeItem("kubbs_draft_new_post");
+      if (!editId) clearEditorDraft(form);
       flashTip(editId ? "主题修改已保存" : "主题发布成功！", "success");
       window.location.href = `/t/${data.id}`;
     } catch {
@@ -756,6 +788,20 @@
   sharedFileInput.className = "d-none";
   document.body.appendChild(sharedFileInput);
 
+  async function uploadEditorImages(files, textarea) {
+    if (!files.length || !textarea) return;
+    editorUploads.set(textarea, (editorUploads.get(textarea) || 0) + 1);
+    try {
+      for (const file of files) {
+        await uploadEditorImageFile(file, textarea);
+      }
+    } finally {
+      const remaining = editorUploads.get(textarea) - 1;
+      if (remaining) editorUploads.set(textarea, remaining);
+      else editorUploads.delete(textarea);
+    }
+  }
+
   async function uploadEditorImageFile(file, textarea) {
     if (!file || !textarea) return;
     if (file.type && !ALLOWED_EDITOR_IMAGE_TYPES.has(file.type)) {
@@ -827,10 +873,7 @@
   sharedFileInput.addEventListener("change", async () => {
     const files = Array.from(sharedFileInput.files || []);
     const textarea = activeUploadTargetId ? document.getElementById(activeUploadTargetId) : null;
-    if (!files.length || !textarea) return;
-    for (const file of files) {
-      await uploadEditorImageFile(file, textarea);
-    }
+    await uploadEditorImages(files, textarea);
   });
 
   document.addEventListener("paste", async (e) => {
@@ -845,9 +888,7 @@
     }
     if (imgFiles.length) {
       e.preventDefault();
-      for (const file of imgFiles) {
-        await uploadEditorImageFile(file, textarea);
-      }
+      await uploadEditorImages(imgFiles, textarea);
       return;
     }
 
@@ -890,9 +931,7 @@
     const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
     e.preventDefault();
-    for (const file of files) {
-      await uploadEditorImageFile(file, textarea);
-    }
+    await uploadEditorImages(files, textarea);
   });
 
   // Notifications & Direct messages
@@ -1879,8 +1918,8 @@
   // Auto-save drafts in localStorage (New Post & Thread Reply)
   (() => {
     const postForm = document.getElementById("postEditorForm");
-    if (postForm && !postForm.dataset.editId) {
-      const DRAFT_KEY = "kubbs_draft_new_post";
+    const postDraftKey = postForm && editorDraftKey(postForm);
+    if (postDraftKey && !postForm.dataset.editId) {
       const titleEl = document.getElementById("editorTitle");
       const contentEl = document.getElementById("editorContent");
       const tagsEl = document.getElementById("editorTags");
@@ -1888,7 +1927,7 @@
       const clearBtn = document.getElementById("btnClearPostDraft");
 
       try {
-        const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        const saved = JSON.parse(localStorage.getItem(postDraftKey) || "null");
         if (saved && (saved.title || saved.content)) {
           if (titleEl && !titleEl.value && saved.title) titleEl.value = saved.title;
           if (contentEl && !contentEl.value && saved.content) contentEl.value = saved.content;
@@ -1906,17 +1945,22 @@
 
       const savePostDraft = () => {
         const title = titleEl?.value || "";
-        const content = contentEl?.value || "";
+        const content = draftContent(contentEl);
         const tags = tagsEl?.value || "";
         const shell = contentEl?.closest("[data-md-shell]");
         if (!title.trim() && !content.trim()) {
-          localStorage.removeItem(DRAFT_KEY);
+          clearEditorDraft(postForm);
           clearBtn?.classList.add("d-none");
           if (statusEl) statusEl.textContent = "";
           syncEditorShellMeta(shell);
           return;
         }
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, content, tags, ts: Date.now() }));
+        try {
+          localStorage.setItem(postDraftKey, JSON.stringify({ title, content, tags, ts: Date.now() }));
+        } catch {
+          if (statusEl) statusEl.textContent = "无法保存本地草稿";
+          return;
+        }
         if (statusEl) statusEl.textContent = "草稿已自动保存";
         clearBtn?.classList.remove("d-none");
         syncEditorShellMeta(shell);
@@ -1927,7 +1971,7 @@
       tagsEl?.addEventListener("input", savePostDraft);
 
       clearBtn?.addEventListener("click", () => {
-        localStorage.removeItem(DRAFT_KEY);
+        clearEditorDraft(postForm);
         if (titleEl) titleEl.value = "";
         const shell = contentEl?.closest("[data-md-shell]");
         if (contentEl) {
@@ -1949,26 +1993,32 @@
     }
 
     const replyForm = document.getElementById("replyForm");
-    if (replyForm) {
-      const tid = replyForm.dataset.threadId;
-      const DRAFT_KEY = `kubbs_draft_reply_${tid}`;
+    const replyDraftKey = replyForm && editorDraftKey(replyForm);
+    if (replyDraftKey) {
       const ta = document.getElementById("replyTextarea");
       const hint = document.getElementById("replyDraftHint");
       const shell = ta?.closest("[data-md-shell]");
-      const saved = localStorage.getItem(DRAFT_KEY);
-      if (ta && saved && !ta.value) {
-        ta.value = saved;
-        if (hint) hint.textContent = "已恢复回复草稿";
-        autoResizeEditor(ta);
-        syncEditorShellMeta(shell);
-      }
+      try {
+        const saved = localStorage.getItem(replyDraftKey);
+        if (ta && saved && !ta.value) {
+          ta.value = saved;
+          if (hint) hint.textContent = "已恢复回复草稿";
+          autoResizeEditor(ta);
+          syncEditorShellMeta(shell);
+        }
+      } catch {}
       ta?.addEventListener("input", () => {
-        if (ta.value.trim()) {
-          localStorage.setItem(DRAFT_KEY, ta.value);
-          if (hint) hint.textContent = "草稿已自动保存";
-        } else {
-          localStorage.removeItem(DRAFT_KEY);
-          if (hint) hint.textContent = "";
+        const content = draftContent(ta);
+        try {
+          if (content.trim()) {
+            localStorage.setItem(replyDraftKey, content);
+            if (hint) hint.textContent = "草稿已自动保存";
+          } else {
+            localStorage.removeItem(replyDraftKey);
+            if (hint) hint.textContent = "";
+          }
+        } catch {
+          if (hint) hint.textContent = "无法保存本地草稿";
         }
         syncEditorShellMeta(shell);
       });
@@ -2181,6 +2231,7 @@
     e.preventDefault();
     const id = document.getElementById("editReplyId").value;
     const ta = document.getElementById("editReplyContent");
+    if (hasPendingEditorUpload(ta)) return;
     const content = ta?.value.trim() || "";
     if (!content) {
       ensureEditorWritable(ta);
@@ -2678,19 +2729,15 @@
 
   // 长页面轻量“返回顶部”浮动按钮
   (() => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "forum-back-top";
-    btn.setAttribute("aria-label", "返回顶部");
-    btn.title = "返回顶部";
-    btn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
-    document.body.appendChild(btn);
+    const btn = document.getElementById("forumBackTop");
+    if (!btn) return;
 
     let ticking = false;
     const toggle = () => {
       btn.classList.toggle("is-visible", window.scrollY > 400);
       ticking = false;
     };
+    toggle();
     window.addEventListener("scroll", () => {
       if (!ticking) {
         ticking = true;

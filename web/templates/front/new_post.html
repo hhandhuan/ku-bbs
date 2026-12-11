@@ -18,7 +18,7 @@
           <i class="bi bi-shield-lock me-1"></i>当前账号等级或注册时长暂未达到开放版块的发帖要求，可先参与签到或回帖互动积累威望。
         </div>
         {{ else }}
-        <form id="postEditorForm" {{ if .IsEdit }}data-edit-id="{{ .Thread.ID }}"{{ end }} novalidate>
+        <form id="postEditorForm" {{ with .CurrentUser }}data-draft-user-id="{{ .ID }}"{{ end }} {{ if .IsEdit }}data-edit-id="{{ .Thread.ID }}"{{ end }} novalidate>
           <!-- 顶栏：选择版块 + 可选套用模板 -->
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width:340px;">
