@@ -102,6 +102,36 @@ func (h *Handler) ToggleFollowUser(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"followed": followed, "followers_count": followersCount})
 }
 
+// RecentNotifications 返回当前用户最近 6 条通知，供顶部通知铃铛快捷浮层使用。
+func (h *Handler) RecentNotifications(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	ctx := c.Request.Context()
+	items := h.socialSvc.ListNotifications(ctx, user.ID, "all")
+	if len(items) > 6 {
+		items = items[:6]
+	}
+	type briefItem struct {
+		ID         uint64 `json:"id"`
+		Title      string `json:"title"`
+		Content    string `json:"content"`
+		Link       string `json:"link"`
+		IsRead     bool   `json:"is_read"`
+		CreatedAt  string `json:"created_at"`
+	}
+	out := make([]briefItem, 0, len(items))
+	for _, it := range items {
+		out = append(out, briefItem{
+			ID:        it.ID,
+			Title:     it.Title,
+			Content:   it.Content,
+			Link:      it.Link,
+			IsRead:    it.IsRead,
+			CreatedAt: it.CreatedAt.Format("01-02 15:04"),
+		})
+	}
+	handler.JSONOk(c, gin.H{"items": out})
+}
+
 // MarkAllNotificationsRead 处理将当前用户所有通知标记为已读的 JSON API 请求。
 func (h *Handler) MarkAllNotificationsRead(c *gin.Context) {
 	user := middleware.CurrentUser(c)

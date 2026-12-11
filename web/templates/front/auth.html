@@ -1,8 +1,13 @@
 {{ define "content" }}
 <div class="container forum-container py-5">
   <div class="row justify-content-center">
-    <div class="col-md-6 col-lg-5">
-      <div class="forum-card overflow-hidden">
+    <div class="col-md-7 col-lg-5">
+      <div class="forum-card forum-auth-card overflow-hidden">
+        <div class="forum-auth-head text-center">
+          <img src="{{ .SiteConfig.EffectiveLogo }}" alt="{{ .SiteName }}" class="forum-auth-logo mb-2">
+          <h1 class="h5 fw-bold mb-1">欢迎来到 {{ .SiteName }}</h1>
+          <p class="small text-muted mb-0">登录或注册账号，参与社区讨论与互动</p>
+        </div>
         <div class="forum-tabs-bar">
           <ul class="nav forum-tabs nav-fill" id="authTabs">
             <li class="nav-item"><button class="nav-link active" type="button" data-mode="login">登录账号</button></li>

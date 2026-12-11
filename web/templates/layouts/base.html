@@ -19,6 +19,7 @@
       data-max-avatar-mb="{{ if .UploadConfig.MaxAvatarMB }}{{ .UploadConfig.MaxAvatarMB }}{{ else }}2{{ end }}"
       data-max-cover-mb="{{ if .UploadConfig.MaxCoverMB }}{{ .UploadConfig.MaxCoverMB }}{{ else }}5{{ end }}"
       data-max-brand-kb="{{ if .UploadConfig.MaxBrandKB }}{{ .UploadConfig.MaxBrandKB }}{{ else }}1024{{ end }}">
+  <div id="forumTopProgress" class="forum-top-progress" aria-hidden="true"></div>
   <a href="#main-content" class="visually-hidden-focusable position-fixed top-0 start-0 m-2 px-3 py-2 rounded bg-body border shadow-sm small fw-semibold" style="z-index:1100;">跳至正文</a>
   {{ template "header.html" . }}
 
@@ -35,10 +36,10 @@
   {{ template "tip_toast.html" . }}
   {{ template "confirm_modal.html" . }}
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js" crossorigin="anonymous"></script>
-  <script src="/static/js/app.js?v={{ .AssetVersion }}"></script>
-  {{ if .AdminSection }}<script src="/static/js/admin.js?v={{ .AssetVersion }}"></script>{{ end }}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js" crossorigin="anonymous" defer></script>
+  <script src="/static/js/app.js?v={{ .AssetVersion }}" defer></script>
+  {{ if .AdminSection }}<script src="/static/js/admin.js?v={{ .AssetVersion }}" defer></script>{{ end }}
 </body>
 </html>
 {{ end }}

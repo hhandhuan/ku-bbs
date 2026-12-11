@@ -1,22 +1,23 @@
 {{ define "footer.html" }}
-<footer class="forum-footer mt-5 py-3">
+<footer class="forum-footer mt-5">
   <div class="container forum-container">
     {{ if .FriendLinks }}
-    <div class="d-flex flex-wrap align-items-center gap-2 pb-2 mb-2 border-bottom" style="border-color:var(--f-border-soft) !important;">
-      <span class="small text-muted fw-medium me-1"><i class="bi bi-link-45deg me-1"></i>友情链接：</span>
+    <div class="forum-footer-links d-flex flex-wrap align-items-center gap-2">
+      <span class="forum-footer-links-label"><i class="bi bi-link-45deg me-1"></i>友情链接</span>
       {{ range .FriendLinks }}
-      <a href="{{ .URL }}" target="_blank" rel="noopener noreferrer" class="small text-muted" title="{{ .Description }}">{{ .Name }}</a>
+      <a href="{{ .URL }}" target="_blank" rel="noopener noreferrer" class="forum-footer-pill" title="{{ .Description }}">{{ .Name }}</a>
       {{ end }}
     </div>
     {{ end }}
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
-      <div class="d-flex flex-wrap justify-content-center gap-3">
+    <div class="forum-footer-bar d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+      <div class="d-flex flex-wrap justify-content-center gap-3 forum-footer-nav">
         <a href="/">社区首页</a>
         <a href="/boards">版块目录</a>
+        <a href="/leaderboard">活跃排行</a>
         <a href="/notifications">消息中心</a>
         <a href="/profile">个人中心</a>
       </div>
-      <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+      <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 forum-footer-meta">
         <span>{{ if .SiteConfig.FooterText }}{{ .SiteConfig.FooterText }}{{ else }}{{ .SiteName }} · Go (Gin) + MySQL + Redis{{ end }}</span>
         {{ if .SiteConfig.ICPNumber }}
         <span class="forum-dot">·</span>

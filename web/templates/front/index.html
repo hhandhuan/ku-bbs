@@ -3,8 +3,8 @@
   <div class="row g-3 g-lg-4 align-items-start">
     <main class="col-lg-9">
       {{ if .SiteConfig.SiteAnnouncement }}
-      <section class="forum-card mb-3 px-3 py-2 d-flex align-items-start gap-2" style="border-left:3px solid var(--f-brand);">
-        <span class="d-inline-flex align-items-center text-primary flex-shrink-0" style="height:22px;"><i class="bi bi-megaphone-fill"></i></span>
+      <section class="forum-card forum-announcement-bar mb-3">
+        <span class="forum-announcement-ico" aria-hidden="true"><i class="bi bi-megaphone-fill"></i></span>
         <div class="small forum-preline-text flex-grow-1">{{ .SiteConfig.SiteAnnouncement }}</div>
       </section>
       {{ end }}
@@ -16,8 +16,9 @@
             <span class="fw-semibold">版块速览</span>
             <a href="/boards" class="small text-muted">查看全部版块 &raquo;</a>
           </div>
-          <button class="btn btn-link btn-sm text-decoration-none text-muted p-0" type="button" data-bs-toggle="collapse" data-bs-target="#boardsOverview" aria-expanded="false">
-            展开 / 收起
+          <button class="forum-collapse-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#boardsOverview" aria-expanded="false">
+            <span>展开 / 收起</span>
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
           </button>
         </div>
         <div class="collapse" id="boardsOverview">
@@ -161,12 +162,12 @@
 
     <!-- 右侧栏 -->
     <aside class="col-lg-3 d-flex flex-column gap-3">
-      <div class="forum-card p-3">
+      <div class="forum-card forum-checkin-card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="fw-semibold">{{ .SiteName }}</span>
+          <span class="fw-bold forum-checkin-site">{{ .SiteName }}</span>
           {{ if .SiteConfig.SiteSince }}<span class="forum-est-tag">{{ .SiteConfig.SiteSince }}</span>{{ end }}
         </div>
-        {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
+        {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3 lh-base">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
         <button type="button" id="btnCheckin" data-reward="{{ .SiteConfig.CheckinCoins }}" class="btn btn-sm forum-btn-checkin w-100 mb-2" {{ if .CheckedIn }}disabled{{ end }}>
           {{ if .CheckedIn }}
             <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 酷币)
@@ -174,7 +175,7 @@
             <i class="bi bi-calendar2-check me-1"></i> 今日签到 · 领 +{{ .SiteConfig.CheckinCoins }} 酷币
           {{ end }}
         </button>
-        <div class="text-muted text-center small" id="checkinHint">
+        <div class="forum-checkin-hint text-muted text-center small" id="checkinHint">
           今日已有 <strong>{{ .CheckinCount }}</strong> 人签到{{ if gt .CheckinStreak 0 }} · 已连签 <strong>{{ .CheckinStreak }}</strong> 天{{ end }}
           {{ if gt .SiteConfig.Streak7Bonus 0 }}<div class="mt-1" style="font-size:11px;">每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 酷币</div>{{ end }}
         </div>
@@ -222,14 +223,14 @@
           <div class="forum-side-title mb-0">活跃坛友</div>
           <a href="/leaderboard" class="small text-decoration-none">完整榜单 <i class="bi bi-chevron-right"></i></a>
         </div>
-        <div class="d-flex flex-column gap-2">
+        <div class="d-flex flex-column gap-1">
           {{ range .ActiveUsers }}
-          <a href="/u/{{ .Username }}" class="d-flex align-items-center gap-2">
+          <a href="/u/{{ .Username }}" class="forum-active-user-row">
             <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
             <div class="min-w-0 flex-grow-1 small fw-medium text-truncate">
               {{ .Username }}
             </div>
-            <span class="text-muted small forum-num">{{ .Reputation }}</span>
+            <span class="forum-active-user-rep forum-num">{{ .Reputation }}</span>
           </a>
           {{ else }}
           <div class="small text-muted">暂无成员</div>

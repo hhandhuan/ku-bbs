@@ -59,6 +59,7 @@ func registerAPIRoutes(api *gin.RouterGroup, rdb *redis.Client, rl config.RateLi
 		authed.POST("/markdown/preview", apiH.PreviewMarkdown)
 		authed.POST("/reports", rlMiddleware("report", rl.Report), apiH.CreateReport)
 		authed.POST("/upload/image", middleware.RequireActiveUserAPI(), rlMiddleware("upload", rl.Upload), apiH.UploadImage)
+		authed.GET("/notifications/recent", apiH.RecentNotifications)
 		authed.POST("/notifications/read-all", apiH.MarkAllNotificationsRead)
 		authed.POST("/notifications/read", apiH.MarkOneNotificationRead)
 		authed.POST("/messages", middleware.RequireActiveUserAPI(), apiH.SendMessage)

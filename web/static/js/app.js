@@ -2749,4 +2749,226 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   })();
+
+  // 顶部导航：滚动吸顶微缩 & 分段胶囊流体滑块
+  (() => {
+    const header = document.getElementById("forumHeader");
+    if (header) {
+      let ticking = false;
+      const syncScroll = () => {
+        header.classList.toggle("is-scrolled", window.scrollY > 18);
+        ticking = false;
+      };
+      syncScroll();
+      window.addEventListener("scroll", () => {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(syncScroll);
+        }
+      }, { passive: true });
+    }
+
+    const pills = document.getElementById("forumNavPills");
+    const slider = document.getElementById("forumNavSlider");
+    if (!pills || !slider) return;
+
+    const moveSlider = (target) => {
+      if (!target || window.innerWidth < 992) {
+        slider.classList.remove("is-ready");
+        return;
+      }
+      const navRect = pills.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      slider.style.width = `${rect.width}px`;
+      slider.style.transform = `translateX(${rect.left - navRect.left - 4}px)`;
+      slider.classList.add("is-ready");
+    };
+
+    const getActive = () => pills.querySelector(".nav-link.active");
+    window.requestAnimationFrame(() => moveSlider(getActive()));
+    window.addEventListener("resize", () => moveSlider(getActive()));
+
+    pills.querySelectorAll(".nav-link").forEach((link) => {
+      link.addEventListener("mouseenter", () => moveSlider(link));
+    });
+    pills.addEventListener("mouseleave", () => moveSlider(getActive()));
+  })();
+
+  // 顶部全局加载进度条（跨页无缝衔接 + 站内跳转 / 表单提交 / 手动调用）
+  (() => {
+    const bar = document.getElementById("forumTopProgress");
+    if (!bar) return;
+
+    const NAV_KEY = "kb_top_progress_pending";
+    let timer = null;
+    let hideTimer = null;
+    let resetTimer = null;
+    let resumeFrame = null;
+    let progress = 0;
+
+    const cancelCompletion = () => {
+      clearTimeout(hideTimer);
+      clearTimeout(resetTimer);
+      if (resumeFrame !== null) {
+        window.cancelAnimationFrame(resumeFrame);
+        resumeFrame = null;
+      }
+    };
+
+    const start = (persist = false) => {
+      clearInterval(timer);
+      cancelCompletion();
+      if (persist) {
+        try { sessionStorage.setItem(NAV_KEY, String(Date.now())); } catch (_) {}
+      }
+      progress = 22;
+      bar.style.transition = "none";
+      bar.style.width = "0%";
+      bar.classList.add("is-active");
+      bar.offsetWidth;
+      bar.style.transition = "";
+      bar.style.width = `${progress}%`;
+
+      timer = setInterval(() => {
+        progress += Math.max(1.5, (90 - progress) * 0.14);
+        if (progress >= 90) {
+          progress = 90;
+          clearInterval(timer);
+        }
+        bar.style.width = `${progress}%`;
+      }, 160);
+    };
+
+    const finish = (delay) => {
+      clearInterval(timer);
+      cancelCompletion();
+      if (!bar.classList.contains("is-active")) return;
+      bar.style.width = "100%";
+      hideTimer = setTimeout(() => {
+        bar.classList.remove("is-active");
+        resetTimer = setTimeout(() => {
+          bar.style.width = "0%";
+        }, 260);
+      }, delay);
+    };
+    const done = () => finish(180);
+
+    // 新页面加载时：若来自站内跳转，无缝从 60% 冲刺到 100% 后淡出
+    const resumeFinish = () => {
+      let ts = 0;
+      try {
+        ts = Number(sessionStorage.getItem(NAV_KEY) || 0);
+        sessionStorage.removeItem(NAV_KEY);
+      } catch (_) {}
+      if (!ts || Date.now() - ts > 15000) return;
+
+      bar.style.transition = "none";
+      bar.style.width = "60%";
+      bar.classList.add("is-active");
+      bar.offsetWidth;
+      bar.style.transition = "";
+      resumeFrame = window.requestAnimationFrame(() => {
+        resumeFrame = null;
+        finish(200);
+      });
+    };
+
+    resumeFinish();
+
+    window.ForumProgress = { start: () => start(false), done };
+
+    // 拦截同源页面跳转链接
+    document.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target.closest("a[href]");
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const href = link.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:")) return;
+      try {
+        const url = new URL(link.href, window.location.href);
+        if (url.origin === window.location.origin && (url.pathname !== window.location.pathname || url.search !== window.location.search)) {
+          start(true);
+        }
+      } catch (_) {}
+    });
+
+    // 拦截常规表单提交
+    document.addEventListener("submit", (e) => {
+      if (!e.defaultPrevented) start(true);
+    });
+
+    // 浏览器后退/bfcache 恢复时自动收尾
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) done();
+    });
+  })();
+
+  // 顶部通知铃铛快捷浮层（按需拉取 + 全部已读）
+  (() => {
+    const dropdown = document.getElementById("headerNotifDropdown");
+    const listEl = document.getElementById("headerNotifList");
+    const readAllBtn = document.getElementById("headerNotifReadAll");
+    if (!dropdown || !listEl) return;
+
+    let loaded = false;
+    let recentRequest = null;
+
+    const loadRecent = async () => {
+      if (loaded || recentRequest) return;
+      const request = new AbortController();
+      recentRequest = request;
+      listEl.innerHTML = '<div class="text-center py-4 small text-muted">加载中...</div>';
+      try {
+        const res = await fetch("/api/v1/notifications/recent", {
+          credentials: "same-origin",
+          signal: request.signal,
+        });
+        const json = await res.json();
+        if (recentRequest !== request) return;
+        if (!res.ok || json?.code !== 0 || !Array.isArray(json.data?.items)) {
+          throw new Error("加载通知失败");
+        }
+        const { items } = json.data;
+        if (!items.length) {
+          listEl.innerHTML = '<div class="text-center py-4 small text-muted"><i class="bi bi-bell-slash d-block fs-5 mb-1 opacity-50"></i>暂无新消息</div>';
+        } else {
+          listEl.innerHTML = items.map((it) => `
+            <a href="${escHTML(it.link || "/notifications")}" class="forum-notif-menu-item ${it.is_read ? "is-read" : ""}">
+              <span class="forum-notif-menu-dot" aria-hidden="true"></span>
+              <div class="min-w-0 flex-grow-1">
+                ${it.title ? `<div class="forum-notif-menu-title">${escHTML(it.title)}</div>` : ""}
+                ${it.content ? `<div class="forum-notif-menu-desc">${escHTML(it.content)}</div>` : ""}
+                <div class="forum-notif-menu-time">${escHTML(it.created_at)}</div>
+              </div>
+            </a>
+          `).join("");
+        }
+        loaded = true;
+      } catch (_) {
+        if (recentRequest === request) {
+          listEl.innerHTML = '<div class="text-center py-4 small text-muted">加载失败，请重新打开通知重试</div>';
+        }
+      } finally {
+        if (recentRequest === request) recentRequest = null;
+      }
+    };
+
+    dropdown.addEventListener("show.bs.dropdown", loadRecent);
+
+    readAllBtn?.addEventListener("click", async () => {
+      if (readAllBtn.disabled) return;
+      readAllBtn.disabled = true;
+      try {
+        await apiFetch("/api/v1/notifications/read-all", "POST");
+        recentRequest?.abort();
+        recentRequest = null;
+        listEl.querySelectorAll(".forum-notif-menu-item").forEach((el) => el.classList.add("is-read"));
+        document.getElementById("headerUnreadDot")?.remove();
+        if (!loaded) loadRecent();
+      } catch (_) {
+      } finally {
+        readAllBtn.disabled = false;
+      }
+    });
+  })();
 })();

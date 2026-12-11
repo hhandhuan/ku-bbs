@@ -33,7 +33,8 @@
   </a>
   {{ end }}
   <a href="/t/{{ .ID }}#replies" class="forum-reply-pill" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
-    {{ .RepliesCount }}
+    <i class="bi bi-chat-dots" aria-hidden="true"></i>
+    <span class="forum-num">{{ .RepliesCount }}</span>
   </a>
 </article>
 {{ end }}

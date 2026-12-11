@@ -1,8 +1,8 @@
 {{ define "header.html" }}
-<header class="forum-header sticky-top">
+<header class="forum-header sticky-top" id="forumHeader">
   <nav class="navbar navbar-expand-lg py-0" aria-label="主导航">
     <div class="container forum-container">
-      <a class="navbar-brand forum-brand d-flex align-items-center gap-2 me-4" href="/">
+      <a class="navbar-brand forum-brand d-flex align-items-center gap-2 me-3 me-lg-4" href="/">
         <img src="{{ .SiteConfig.EffectiveLogo }}" alt="{{ .SiteName }}" class="forum-logo-img">
         <span class="forum-logo-name">{{ .SiteName }}</span>
       </a>
@@ -11,13 +11,14 @@
         <button type="button" class="forum-icon-btn js-theme-toggle" aria-label="切换主题">
           {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
         </button>
-        <button class="navbar-toggler border-0 shadow-none p-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="展开菜单">
-          <i class="bi bi-list fs-4"></i>
+        <button class="navbar-toggler forum-icon-btn border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="展开菜单">
+          <i class="bi bi-list fs-5"></i>
         </button>
       </div>
 
       <div class="collapse navbar-collapse" id="mainNavbar">
-        <ul class="navbar-nav me-auto gap-lg-1">
+        <ul class="navbar-nav forum-nav-pills me-auto" id="forumNavPills">
+          <li class="forum-nav-slider d-none d-lg-block" id="forumNavSlider" aria-hidden="true"></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "home" }}active{{ end }}" {{ if eq .ActiveNav "home" }}aria-current="page"{{ end }} href="/">首页</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" {{ if eq .ActiveNav "boards" }}aria-current="page"{{ end }} href="/boards">版块</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" {{ if eq .ActiveNav "digest" }}aria-current="page"{{ end }} href="/?filter=digest">精华</a></li>
@@ -28,25 +29,46 @@
           <div class="forum-search-box">
             <i class="bi bi-search forum-search-ico" aria-hidden="true"></i>
             <input type="search" name="q" value="{{ .Query }}" class="form-control forum-search-input" placeholder="搜索主题、作者..." aria-label="搜索主题、正文或作者">
-            <span class="forum-search-kbd d-none d-lg-inline-block" aria-hidden="true">/</span>
+            <kbd class="forum-search-kbd d-none d-lg-inline-flex" aria-hidden="true">/</kbd>
           </div>
         </form>
 
-        <div class="d-flex align-items-center gap-1 pb-2 pb-lg-0">
+        <div class="forum-header-actions d-flex align-items-center gap-2 pb-3 pb-lg-0">
           <button type="button" class="forum-icon-btn d-none d-lg-inline-flex js-theme-toggle" aria-label="切换主题" title="切换主题">
             {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
           </button>
+          {{ if .CurrentUser }}
+          <div class="dropdown" id="headerNotifDropdown">
+            <button type="button" class="forum-icon-btn" id="headerNotifTrigger" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="消息通知" aria-label="消息通知">
+              <i class="bi bi-bell"></i>
+              {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot" id="headerUnreadDot">{{ .UnreadCount }}</span>{{ end }}
+            </button>
+            <div class="dropdown-menu dropdown-menu-start dropdown-menu-lg-end forum-notif-menu">
+              <div class="forum-notif-menu-head">
+                <span class="fw-bold small">消息通知</span>
+                <button type="button" class="forum-notif-readall" id="headerNotifReadAll">全部已读</button>
+              </div>
+              <div class="forum-notif-menu-list" id="headerNotifList">
+                <div class="text-center py-4 small text-muted">加载中...</div>
+              </div>
+              <a href="/notifications" class="forum-notif-menu-foot">查看全部通知 <i class="bi bi-arrow-right-short"></i></a>
+            </div>
+          </div>
+          {{ else }}
           <a href="/notifications" class="forum-icon-btn" title="消息通知" aria-label="消息通知">
             <i class="bi bi-bell"></i>
-            {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot">{{ .UnreadCount }}</span>{{ end }}
           </a>
-          <a href="/new" class="btn btn-sm forum-btn-primary ms-1">
-            <i class="bi bi-plus-lg me-1"></i>发帖
+          {{ end }}
+          <a href="/new" class="btn btn-sm forum-btn-primary forum-nav-cta">
+            <i class="bi bi-plus-lg"></i><span>发帖</span>
           </a>
           {{ if .CurrentUser }}
-          <div class="dropdown ms-1">
+          <div class="dropdown">
             <button class="forum-avatar-trigger d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="个人菜单">
-              <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-mini-avatar forum-avatar-img">
+              <span class="forum-avatar-wrap">
+                <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-mini-avatar forum-avatar-img">
+                <span class="forum-avatar-online" aria-hidden="true"></span>
+              </span>
               <span class="small fw-medium d-lg-none">{{ .CurrentUser.Username }}</span>
             </button>
             <div class="dropdown-menu dropdown-menu-end forum-user-menu">
@@ -54,7 +76,10 @@
                 <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-user-menu-avatar forum-avatar-img">
                 <div class="min-w-0 flex-grow-1">
                   <div class="forum-user-menu-name text-truncate">{{ .CurrentUser.Username }}</div>
-                  <div class="forum-user-menu-sub">LV{{ .CurrentUser.Level }} · <span class="forum-num">{{ .CurrentUser.Coins }}</span> 酷币</div>
+                  <div class="forum-user-menu-sub">
+                    <span class="forum-user-lv">LV{{ .CurrentUser.Level }}</span>
+                    <span><span class="forum-num">{{ .CurrentUser.Coins }}</span> 酷币</span>
+                  </div>
                 </div>
                 <i class="bi bi-chevron-right text-muted small flex-shrink-0" aria-hidden="true"></i>
               </a>
