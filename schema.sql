@@ -598,7 +598,7 @@ INSERT IGNORE INTO `site_settings` (`key_name`, `val`, `updated_at`) VALUES
 ('site_since',             '',                                     '2026-11-27 00:00:00'),
 ('icp_number',             '',                                     '2026-11-27 00:00:00'),
 ('site_logo',              '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
-('site_favicon',           '/static/icons/site-1.svg',             '2026-11-27 00:00:00'),
+('site_favicon',           '',                                     '2026-11-27 00:00:00'),
 ('site_announcement',      '',                                     '2026-11-27 00:00:00'),
 ('allow_register',         '1',                                    '2026-11-27 00:00:00'),
 ('register_coins',         '80',                                   '2026-11-27 00:00:00'),

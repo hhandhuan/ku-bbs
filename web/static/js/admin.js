@@ -868,31 +868,66 @@
     }
   });
 
-  // Admin site icon picker & custom Logo / Favicon upload
+  // Admin site icon picker, theme palette live preview & custom Logo / Favicon upload
+  const PALETTE_ICON_MAP = {
+    "warm-teal": "/static/icons/site-1.svg",
+    "modern-blue": "/static/icons/site-2.svg",
+    "warm-amber": "/static/icons/site-3.svg",
+    "eye-sage": "/static/icons/site-4.svg",
+    "sepia-book": "/static/icons/site-5.svg",
+    "mist-slate": "/static/icons/site-6.svg",
+  };
+
+  function updateDocumentLogo(src) {
+    if (!src) return;
+    document.querySelectorAll(".forum-logo-img").forEach((img) => {
+      img.src = src;
+    });
+  }
+
+  function updateDocumentFavicon(href) {
+    if (!href) return;
+    let link = document.querySelector('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }
+
+  let syncAdminBrandPreview = () => {};
+
   (() => {
     const logoHidden = document.getElementById("cfgSiteLogo");
     const favHidden = document.getElementById("cfgSiteFavicon");
-    const logoPreview = document.getElementById("previewSiteLogo");
     const favPreview = document.getElementById("previewSiteFavicon");
+    const favStatusHint = document.getElementById("faviconStatusHint");
     const resetFavBtn = document.getElementById("btnResetSiteFavicon");
     if (!logoHidden) return;
 
     function syncFaviconPreview() {
-      const effectiveFav = favHidden?.value || logoHidden.value || "/static/icons/site-1.svg";
+      const hasCustomFav = Boolean(favHidden && favHidden.value);
+      const effectiveFav = (hasCustomFav ? favHidden.value : logoHidden.value) || "/static/icons/site-1.svg";
       if (favPreview) favPreview.src = effectiveFav;
-      resetFavBtn?.classList.toggle("d-none", !(favHidden && favHidden.value));
+      if (favStatusHint) favStatusHint.textContent = hasCustomFav ? "已独立配置" : "默认自动复用 Logo";
+      updateDocumentFavicon(effectiveFav);
+      resetFavBtn?.classList.toggle("d-none", !hasCustomFav);
     }
 
-    document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const path = btn.dataset.path || "";
-        logoHidden.value = path;
-        if (logoPreview) logoPreview.src = path;
-        document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        syncFaviconPreview();
-      });
-    });
+    function applyThemeIcon(path) {
+      if (!path) return;
+      logoHidden.value = path;
+      if (favHidden) favHidden.value = "";
+      updateDocumentLogo(path);
+      syncFaviconPreview();
+    }
+
+    syncAdminBrandPreview = () => {
+      const currentLogo = logoHidden.value || "/static/icons/site-1.svg";
+      updateDocumentLogo(currentLogo);
+      syncFaviconPreview();
+    };
 
     async function uploadBrandAsset(file) {
       if (!file) return "";
@@ -933,8 +968,7 @@
       const url = await uploadBrandAsset(logoInput.files?.[0]);
       if (!url) return;
       logoHidden.value = url;
-      if (logoPreview) logoPreview.src = url;
-      document.querySelectorAll("#siteIconPicker .js-pick-site-icon").forEach((b) => b.classList.remove("active"));
+      updateDocumentLogo(url);
       syncFaviconPreview();
     });
 
@@ -956,22 +990,25 @@
       syncFaviconPreview();
       showToast("已恢复自动复用站点 Logo，请记得点击保存", "info");
     });
-  })();
 
-  // Admin theme palette live preview picker
-  document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const pal = btn.dataset.palette || "warm-teal";
-      const hidden = document.getElementById("cfgThemePalette");
-      if (hidden) {
-        hidden.value = pal;
-        hidden.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      document.documentElement.setAttribute("data-palette", pal);
-      document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+    // Admin theme palette live preview picker (syncs palette, Logo & Favicon)
+    document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pal = btn.dataset.palette || "warm-teal";
+        const hidden = document.getElementById("cfgThemePalette");
+        if (hidden) {
+          hidden.value = pal;
+          hidden.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        document.documentElement.setAttribute("data-palette", pal);
+        document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const matchedIcon = btn.dataset.icon || PALETTE_ICON_MAP[pal];
+        applyThemeIcon(matchedIcon);
+      });
     });
-  });
+  })();
 
   // Admin Site Settings: segmented tabs, quick filter search, live member card preview & dirty state bar
   (() => {
@@ -1075,9 +1112,7 @@
 
     form.addEventListener("input", syncDirtyState);
     form.addEventListener("change", syncDirtyState);
-    document.querySelectorAll("#siteIconPicker .js-pick-site-icon, #btnResetSiteFavicon").forEach((el) => {
-      el.addEventListener("click", () => setTimeout(syncDirtyState, 0));
-    });
+    document.getElementById("btnResetSiteFavicon")?.addEventListener("click", () => setTimeout(syncDirtyState, 0));
 
     resetBtn?.addEventListener("click", () => {
       form.reset();
@@ -1085,6 +1120,7 @@
       document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((b) => {
         b.classList.toggle("active", b.dataset.palette === initialPalette);
       });
+      syncAdminBrandPreview();
       syncMemberPreview();
       syncDirtyState();
       showToast("已恢复为上次保存的配置", "info");

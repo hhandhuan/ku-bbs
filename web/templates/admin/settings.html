@@ -103,11 +103,15 @@
   <!-- ==================== Tab 2: 品牌与外观 ==================== -->
   <div class="admin-settings-pane d-none" data-pane="brand">
     <div class="d-flex flex-column gap-3">
-      <section class="forum-card js-setting-item" data-keywords="网站图标 logo favicon 品牌 导航栏图标 上传">
-        <div class="forum-card-header fw-semibold">站点图标（Logo 与 Favicon）</div>
+      <section class="forum-card js-setting-item" data-keywords="网站图标 logo favicon 品牌 导航栏图标 上传 主题配色 色板 风格 暖纸青绿 现代晴蓝 陶土琥珀 竹影护眼 羊皮书卷 烟岚雾蓝 theme_palette">
+        <div class="forum-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <span class="fw-semibold"><i class="bi bi-palette me-1 text-primary"></i>主题配色与站点图标</span>
+          <span class="text-muted" style="font-size:11.5px;">切换主题将自动切换对应的默认 Logo 与 Favicon，也支持单独上传自定义图标</span>
+        </div>
         <div class="p-3">
           <input type="hidden" id="cfgSiteLogo" name="site_logo" value="{{ .SiteConfig.SiteLogo }}">
           <input type="hidden" id="cfgSiteFavicon" name="site_favicon" value="{{ .SiteConfig.SiteFavicon }}">
+          <input type="hidden" id="cfgThemePalette" name="theme_palette" value="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
 
           <div class="admin-brand-stage mb-3">
             <div class="d-flex flex-wrap align-items-center gap-3">
@@ -123,7 +127,7 @@
                 <img id="previewSiteFavicon" src="{{ .SiteConfig.EffectiveFavicon }}" alt="Favicon 预览" style="width:22px;height:22px;border-radius:4px;object-fit:contain;">
                 <div>
                   <div class="small fw-semibold">标签页 Favicon</div>
-                  <div class="text-muted" style="font-size:11px;">{{ if .SiteConfig.SiteFavicon }}已独立配置{{ else }}默认自动复用 Logo{{ end }}</div>
+                  <div id="faviconStatusHint" class="text-muted" style="font-size:11px;">{{ if .SiteConfig.SiteFavicon }}已独立配置{{ else }}默认自动复用 Logo{{ end }}</div>
                 </div>
               </div>
             </div>
@@ -136,135 +140,143 @@
             </div>
           </div>
 
-          <div class="row g-2" id="siteIconPicker">
-            {{ $effLogo := .SiteConfig.EffectiveLogo }}
-            {{ range .DefaultSiteIcons }}
-            <div class="col-4 col-sm-2">
-              <button type="button" class="forum-site-icon-pick w-100 js-pick-site-icon {{ if eq .Path $effLogo }}active{{ end }}" data-path="{{ .Path }}">
-                <img src="{{ .Path }}" alt="{{ .Label }}" style="width:30px;height:30px;">
-                <span class="d-block text-muted mt-1" style="font-size:11px;">{{ .Label }}</span>
-              </button>
-            </div>
-            {{ end }}
-          </div>
-        </div>
-      </section>
-
-      <div class="row g-3">
-        <div class="col-lg-8">
-          <section class="forum-card h-100 js-setting-item" data-keywords="主题配色 色板 风格 暖纸青绿 现代晴蓝 陶土琥珀 竹影护眼 羊皮书卷 烟岚雾蓝 theme_palette">
-            <div class="forum-card-header fw-semibold">主题配色</div>
-            <div class="p-3">
-              <input type="hidden" id="cfgThemePalette" name="theme_palette" value="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
-              <div class="row g-2" id="adminPalettePicker">
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if or (eq .SiteConfig.ThemePalette "") (eq .SiteConfig.ThemePalette "warm-teal") }}active{{ end }}" data-palette="warm-teal">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+          <div class="row g-2" id="adminPalettePicker">
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if or (eq .SiteConfig.ThemePalette "") (eq .SiteConfig.ThemePalette "warm-teal") }}active{{ end }}" data-palette="warm-teal" data-icon="/static/icons/site-1.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-1.svg" alt="暖纸青绿" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#0f766e;"></span>
-                      <span class="small fw-semibold">暖纸青绿</span>
+                      <span class="small fw-semibold text-truncate">暖纸青绿</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f6f5f1;"></span>
                       <span class="forum-pal-chip" style="background:#0f766e;"></span>
                       <span class="forum-pal-chip" style="background:#2dd4bf;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "modern-blue" }}active{{ end }}" data-palette="modern-blue">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+              </button>
+            </div>
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "modern-blue" }}active{{ end }}" data-palette="modern-blue" data-icon="/static/icons/site-2.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-2.svg" alt="现代晴蓝" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#2563eb;"></span>
-                      <span class="small fw-semibold">现代晴蓝</span>
+                      <span class="small fw-semibold text-truncate">现代晴蓝</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f5f7fb;"></span>
                       <span class="forum-pal-chip" style="background:#2563eb;"></span>
                       <span class="forum-pal-chip" style="background:#3b82f6;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "warm-amber" }}active{{ end }}" data-palette="warm-amber">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+              </button>
+            </div>
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "warm-amber" }}active{{ end }}" data-palette="warm-amber" data-icon="/static/icons/site-3.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-3.svg" alt="陶土琥珀" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#c25e2c;"></span>
-                      <span class="small fw-semibold">陶土琥珀</span>
+                      <span class="small fw-semibold text-truncate">陶土琥珀</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#faf7f2;"></span>
                       <span class="forum-pal-chip" style="background:#c25e2c;"></span>
                       <span class="forum-pal-chip" style="background:#f59e6c;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "eye-sage" }}active{{ end }}" data-palette="eye-sage">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+              </button>
+            </div>
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "eye-sage" }}active{{ end }}" data-palette="eye-sage" data-icon="/static/icons/site-4.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-4.svg" alt="竹影护眼" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#2d6a4f;"></span>
-                      <span class="small fw-semibold">竹影护眼</span>
+                      <span class="small fw-semibold text-truncate">竹影护眼</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#eef3ee;"></span>
                       <span class="forum-pal-chip" style="background:#2d6a4f;"></span>
                       <span class="forum-pal-chip" style="background:#6ec498;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "sepia-book" }}active{{ end }}" data-palette="sepia-book">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+              </button>
+            </div>
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "sepia-book" }}active{{ end }}" data-palette="sepia-book" data-icon="/static/icons/site-5.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-5.svg" alt="羊皮书卷" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#7c5230;"></span>
-                      <span class="small fw-semibold">羊皮书卷</span>
+                      <span class="small fw-semibold text-truncate">羊皮书卷</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#f4ecd8;"></span>
                       <span class="forum-pal-chip" style="background:#7c5230;"></span>
                       <span class="forum-pal-chip" style="background:#d8a46f;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-                <div class="col-sm-4">
-                  <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "mist-slate" }}active{{ end }}" data-palette="mist-slate">
-                    <div class="d-flex align-items-center gap-2 mb-1">
+              </button>
+            </div>
+            <div class="col-6 col-md-4">
+              <button type="button" class="forum-palette-card w-100 js-pick-palette {{ if eq .SiteConfig.ThemePalette "mist-slate" }}active{{ end }}" data-palette="mist-slate" data-icon="/static/icons/site-6.svg">
+                <div class="d-flex align-items-center gap-2">
+                  <img src="/static/icons/site-6.svg" alt="烟岚雾蓝" class="forum-palette-icon">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center gap-1 mb-1">
                       <span class="forum-tone-dot" style="background:#3b6998;"></span>
-                      <span class="small fw-semibold">烟岚雾蓝</span>
+                      <span class="small fw-semibold text-truncate">烟岚雾蓝</span>
                     </div>
                     <div class="d-flex gap-1">
                       <span class="forum-pal-chip" style="background:#eff2f6;"></span>
                       <span class="forum-pal-chip" style="background:#3b6998;"></span>
                       <span class="forum-pal-chip" style="background:#7eb2e6;"></span>
                     </div>
-                  </button>
+                  </div>
                 </div>
-              </div>
+              </button>
             </div>
-          </section>
+          </div>
         </div>
+      </section>
 
-        <div class="col-lg-4">
-          <section class="forum-card h-100">
-            <div class="forum-card-header fw-semibold"><i class="bi bi-layout-text-window-reverse me-1 text-primary"></i>默认阅读偏好</div>
-            <div class="p-3 d-flex flex-column gap-3">
-              <div class="js-setting-item" data-keywords="默认昼夜模式 白天 黑夜 深色 浅色 default_theme">
-                <label for="cfgDefaultTheme" class="form-label small fw-medium mb-1">首次访问昼夜模式</label>
-                <select id="cfgDefaultTheme" name="default_theme" class="form-select form-select-sm">
-                  <option value="light" {{ if ne .SiteConfig.DefaultTheme "dark" }}selected{{ end }}>白天模式（浅色优先）</option>
-                  <option value="dark" {{ if eq .SiteConfig.DefaultTheme "dark" }}selected{{ end }}>黑夜模式（深色优先）</option>
-                </select>
-              </div>
-              <div class="js-setting-item" data-keywords="每页条数 分页 列表数量 page_size">
-                <label for="cfgPageSize" class="form-label small fw-medium mb-1">列表每页显示条数</label>
-                <select id="cfgPageSize" name="page_size" class="form-select form-select-sm">
-                  <option value="10" {{ if eq .SiteConfig.SafePageSize 10 }}selected{{ end }}>每页 10 条（紧凑）</option>
-                  <option value="15" {{ if eq .SiteConfig.SafePageSize 15 }}selected{{ end }}>每页 15 条</option>
-                  <option value="20" {{ if eq .SiteConfig.SafePageSize 20 }}selected{{ end }}>每页 20 条（推荐）</option>
-                  <option value="30" {{ if eq .SiteConfig.SafePageSize 30 }}selected{{ end }}>每页 30 条（高密度）</option>
-                </select>
-                <div class="form-text mt-1" style="font-size:11.5px;">统一作用于首页、版块列表、回复楼层与个人主页。</div>
-              </div>
+      <section class="forum-card">
+        <div class="forum-card-header fw-semibold"><i class="bi bi-layout-text-window-reverse me-1 text-primary"></i>默认阅读偏好</div>
+        <div class="p-3">
+          <div class="row g-3">
+            <div class="col-md-6 js-setting-item" data-keywords="默认昼夜模式 白天 黑夜 深色 浅色 default_theme">
+              <label for="cfgDefaultTheme" class="form-label small fw-medium mb-1">首次访问昼夜模式</label>
+              <select id="cfgDefaultTheme" name="default_theme" class="form-select form-select-sm">
+                <option value="light" {{ if ne .SiteConfig.DefaultTheme "dark" }}selected{{ end }}>白天模式（浅色优先）</option>
+                <option value="dark" {{ if eq .SiteConfig.DefaultTheme "dark" }}selected{{ end }}>黑夜模式（深色优先）</option>
+              </select>
             </div>
-          </section>
+            <div class="col-md-6 js-setting-item" data-keywords="每页条数 分页 列表数量 page_size">
+              <label for="cfgPageSize" class="form-label small fw-medium mb-1">列表每页显示条数</label>
+              <select id="cfgPageSize" name="page_size" class="form-select form-select-sm">
+                <option value="10" {{ if eq .SiteConfig.SafePageSize 10 }}selected{{ end }}>每页 10 条（紧凑）</option>
+                <option value="15" {{ if eq .SiteConfig.SafePageSize 15 }}selected{{ end }}>每页 15 条</option>
+                <option value="20" {{ if eq .SiteConfig.SafePageSize 20 }}selected{{ end }}>每页 20 条（推荐）</option>
+                <option value="30" {{ if eq .SiteConfig.SafePageSize 30 }}selected{{ end }}>每页 30 条（高密度）</option>
+              </select>
+              <div class="form-text mt-1" style="font-size:11.5px;">统一作用于首页、版块列表、回复楼层与个人主页。</div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 

@@ -26,6 +26,12 @@
   border-radius: 4px;
   border: 1px solid rgba(128, 128, 128, 0.18);
 }
+.forum-palette-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
 
 /* 后台左侧菜单分组小标题与导航项 */
 @media (min-width: 1200px) {
