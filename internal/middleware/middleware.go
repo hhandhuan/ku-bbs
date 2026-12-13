@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,8 +20,9 @@ import (
 )
 
 var (
-	onlinePingCache sync.Map
-	rateLimitScript = redis.NewScript(`
+	onlinePingCache     sync.Map
+	onlinePingLastSweep atomic.Int64
+	rateLimitScript     = redis.NewScript(`
 local current = redis.call("INCR", KEYS[1])
 if current == 1 or redis.call("TTL", KEYS[1]) < 0 then
     redis.call("PEXPIRE", KEYS[1], ARGV[1])
@@ -41,10 +43,29 @@ func touchOnlineMember(c *gin.Context, rdb *redis.Client, member string) {
 		}
 	}
 	onlinePingCache.Store(member, now)
+	sweepExpiredOnlinePings(now)
 	_ = rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
 		Score:  float64(now),
 		Member: member,
 	}).Err()
+}
+
+// sweepExpiredOnlinePings 定期清理超过 60 秒节流窗口的在线缓存条目，避免长期运行导致内存无限增长。
+func sweepExpiredOnlinePings(now int64) {
+	const sweepInterval = 300
+	last := onlinePingLastSweep.Load()
+	if now-last < sweepInterval {
+		return
+	}
+	if !onlinePingLastSweep.CompareAndSwap(last, now) {
+		return
+	}
+	onlinePingCache.Range(func(k, v any) bool {
+		if ts, ok := v.(int64); !ok || now-ts >= 60 {
+			onlinePingCache.Delete(k)
+		}
+		return true
+	})
 }
 
 const (

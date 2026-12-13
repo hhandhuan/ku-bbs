@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
 )
@@ -101,13 +102,16 @@ func (s *ForumService) VotePoll(ctx context.Context, userID, pollID uint64, opti
 			uniqueIDs = append(uniqueIDs, id)
 		}
 	}
+	if len(uniqueIDs) == 0 {
+		return nil, fmt.Errorf("%w: 请至少选择一个有效的投票选项", ErrInvalidInput)
+	}
 
 	now := time.Now()
 	var threadID uint64
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var poll model.Poll
-		if err := tx.First(&poll, pollID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&poll, pollID).Error; err != nil {
 			return ErrNotFound
 		}
 		threadID = poll.ThreadID

@@ -16,7 +16,7 @@ func extractPublicImageSummary(contentMD string) (string, int) {
 	if !strings.Contains(contentMD, "![") {
 		return "", 0
 	}
-	clean := reHiddenBlock.ReplaceAllString(contentMD, "")
+	clean := reHiddenBlock.ReplaceAllString(StripHiddenBlocks(contentMD), "")
 	matches := reMDImage.FindAllStringSubmatch(clean, -1)
 	if len(matches) == 0 {
 		return "", 0

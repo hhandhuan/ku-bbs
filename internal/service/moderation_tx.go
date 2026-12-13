@@ -51,11 +51,15 @@ func softDeleteThreadTx(tx *gorm.DB, thread *model.Thread, refundReason string, 
 
 // softDeleteReplyTx 在事务中软删除回复、扣减主题回复数并清除关联的最佳答案标记。
 func softDeleteReplyTx(tx *gorm.DB, r *model.Reply, now time.Time) error {
-	if err := tx.Model(&model.Reply{}).Where("id = ?", r.ID).Updates(map[string]any{
+	res := tx.Model(&model.Reply{}).Where("id = ? AND deleted_at IS NULL", r.ID).Updates(map[string]any{
 		"deleted_at": now,
 		"updated_at": now,
-	}).Error; err != nil {
-		return err
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil
 	}
 	if err := tx.Model(&model.Thread{}).
 		Where("id = ? AND replies_count > 0", r.ThreadID).
