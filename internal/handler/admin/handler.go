@@ -39,9 +39,7 @@ func (h *Handler) adminBaseData(c *gin.Context, title, section string) gin.H {
 	data := h.pageH.BaseData(c, title, "admin")
 	data["AdminSection"] = section
 	data["Perms"] = h.rbacSvc.GetUserPermissions(c.Request.Context(), middleware.CurrentUser(c))
-	if h.siteSvc != nil {
-		data["PendingReports"] = h.siteSvc.PendingReportCount(c.Request.Context())
-	}
+	data["PendingReports"] = h.siteSvc.PendingReportCount(c.Request.Context())
 	return data
 }
 

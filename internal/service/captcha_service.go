@@ -12,6 +12,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// safeCaptchaAlphabet 验证码字符集（剔除 0/O/1/I 等易混淆字符）。
 const safeCaptchaAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 type CaptchaChallenge struct {

@@ -24,7 +24,7 @@ type ImageUploadSpec struct {
 	UploadDir     string
 	FieldName     string
 	MaxBytes      int64
-	SubDirs       []string // relative to UploadDir (defaults to web/static/uploads)
+	SubDirs       []string // 相对于 UploadDir 的子目录（默认位于 web/static/uploads 下）
 	AllowGIF      bool
 	AllowSVG      bool
 	AllowICO      bool

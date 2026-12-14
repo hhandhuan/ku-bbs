@@ -69,16 +69,13 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
-	// Keep retention window so consecutive streak calculations remain accurate
+	// 保留足够长的过期窗口，确保连续签到天数计算准确
 	_ = s.rdb.Expire(ctx, key, CheckinBitmapRetention).Err()
 	if prev == 1 {
 		return 0, 0, 0, 0, fmt.Errorf("%w: 今日已经签到过了", ErrConflict)
 	}
 
-	cfg := DefaultSiteConfig("")
-	if s.siteSvc != nil {
-		cfg = s.siteSvc.GetConfig(ctx)
-	}
+	cfg := s.siteSvc.GetConfig(ctx)
 	streak := s.calcCheckinStreak(ctx, userID, true)
 	bonus := 0
 	if streak > 0 && streak%7 == 0 && cfg.Streak7Bonus > 0 {

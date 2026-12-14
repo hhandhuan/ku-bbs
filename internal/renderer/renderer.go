@@ -48,7 +48,7 @@ func New(baseDir string, debug bool) (*TemplateRenderer, error) {
 				}
 				return res
 			},
-			// pageNumbers returns a compact windowed page list (0 denotes ellipsis "...").
+			// pageNumbers 生成紧凑的分页页码列表（0 表示省略号 "…"）。
 			"pageNumbers": func(current, total int) []int {
 				if total <= 0 {
 					return nil

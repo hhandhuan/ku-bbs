@@ -57,7 +57,7 @@
   </section>
 
   <div class="row g-3 g-lg-4 align-items-start">
-    <main class="col-lg-9">
+    <div class="col-lg-9">
       <section class="forum-card">
         <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
           <ul class="nav forum-tabs">
@@ -88,37 +88,19 @@
           </div>
           {{ end }}
         </div>
-        {{ if gt .TotalPages 1 }}
-        <div class="forum-pager-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <span class="text-muted small">共 <strong>{{ .TotalThreads }}</strong> 条主题 · 第 {{ .Page }} / {{ .TotalPages }} 页</span>
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <nav aria-label="版块分页">
-              <ul class="pagination pagination-sm forum-pagination mb-0">
-                <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="/b/{{ .Board.Slug }}?filter={{ .Filter }}&q={{ .BoardQuery }}&page={{ sub .Page 1 }}">上一页</a></li>
-                {{ range pageNumbers .Page .TotalPages }}
-                  {{ if eq . 0 }}
-                  <li class="page-item disabled"><span class="page-link">…</span></li>
-                  {{ else }}
-                  <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/b/{{ $.Board.Slug }}?filter={{ $.Filter }}&q={{ $.BoardQuery }}&page={{ . }}">{{ . }}</a></li>
-                  {{ end }}
-                {{ end }}
-                <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/b/{{ .Board.Slug }}?filter={{ .Filter }}&q={{ .BoardQuery }}&page={{ add .Page 1 }}">下一页</a></li>
-              </ul>
-            </nav>
-            {{ if gt .TotalPages 7 }}
-            <form action="/b/{{ .Board.Slug }}" method="get" class="d-inline-flex align-items-center gap-1">
-              <input type="hidden" name="filter" value="{{ .Filter }}">
-              {{ if .BoardQuery }}<input type="hidden" name="q" value="{{ .BoardQuery }}">{{ end }}
-              <span class="small text-muted">跳至</span>
-              <input type="number" name="page" min="1" max="{{ .TotalPages }}" value="{{ .Page }}" class="form-control form-control-sm text-center font-monospace" style="width:62px;" aria-label="跳转页码">
-              <button type="submit" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:28px;">GO</button>
-            </form>
-            {{ end }}
-          </div>
-        </div>
-        {{ end }}
+        {{ $bqp := printf "filter=%s&q=%s&" .Filter .BoardQuery }}
+        {{ template "pagination.html" (dict
+          "BaseURL" (printf "/b/%s" .Board.Slug)
+          "QueryPrefix" $bqp
+          "Page" .Page
+          "TotalPages" .TotalPages
+          "TotalThreads" .TotalThreads
+          "Filter" .Filter
+          "Query" .BoardQuery
+          "AriaLabel" "版块分页"
+        ) }}
       </section>
-    </main>
+    </div>
 
     <aside class="col-lg-3 d-flex flex-column gap-3">
       <div class="forum-card p-3">

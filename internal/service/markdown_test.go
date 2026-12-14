@@ -41,3 +41,29 @@ func TestMarkdownRenderer(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownRendererDoesNotLinkifyFilePaths(t *testing.T) {
+	r := NewMarkdownRenderer()
+
+	src := "文件路径 src/server/upgrade/handler/firebase.go 不应变成链接\n\n" +
+		"行内代码 `src/server/upgrade/handler/firebase.go` 不应变成链接\n\n" +
+		"相对路径代码链接 [`src/server/upgrade/handler/firebase.go`](src/server/upgrade/handler/firebase.go) 应保留 code 但不可跳转\n\n" +
+		"本地文件协议 [`src/server/upgrade/handler/firebase.go`](file:///Users/demo/src/server/upgrade/handler/firebase.go) 不可跳转\n\n" +
+		"```text\nsrc/server/upgrade/handler/firebase.go\n```\n\n" +
+		"显式链接 https://example.com/path 与 [站内](/t/1) 仍应保留"
+
+	out := r.RenderSafeHTML(src)
+
+	if strings.Contains(out, `href="http://firebase.go"`) ||
+		strings.Contains(out, `href="src/server/upgrade/handler/firebase.go"`) ||
+		strings.Contains(out, `firebase.go</code></a>`) ||
+		strings.Contains(out, "firebase.go</a>") {
+		t.Fatalf("file path should not be linkified or clickable, got:\n%s", out)
+	}
+	if !strings.Contains(out, `<code>src/server/upgrade/handler/firebase.go</code>`) {
+		t.Fatalf("expected inline code to be preserved, got:\n%s", out)
+	}
+	if !strings.Contains(out, `href="https://example.com/path"`) || !strings.Contains(out, `href="/t/1"`) {
+		t.Fatalf("explicit https and site-absolute URLs should still be preserved, got:\n%s", out)
+	}
+}

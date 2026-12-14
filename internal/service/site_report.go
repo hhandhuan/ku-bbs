@@ -12,7 +12,7 @@ import (
 	"kubbsv2/internal/model"
 )
 
-// ---------- Content Reports ----------
+// ---------- 内容举报管理 ----------
 
 // CreateReport 校验举报目标存在性与防重规则后提交一条内容举报记录。
 func (s *SiteService) CreateReport(ctx context.Context, reporterID uint64, targetType string, targetID uint64, reason, detail string) error {
@@ -28,7 +28,7 @@ func (s *SiteService) CreateReport(ctx context.Context, reporterID uint64, targe
 		detail = string([]rune(detail)[:model.MaxReportDetailRunes])
 	}
 
-	// Verify target exists
+	// 校验被举报目标是否存在
 	if targetType == "thread" {
 		var cnt int64
 		_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("id = ? AND deleted_at IS NULL", targetID).Count(&cnt).Error
@@ -43,7 +43,7 @@ func (s *SiteService) CreateReport(ctx context.Context, reporterID uint64, targe
 		}
 	}
 
-	// Prevent duplicate pending report by the same user
+	// 防止同一用户对同一目标重复提交待处理举报
 	var dup int64
 	_ = s.db.WithContext(ctx).Model(&model.Report{}).
 		Where("reporter_id = ? AND target_type = ? AND target_id = ? AND status = 0", reporterID, targetType, targetID).

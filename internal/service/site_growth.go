@@ -12,7 +12,7 @@ import (
 	"kubbsv2/internal/model"
 )
 
-// ---------- User Levels Configuration ----------
+// ---------- 用户等级与权益配置 ----------
 
 // EnsureDefaultLevels 在等级表为空时初始化默认用户等级配置，并刷新内存中的生效等级列表。
 func (s *SiteService) EnsureDefaultLevels(ctx context.Context) {
@@ -98,7 +98,7 @@ func (s *SiteService) SaveLevel(ctx context.Context, operator *model.User, lv mo
 	return nil
 }
 
-// ---------- Achievements Management ----------
+// ---------- 社区成就管理 ----------
 
 // EnsureDefaultAchievements 确保默认 8 项荣誉成就已写入数据库并同步至内存缓存。
 func (s *SiteService) EnsureDefaultAchievements(ctx context.Context) {

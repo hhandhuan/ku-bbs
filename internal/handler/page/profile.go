@@ -107,12 +107,10 @@ func (h *Handler) Profile(c *gin.Context) {
 	data["TabTotal"] = tabTotal
 	data["UserThreads"] = userThreads
 	data["UserReplies"] = userReplies
-	if h.engagementSvc != nil {
-		data["Achievements"] = h.engagementSvc.SyncAndListAchievements(ctx, target)
-		data["Heatmap"] = h.engagementSvc.GetUserActivityHeatmap(ctx, target.ID)
-		data["PinnedThread"] = h.engagementSvc.GetPinnedThread(ctx, target.PinnedThreadID)
-		data["WeeklyTopRank"] = h.engagementSvc.GetWeeklyTopRanks(ctx)[target.ID]
-	}
+	data["Achievements"] = h.engagementSvc.SyncAndListAchievements(ctx, target)
+	data["Heatmap"] = h.engagementSvc.GetUserActivityHeatmap(ctx, target.ID)
+	data["PinnedThread"] = h.engagementSvc.GetPinnedThread(ctx, target.PinnedThreadID)
+	data["WeeklyTopRank"] = h.engagementSvc.GetWeeklyTopRanks(ctx)[target.ID]
 	if isSelf {
 		siteCfg := h.siteSvc.GetConfig(ctx)
 		lvInfo := target.LevelInfo()
@@ -141,17 +139,15 @@ func (h *Handler) Settings(c *gin.Context) {
 	data["AvatarEffectiveCost"] = model.EffectiveUploadCost(siteCfg.AvatarUploadCoins, lvInfo.AvatarDiscount)
 	data["CoverEffectiveCost"] = model.EffectiveUploadCost(siteCfg.CoverUploadCoins, lvInfo.CoverDiscount)
 
-	if h.engagementSvc != nil {
-		achs := h.engagementSvc.SyncAndListAchievements(ctx, user)
-		unlockedCnt := 0
-		for _, a := range achs {
-			if a.Unlocked {
-				unlockedCnt++
-			}
+	achs := h.engagementSvc.SyncAndListAchievements(ctx, user)
+	unlockedCnt := 0
+	for _, a := range achs {
+		if a.Unlocked {
+			unlockedCnt++
 		}
-		data["Achievements"] = achs
-		data["UnlockedAchievementCount"] = unlockedCnt
 	}
+	data["Achievements"] = achs
+	data["UnlockedAchievementCount"] = unlockedCnt
 	c.HTML(http.StatusOK, "front/settings.html", data)
 }
 

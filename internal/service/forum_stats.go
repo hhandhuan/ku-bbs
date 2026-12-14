@@ -111,6 +111,7 @@ type HotTag struct {
 	Count int    `json:"count"`
 }
 
+// hotTagsCacheKey 热门标签列表 Redis 缓存键名。
 const hotTagsCacheKey = "kubbs:cache:hot_tags"
 
 // GetHotTags 统计近期主题中出现频次最高的热门标签列表，优先读取并回填 Redis 缓存。

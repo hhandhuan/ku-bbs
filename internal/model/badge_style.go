@@ -25,16 +25,16 @@ var LevelBadgeIcons = []BoardIconOption{
 
 // LevelBadgeConfig 定义全站等级徽章的动态视觉样式配置（存储于 site_settings[level_badge_style]）。
 type LevelBadgeConfig struct {
-	Variant     string `json:"variant"`      // soft / outline / solid
-	Shape       string `json:"shape"`        // rounded / pill / square
-	Icon        string `json:"icon"`         // none / bi-*
+	Variant     string `json:"variant"`      // 风格：soft（浅底）/ outline（描边）/ solid（实色）
+	Shape       string `json:"shape"`        // 形状：rounded（圆角）/ pill（胶囊）/ square（直角）
+	Icon        string `json:"icon"`         // 前缀图标：none（无图标）或 bi-* 图标类名
 	CompactName bool   `json:"compact_name"` // 帖内紧凑场景是否一并显示等级称号
 }
 
 // AchievementBadgeConfig 定义全站成就佩戴徽章的视觉样式配置（存储于 site_settings[achievement_badge_style]）。
 type AchievementBadgeConfig struct {
-	Variant  string `json:"variant"`   // soft / outline / solid
-	Shape    string `json:"shape"`     // pill / rounded / square
+	Variant  string `json:"variant"`   // 风格：soft（浅底）/ outline（描边）/ solid（实色）
+	Shape    string `json:"shape"`     // 形状：pill（胶囊）/ rounded（圆角）/ square（直角）
 	ShowIcon bool   `json:"show_icon"` // 是否展示成就图标
 }
 

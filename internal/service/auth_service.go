@@ -44,10 +44,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password st
 		return nil, "", fmt.Errorf("%w: 用户名需 %d~%d 字，密码至少 %d 位", ErrInvalidInput, model.UsernameMinRunes, model.UsernameMaxRunes, model.PasswordMinLen)
 	}
 
-	siteCfg := DefaultSiteConfig("")
-	if s.siteSvc != nil {
-		siteCfg = s.siteSvc.GetConfig(ctx)
-	}
+	siteCfg := s.siteSvc.GetConfig(ctx)
 	if !siteCfg.AllowRegister {
 		return nil, "", fmt.Errorf("%w: 当前社区已暂停新用户注册", ErrForbidden)
 	}

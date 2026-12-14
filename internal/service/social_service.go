@@ -151,7 +151,7 @@ func (s *SocialService) ListNotifications(ctx context.Context, userID uint64, fi
 		})
 	}
 
-	// Merge global broadcast system announcements for "all" and "system" tabs
+	// 在“全部”和“系统消息”分栏下合并全站广播的系统公告
 	if filter == "all" || filter == "system" {
 		var userCreated time.Time
 		_ = s.db.WithContext(ctx).Model(&model.User{}).Select("created_at").Where("id = ?", userID).Scan(&userCreated).Error
@@ -353,13 +353,11 @@ func (s *SocialService) SendMessage(ctx context.Context, senderID uint64, peerUs
 	if content == "" {
 		return nil, fmt.Errorf("%w: 私信内容不能为空", ErrInvalidInput)
 	}
-	if s.siteSvc != nil {
-		filtered, err := s.siteSvc.FilterSensitive(ctx, content)
-		if err != nil {
-			return nil, err
-		}
-		content = filtered
+	filtered, err := s.siteSvc.FilterSensitive(ctx, content)
+	if err != nil {
+		return nil, err
 	}
+	content = filtered
 	var peer model.User
 	if err := s.db.WithContext(ctx).Where("username = ?", peerUsername).First(&peer).Error; err != nil {
 		return nil, ErrNotFound

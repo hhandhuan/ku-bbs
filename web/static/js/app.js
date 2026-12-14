@@ -1,9 +1,13 @@
 (() => {
   "use strict";
 
+  // 请求防伪令牌（从页面 meta 标签读取，随写接口请求头提交）
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  // 跨页跳转后的轻提示缓存键名（写入 sessionStorage，跳转后读取一次即清除）
   const FLASH_KEY = "kubbs_client_flash_tip";
+  // HTML 特殊字符转义函数，防止拼接内容时触发 XSS
   const escHTML = (s) => String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  // 记录各编辑器文本框当前正在进行的图片上传任务，避免未传完就提交表单
   const editorUploads = new WeakMap();
 
   function editorDraftKey(form) {
@@ -28,6 +32,7 @@
     return (textarea?.value || "").replace(/!\[正在上传图片 [a-z0-9]{0,5}\.\.\.\]\(\)/g, "");
   }
 
+  // 全局轻提示不同状态对应的图标类名映射
   const TIP_ICONS = {
     success: "bi-check-circle-fill",
     error: "bi-x-circle-fill",
@@ -54,7 +59,7 @@
 
   window.ForumTip = { show: showToast, flash: flashTip };
 
-  // Auto-display server FlashTip or client redirect flash tip on page load
+  // 页面加载后自动展示服务端或跨页跳转暂存的轻提示
   (() => {
     const el = document.getElementById("forumTipToast");
     const serverMsg = el?.dataset.flashMsg?.trim();
@@ -103,7 +108,7 @@
     return json.data;
   }
 
-  // Theme toggle (syncs to server cookie so SSR has zero flash)
+  // 浅色/深色主题切换（同步写入服务端 Cookie，避免服务端渲染闪烁）
   document.querySelectorAll(".js-theme-toggle").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const current = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
@@ -121,19 +126,19 @@
           refreshCaptcha("login", true);
         }
       } catch {
-        // handled
+        // 错误提示已在 apiFetch 中统一处理
       }
     });
   });
 
-  // Logout
+  // 退出登录
   document.getElementById("shellLogoutBtn")?.addEventListener("click", async () => {
     await apiFetch("/api/v1/auth/logout", "POST");
     flashTip("已安全退出登录", "info");
     window.location.reload();
   });
 
-  // Dismiss ad for current session
+  // 当前会话内关闭广告位
   document.querySelectorAll(".js-ad-container").forEach((box) => {
     const key = box.dataset.adKey;
     if (key && sessionStorage.getItem(`kubbs_ad_closed_${key}`) === "1") {
@@ -146,7 +151,7 @@
     });
   });
 
-  // Daily check-in (with consecutive streak & 7-day bonus)
+  // 每日签到（含连签天数与满 7 天额外奖励）
   document.getElementById("btnCheckin")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     const reward = Number(btn.dataset.reward || 5);
@@ -156,8 +161,13 @@
       btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 酷币)`;
       const hint = document.getElementById("checkinHint");
       if (hint) {
-        const streakPart = data.streak ? ` · 已连签 <strong>${data.streak}</strong> 天` : "";
-        hint.innerHTML = `今日已有 <strong>${data.checkin_count}</strong> 人打卡${streakPart} · 余额 ${data.balance} 酷币`;
+        const streakPart = data.streak ? ` · 连签 <strong class="forum-num">${data.streak}</strong> 天` : "";
+        hint.innerHTML = `今日 <strong class="forum-num">${data.checkin_count}</strong> 人已签${streakPart}`;
+      }
+      const dots = document.querySelectorAll("#checkinStreakDots .forum-streak-dot");
+      if (dots.length && data.streak > 0) {
+        const activeCount = Math.min(Number(data.streak), dots.length);
+        dots.forEach((dot, idx) => dot.classList.toggle("is-on", idx < activeCount));
       }
       if (data.bonus > 0) {
         showToast(`连续签到 ${data.streak} 天！获得 +${reward} 酷币及额外连签奖励 +${data.bonus} 酷币`, "success");
@@ -165,11 +175,11 @@
         showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 酷币`, "success");
       }
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
-  // Board follow toggle
+  // 版块关注 / 取消关注
   document.addEventListener("click", async (e) => {
     const followBtn = e.target.closest(".js-follow-board");
     if (followBtn) {
@@ -180,12 +190,12 @@
         followBtn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注版块';
         showToast(data.followed ? "已关注该版块" : "已取消关注");
       } catch {
-        // handled
+        // 错误提示已在 apiFetch 中统一处理
       }
     }
   });
 
-  // Thread actions: like, bookmark, share, tip
+  // 主题详情页互动：点赞、收藏、分享链接、打赏
   document.getElementById("btnLikeThread")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     const id = btn.dataset.threadId;
@@ -202,7 +212,7 @@
       if (cntEl) cntEl.textContent = data.count;
       showToast(data.liked ? "已赞同该主题" : "已取消赞同");
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
@@ -226,7 +236,7 @@
       }
       showToast(data.bookmarked ? "已加入收藏" : "已取消收藏");
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
@@ -262,14 +272,14 @@
         }
         showToast(`已打赏楼主 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
-        // handled
+        // 错误提示已在 apiFetch 中统一处理
       } finally {
         options.forEach((option) => { option.disabled = false; });
       }
     });
   });
 
-  // Unlock coin-gated hidden content block & jump-to-reply shortcut
+  // 解锁酷币隐藏内容块与快捷跳转回复框
   document.addEventListener("click", async (e) => {
     const unlockBtn = e.target.closest(".js-unlock-thread");
     if (unlockBtn) {
@@ -358,7 +368,7 @@
     }
   });
 
-  // Reply floor actions: like, tip (5/10/20), quote, copy floor link
+  // 回复楼层互动：点赞、打赏、引用回复、复制楼层链接
   let activeQuoteReplyId = null;
   document.addEventListener("click", async (e) => {
     const likeReply = e.target.closest(".js-like-reply");
@@ -380,7 +390,7 @@
           label.textContent = data.count > 0 ? String(data.count) : "赞";
         }
       } catch {
-        // handled
+        // 错误提示已在 apiFetch 中统一处理
       } finally {
         likeReply.disabled = false;
       }
@@ -413,7 +423,7 @@
         }
         showToast(`已打赏该楼层 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
-        // handled
+        // 错误提示已在 apiFetch 中统一处理
       } finally {
         tipReply.disabled = false;
       }
@@ -474,7 +484,7 @@
     document.getElementById("replyQuotePreview")?.classList.add("d-none");
   });
 
-  // Submit reply
+  // 提交回复表单
   document.getElementById("replyForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -504,7 +514,7 @@
         window.location.href = `/t/${threadId}?sort=${nextSort}&page=last#replies`;
       }
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
@@ -591,7 +601,7 @@
     list.appendChild(input);
   });
 
-  // Poll voting on thread detail page
+  // 主题详情页参与投票
   document.getElementById("pollVoteForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -606,11 +616,11 @@
       flashTip("投票成功！已为你展示实时统计结果", "success");
       window.location.reload();
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
-  // Create / Edit post form
+  // 发布 / 编辑主题表单提交
   document.getElementById("postEditorForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -661,7 +671,7 @@
       flashTip(editId ? "主题修改已保存" : "主题发布成功！", "success");
       window.location.href = `/t/${data.id}`;
     } catch {
-      // handled
+      // 错误提示已在 apiFetch 中统一处理
     }
   });
 
@@ -675,7 +685,7 @@
     }).catch(() => {});
   });
 
-  // Avatar picker & Profile settings (tabbed workspace + live card sync + honor/role actions)
+  // 账号设置页：头像选择、资料保存与实时名片同步
   document.querySelectorAll("#avatarPickerGrid .forum-avatar-pick").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#avatarPickerGrid .forum-avatar-pick").forEach((b) => b.classList.remove("active"));
@@ -715,6 +725,7 @@
   (() => {
     const tabBar = document.getElementById("userSettingsTabs");
     if (!tabBar) return;
+    // 账号设置页当前激活分栏的本地存储键名
     const STORAGE_KEY = "kubbs_user_settings_tab";
     const tabBtns = Array.from(tabBar.querySelectorAll(".js-settings-tab-btn"));
     const panes = Array.from(document.querySelectorAll(".js-settings-pane"));
@@ -779,7 +790,8 @@
     } catch {}
   });
 
-  // Image upload for post editor & reply box (toolbar click + Ctrl+V paste + drag-and-drop)
+  // 发帖与回复编辑器图片上传（支持点击工具栏、剪贴板粘贴与拖拽上传）
+  // 编辑器允许上传的图片 MIME 类型白名单
   const ALLOWED_EDITOR_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
   const sharedFileInput = document.createElement("input");
   sharedFileInput.type = "file";
@@ -934,7 +946,7 @@
     await uploadEditorImages(files, textarea);
   });
 
-  // Notifications & Direct messages
+  // 消息通知与站内私信交互
   document.getElementById("btnMarkAllRead")?.addEventListener("click", async () => {
     try {
       await apiFetch("/api/v1/notifications/read-all", "POST");
@@ -987,7 +999,7 @@
     } catch {}
   });
 
-  // Auth page forms & adaptive PNG / animated GIF captcha
+  // 登录 / 注册页表单提交与图形验证码刷新
   async function refreshCaptcha(prefix, force = false) {
     const block = document.getElementById(`${prefix}CaptchaBlock`);
     const label = document.getElementById(`${prefix}CaptchaLabel`);
@@ -1097,7 +1109,7 @@
     }
   });
 
-  // Reusable Bootstrap Confirm Modal
+  // 通用二次确认弹窗
   function showConfirmModal({ title = "确认操作", message = "确定要执行此操作吗？", confirmText = "确认执行", danger = true } = {}) {
     return new Promise((resolve) => {
       const el = document.getElementById("forumConfirmModal");
@@ -1842,7 +1854,7 @@
       return;
     }
 
-    // Follow / unfollow user
+    // 关注 / 取消关注用户
     const followUserBtn = e.target.closest(".js-follow-user");
     if (followUserBtn) {
       const uname = followUserBtn.dataset.username;
@@ -1865,7 +1877,7 @@
       return;
     }
 
-    // Open content report modal
+    // 打开内容举报弹窗
     const reportBtn = e.target.closest(".js-open-report");
     if (reportBtn) {
       const modalEl = document.getElementById("forumReportModal");
@@ -1879,7 +1891,7 @@
     }
   });
 
-  // Submit content report
+  // 提交内容举报表单
   document.getElementById("forumReportForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -1894,7 +1906,7 @@
     } catch {}
   });
 
-  // Change password on profile settings
+  // 账号设置页修改登录密码
   document.getElementById("changePasswordForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const oldPassword = document.getElementById("oldPwdInput").value;
@@ -1915,7 +1927,7 @@
   });
 
 
-  // Auto-save drafts in localStorage (New Post & Thread Reply)
+  // 发帖与回复草稿自动暂存（写入 localStorage）
   (() => {
     const postForm = document.getElementById("postEditorForm");
     const postDraftKey = postForm && editorDraftKey(postForm);
@@ -2025,7 +2037,7 @@
     }
   })();
 
-  // Monokai 语法高亮 + 一键复制按钮
+  // 代码块语法高亮与一键复制按钮
   function highlightCodeBlocks(root = document) {
     if (typeof window.hljs !== "undefined") {
       root.querySelectorAll(".forum-post-content pre code").forEach((codeEl) => {
@@ -2110,7 +2122,7 @@
   }
   enhanceImageGalleries(document);
 
-  // Image lightbox (supports gallery prev/next & keyboard), own thread/reply edit/delete, best answer, recycle bin & friend links
+  // 图片灯箱预览、自有主题与回复编辑删除、最佳答案采纳、回收站与友链交互
   let lightboxImages = [];
   let lightboxIndex = 0;
   function renderLightboxAt(idx) {
@@ -2248,7 +2260,7 @@
   });
 
 
-  // Custom avatar upload (coin-gated, immediate apply)
+  // 自定义头像上传（扣除酷币后立即生效）
   const avatarBtn = document.getElementById("btnUploadCustomAvatar");
   const avatarInput = document.getElementById("customAvatarFileInput");
   avatarBtn?.addEventListener("click", () => {
@@ -2300,7 +2312,7 @@
     }
   });
 
-  // Profile cover picker & custom cover upload (coin-gated, immediate apply)
+  // 个人主页封面选择与自定义上传
   (() => {
     const previewEl = document.getElementById("coverModalPreview");
     const posSlider = document.getElementById("coverPosYSlider");
@@ -2392,7 +2404,7 @@
     });
   })();
 
-  // Equip achievement, pin profile thread
+  // 佩戴社区成就与置顶主页代表作
   document.addEventListener("click", async (e) => {
     const achCard = e.target.closest(".js-equip-achievement");
     if (achCard) {
@@ -2425,8 +2437,9 @@
     }
   });
 
-  // Flat curated community emoji picker (no categories, Light/Dark adaptive)
+  // 编辑器表情选择面板
   (() => {
+    // 社区常用表情列表（平铺展示，不区分明暗主题）
     const EMOJIS = [
       ["😄", "开心"], ["😂", "笑哭"], ["🤣", "大笑"], ["😊", "微笑"],
       ["😎", "墨镜/酷"], ["🤔", "思考"], ["😅", "汗颜"], ["😭", "大哭"],
@@ -2509,7 +2522,7 @@
     });
   })();
 
-  // Click-only user profile popover card on reply list avatars & usernames
+  // 点击头像或用户名弹出的个人信息卡片
   (() => {
     const cache = new Map();
     let cardEl = null;
@@ -2750,7 +2763,7 @@
     });
   })();
 
-  // 顶部导航：滚动吸顶微缩 & 分段胶囊流体滑块
+  // 顶部导航滚动吸顶状态同步
   (() => {
     const header = document.getElementById("forumHeader");
     if (header) {
@@ -2767,31 +2780,6 @@
         }
       }, { passive: true });
     }
-
-    const pills = document.getElementById("forumNavPills");
-    const slider = document.getElementById("forumNavSlider");
-    if (!pills || !slider) return;
-
-    const moveSlider = (target) => {
-      if (!target || window.innerWidth < 992) {
-        slider.classList.remove("is-ready");
-        return;
-      }
-      const navRect = pills.getBoundingClientRect();
-      const rect = target.getBoundingClientRect();
-      slider.style.width = `${rect.width}px`;
-      slider.style.transform = `translateX(${rect.left - navRect.left - 4}px)`;
-      slider.classList.add("is-ready");
-    };
-
-    const getActive = () => pills.querySelector(".nav-link.active");
-    window.requestAnimationFrame(() => moveSlider(getActive()));
-    window.addEventListener("resize", () => moveSlider(getActive()));
-
-    pills.querySelectorAll(".nav-link").forEach((link) => {
-      link.addEventListener("mouseenter", () => moveSlider(link));
-    });
-    pills.addEventListener("mouseleave", () => moveSlider(getActive()));
   })();
 
   // 顶部全局加载进度条（跨页无缝衔接 + 站内跳转 / 表单提交 / 手动调用）
@@ -2799,6 +2787,7 @@
     const bar = document.getElementById("forumTopProgress");
     if (!bar) return;
 
+    // 跨页跳转加载进度条的待完成状态标记键名（写入 sessionStorage）
     const NAV_KEY = "kb_top_progress_pending";
     let timer = null;
     let hideTimer = null;

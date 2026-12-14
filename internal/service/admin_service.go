@@ -184,7 +184,7 @@ func (s *AdminService) RecycleAction(ctx context.Context, operator *model.User, 
 					"updated_at": now,
 				}).Error
 			}
-			// purge
+			// 彻底清除
 			return purgeThreadTx(tx, t.ID)
 		}
 
@@ -437,7 +437,7 @@ func (s *AdminService) AdjustUserCoins(ctx context.Context, operator *model.User
 type AdminThreadFilter struct {
 	Keyword  string
 	BoardID  uint64
-	State    string // all | pinned | digest | locked | bounty
+	State    string // 筛选类型：all（全部）| pinned（置顶）| digest（精华）| locked（锁定）| bounty（悬赏）
 	Page     int
 	PageSize int
 }
@@ -560,7 +560,7 @@ func (s *AdminService) SaveBoardCategory(ctx context.Context, operator *model.Us
 		}).Error; err != nil {
 			return err
 		}
-		// Keep boards.group_name synced with updated category name
+		// 同步更新版块表的 group_name 字段，保持与分类名称一致
 		if existing.Name != name {
 			_ = tx.Model(&model.Board{}).Where("category = ?", existing.Code).Update("group_name", name).Error
 		}
@@ -926,7 +926,7 @@ func (s *AdminService) SendSystemMessage(ctx context.Context, operator *model.Us
 		return nil
 	}
 
-	// Default: global broadcast (write 1 row, read-time merge)
+	// 默认全站广播：仅写入 1 条记录，读取时按用户合并展示
 	ann := model.SystemAnnouncement{
 		Title:      title,
 		Content:    content,
@@ -939,7 +939,7 @@ func (s *AdminService) SendSystemMessage(ctx context.Context, operator *model.Us
 	if err := s.db.WithContext(ctx).Create(&ann).Error; err != nil {
 		return err
 	}
-	// Bump global version in O(1) so all users' unread badges refresh immediately
+	// O(1) 递增全站通知版本号，使所有在线用户的未读红点即时刷新
 	_ = s.rdb.Incr(ctx, "kubbs:ann:ver").Err()
 
 	s.rbac.RecordAuditLog(ctx, operator, PermAdminAdsManage, "system_msg.broadcast", "announcement", &ann.ID,

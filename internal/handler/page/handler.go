@@ -9,7 +9,6 @@ import (
 
 	"kubbsv2/internal/config"
 	"kubbsv2/internal/middleware"
-	"kubbsv2/internal/model"
 	"kubbsv2/internal/service"
 )
 
@@ -76,15 +75,8 @@ func (h *Handler) BaseData(c *gin.Context, title, activeNav string) gin.H {
 		}
 	}
 
-	siteCfg := service.DefaultSiteConfig(h.siteName)
-	if h.siteSvc != nil {
-		siteCfg = h.siteSvc.GetConfig(c.Request.Context())
-	}
-
-	var friendLinks []model.FriendLink
-	if h.siteSvc != nil {
-		friendLinks = h.siteSvc.ListActiveFriendLinks(c.Request.Context())
-	}
+	siteCfg := h.siteSvc.GetConfig(c.Request.Context())
+	friendLinks := h.siteSvc.ListActiveFriendLinks(c.Request.Context())
 
 	theme := c.GetString(middleware.CtxTheme)
 	if _, err := c.Cookie(middleware.CookieTheme); err != nil && siteCfg.DefaultTheme == "dark" {

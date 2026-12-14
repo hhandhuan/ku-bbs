@@ -17,6 +17,7 @@ import (
 	"kubbsv2/internal/model"
 )
 
+// siteConfigCacheKey 站点运行配置 Redis 缓存键名。
 const siteConfigCacheKey = "kubbs:site:config"
 
 type SiteConfig struct {
@@ -724,7 +725,7 @@ func applySensitiveFilter(text, wordsRaw, mode string) (string, error) {
 	return result, nil
 }
 
-// ---------- Custom Avatar Upload (Coin-gated with Level Discount, Immediate Apply) ----------
+// ---------- 自定义头像上传（支持等级折扣，扣币后即时生效） ----------
 
 // SubmitCustomAvatar 在事务内按用户等级折扣扣除酷币并立即应用新的自定义头像。
 func (s *SiteService) SubmitCustomAvatar(ctx context.Context, userID uint64, avatarURL string) (coinsSpent int, balance uint, err error) {
@@ -762,7 +763,7 @@ func (s *SiteService) SubmitCustomAvatar(ctx context.Context, userID uint64, ava
 	return
 }
 
-// ---------- Custom Profile Cover Upload (Coin-gated with Level Discount, Immediate Apply) ----------
+// ---------- 自定义个人主页封面上传（支持等级折扣，扣币后即时生效） ----------
 
 // SubmitCustomCover 在事务内按用户等级折扣扣除酷币并立即应用新的个人主页封面与纵向位置。
 func (s *SiteService) SubmitCustomCover(ctx context.Context, userID uint64, coverURL string, posY int) (coinsSpent int, balance uint, err error) {
@@ -806,8 +807,9 @@ func (s *SiteService) SubmitCustomCover(ctx context.Context, userID uint64, cove
 	return
 }
 
-// ---------- Friend Links ----------
+// ---------- 友情链接管理 ----------
 
+// friendLinksCacheKey 友情链接列表 Redis 缓存键名。
 const friendLinksCacheKey = "kubbs:friend_links"
 
 // ListActiveFriendLinks 查询已启用的友情链接列表，优先读取并回填 Redis 缓存。
@@ -904,8 +906,9 @@ func (s *SiteService) DeleteFriendLink(ctx context.Context, operator *model.User
 	return nil
 }
 
-// ---------- Post Templates ----------
+// ---------- 发帖模板管理 ----------
 
+// postTemplatesCacheKey 发帖模板列表 Redis 缓存键名。
 const postTemplatesCacheKey = "kubbs:post_templates"
 
 // ListActivePostTemplates 查询已启用的发帖参考模板列表，优先读取并回填 Redis 缓存。

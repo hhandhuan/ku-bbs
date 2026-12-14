@@ -48,7 +48,7 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 		for _, p := range all {
 			perms[p.Code] = true
 		}
-		// Fallback in case permissions table hasn't been seeded yet
+		// 兜底处理：防止权限表尚未初始化数据时列表为空
 		perms[PermAdminDashboard] = true
 		perms[PermAdminUsersView] = true
 		perms[PermAdminUsersManage] = true
@@ -170,7 +170,7 @@ func (s *RBACService) UpdateRolePermissions(ctx context.Context, operator *model
 		return err
 	}
 
-	// Invalidate Redis permission cache for all users holding this role
+	// 清除持有该角色的所有用户在 Redis 中的权限缓存
 	var affectedUserIDs []uint64
 	_ = s.db.WithContext(ctx).Model(&model.UserRole{}).Where("role_id = ?", roleID).Pluck("user_id", &affectedUserIDs).Error
 	for _, uid := range affectedUserIDs {

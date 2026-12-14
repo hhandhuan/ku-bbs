@@ -93,7 +93,7 @@ func (s *ForumService) VotePoll(ctx context.Context, userID, pollID uint64, opti
 		return nil, fmt.Errorf("%w: 请至少选择一个投票选项", ErrInvalidInput)
 	}
 
-	// Deduplicate option IDs
+	// 对投票选项 ID 去重
 	uniqueIDs := make([]uint64, 0, len(optionIDs))
 	seen := make(map[uint64]bool, len(optionIDs))
 	for _, id := range optionIDs {

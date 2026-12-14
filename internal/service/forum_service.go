@@ -65,12 +65,9 @@ func (s *ForumService) SetRBACService(rbac *RBACService) {
 	s.rbacSvc = rbac
 }
 
-// siteCfg 读取当前站点配置，未注入 SiteService 时返回默认配置。
+// siteCfg 读取当前站点配置。
 func (s *ForumService) siteCfg(ctx context.Context) SiteConfig {
-	if s.siteSvc != nil {
-		return s.siteSvc.GetConfig(ctx)
-	}
-	return DefaultSiteConfig("")
+	return s.siteSvc.GetConfig(ctx)
 }
 
 // RenderPreviewHTML 将发帖或回复的 Markdown 原文渲染为安全过滤后的预览 HTML（含隐藏内容块预览卡片）。
@@ -105,7 +102,7 @@ func (s *ForumService) ListBoards(ctx context.Context, userID uint64) ([]model.B
 		return nil, err
 	}
 
-	// Count today's threads per board
+	// 统计各版块今日新增主题数
 	todayStart := startOfLocalDay(time.Now())
 	type boardCount struct {
 		BoardID uint64
@@ -398,13 +395,11 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 	if err != nil {
 		return nil, err
 	}
-	if s.siteSvc != nil {
-		if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
-			return nil, err
-		}
-		if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
-			return nil, err
-		}
+	if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
+		return nil, err
+	}
+	if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
+		return nil, err
 	}
 
 	var cleanPollOpts []string
@@ -532,13 +527,11 @@ func (s *ForumService) UpdateThread(ctx context.Context, userID uint64, threadID
 	if err != nil {
 		return nil, err
 	}
-	if s.siteSvc != nil {
-		if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
-			return nil, err
-		}
-		if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
-			return nil, err
-		}
+	if title, err = s.siteSvc.FilterSensitive(ctx, title); err != nil {
+		return nil, err
+	}
+	if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
+		return nil, err
 	}
 	var t model.Thread
 	if err := s.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
@@ -612,11 +605,9 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 	if len([]rune(contentMD)) < model.ReplyContentMinRunes {
 		return nil, fmt.Errorf("%w: 回复内容不能少于 %d 个字", ErrInvalidInput, model.ReplyContentMinRunes)
 	}
-	if s.siteSvc != nil {
-		var err error
-		if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
-			return nil, err
-		}
+	var err error
+	if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
+		return nil, err
 	}
 
 	cfg := s.siteCfg(ctx)
@@ -629,7 +620,7 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 	var quotedUserID uint64
 	var mentionedIDs []uint64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var t model.Thread
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
@@ -936,11 +927,9 @@ func (s *ForumService) UpdateOwnReply(ctx context.Context, userID, replyID uint6
 	if len([]rune(contentMD)) < model.ReplyContentMinRunes {
 		return nil, fmt.Errorf("%w: 回复内容不能少于 %d 个字", ErrInvalidInput, model.ReplyContentMinRunes)
 	}
-	if s.siteSvc != nil {
-		var err error
-		if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
-			return nil, err
-		}
+	var err error
+	if contentMD, err = s.siteSvc.FilterSensitive(ctx, contentMD); err != nil {
+		return nil, err
 	}
 
 	var r model.Reply
@@ -1027,7 +1016,7 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 			rewarded = true
 			notifyContent = fmt.Sprintf("恭喜！你的回答被采纳为最佳答案，已自动发放 %d 悬赏酷币与 +%d 威望。", t.BountyCoins, cfg.BountyAcceptRep)
 		} else {
-			// Normal thread: award configured coins & reputation only once per thread
+			// 普通主题：每篇主题仅发放一次配置的发帖酷币与威望奖励
 			var already int64
 			if err := tx.Model(&model.CoinLog{}).Where("biz_type = ? AND biz_id = ?", "best_answer", t.ID).Count(&already).Error; err != nil {
 				return err

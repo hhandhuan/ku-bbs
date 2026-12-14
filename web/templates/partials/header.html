@@ -18,7 +18,6 @@
 
       <div class="collapse navbar-collapse" id="mainNavbar">
         <ul class="navbar-nav forum-nav-pills me-auto" id="forumNavPills">
-          <li class="forum-nav-slider d-none d-lg-block" id="forumNavSlider" aria-hidden="true"></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "home" }}active{{ end }}" {{ if eq .ActiveNav "home" }}aria-current="page"{{ end }} href="/">首页</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "boards" }}active{{ end }}" {{ if eq .ActiveNav "boards" }}aria-current="page"{{ end }} href="/boards">版块</a></li>
           <li class="nav-item"><a class="nav-link {{ if eq .ActiveNav "digest" }}active{{ end }}" {{ if eq .ActiveNav "digest" }}aria-current="page"{{ end }} href="/?filter=digest">精华</a></li>

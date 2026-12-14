@@ -240,7 +240,7 @@ func (h *Handler) Thread(c *gin.Context) {
 		}
 		replyPage = h.forumSvc.FindReplyPage(ctx, id, uint(floorParam), sort, replyPageSize)
 	} else if pageParam == "last" {
-		replyPage = 1 << 20 // clamped to totalReplyPages by GetThreadDetail
+		replyPage = 1 << 20 // 页码上限由 GetThreadDetail 按 totalReplyPages 自动裁剪
 	}
 	if replyPage < 1 {
 		replyPage = 1

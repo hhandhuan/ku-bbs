@@ -5,7 +5,7 @@
   if (!core) return;
   const { apiFetch, showToast, flashTip, showConfirmModal, csrfToken, escHTML } = core;
 
-  // ---------- Admin Console Actions ----------
+  // 管理后台交互逻辑
   document.addEventListener("click", async (e) => {
     const statusBtn = e.target.closest(".js-user-status");
     if (statusBtn) {
@@ -771,7 +771,7 @@
       return;
     }
 
-    // Admin open resolve report modal
+    // 打开举报处置弹窗
     const openRepModalBtn = e.target.closest(".js-open-resolve-report");
     if (openRepModalBtn) {
       const modalEl = document.getElementById("adminResolveReportModal");
@@ -868,7 +868,8 @@
     }
   });
 
-  // Admin site icon picker, theme palette live preview & custom Logo / Favicon upload
+  // 站点图标选择、主题色板实时预览与自定义 Logo / Favicon 上传
+  // 各主题色板对应的默认站点图标路径映射
   const PALETTE_ICON_MAP = {
     "warm-teal": "/static/icons/site-1.svg",
     "modern-blue": "/static/icons/site-2.svg",
@@ -991,7 +992,7 @@
       showToast("已恢复自动复用站点 Logo，请记得点击保存", "info");
     });
 
-    // Admin theme palette live preview picker (syncs palette, Logo & Favicon)
+    // 主题色板实时预览（同步切换页面色板、Logo 与 Favicon）
     document.querySelectorAll("#adminPalettePicker .js-pick-palette").forEach((btn) => {
       btn.addEventListener("click", () => {
         const pal = btn.dataset.palette || "warm-teal";
@@ -1010,11 +1011,12 @@
     });
   })();
 
-  // Admin Site Settings: segmented tabs, quick filter search, live member card preview & dirty state bar
+  // 站点设置页：分栏切换、跨组检索、成员名片预览与未保存状态栏
   (() => {
     const form = document.getElementById("adminSiteSettingsForm");
     if (!form) return;
 
+    // 站点设置页当前激活分栏的本地存储键名
     const TAB_STORAGE_KEY = "kubbs_admin_settings_tab";
     const tabs = Array.from(form.querySelectorAll("#adminSettingsTabs .admin-settings-tab"));
     const panes = Array.from(form.querySelectorAll(".admin-settings-pane"));
@@ -1063,7 +1065,7 @@
 
     switchTab(activeTab);
 
-    // Instant cross-tab setting filter
+    // 跨分栏即时检索配置项
     function applySettingsFilter() {
       const kw = (searchInput?.value || "").trim().toLowerCase();
       if (!kw) {
@@ -1094,7 +1096,7 @@
       applySettingsFilter();
     });
 
-    // Dirty state tracking & Ctrl/Cmd+S shortcut
+    // 表单未保存变更追踪与 Ctrl/Cmd+S 快捷保存
     const snapshot = () => new URLSearchParams(new FormData(form)).toString();
     const initialSnap = snapshot();
     const initialPalette = document.getElementById("cfgThemePalette")?.value || "warm-teal";
@@ -1134,7 +1136,7 @@
     });
   })();
 
-  // Admin save site settings
+  // 提交保存站点设置
   document.getElementById("adminSiteSettingsForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -1193,11 +1195,12 @@
     } catch {}
   });
 
-  // Admin save security, captcha studio & sensitive words settings (segmented tabs + search + dirty bar)
+  // 安全与风控页：注册准入、验证码配置预览与敏感词过滤保存
   (() => {
     const form = document.getElementById("adminSecurityForm");
     if (!form) return;
 
+    // 安全与风控页当前激活分栏的本地存储键名
     const TAB_STORAGE_KEY = "kubbs_admin_security_tab";
     const tabs = Array.from(form.querySelectorAll("#adminSecurityTabs .admin-settings-tab"));
     const panes = Array.from(form.querySelectorAll(".admin-settings-pane"));
@@ -1474,7 +1477,7 @@
       syncSensitiveSandbox();
     };
 
-    // 5. Dirty 状态检测、放弃修改与 Ctrl/Cmd+S 快捷键
+    // 5. 未保存变更检测、放弃修改与 Ctrl/Cmd+S 快捷键
     const snapshot = () => new URLSearchParams(new FormData(form)).toString();
     const initialSnap = snapshot();
 
@@ -1537,6 +1540,7 @@
       }
     });
 
+    // 验证码预设强度档位配置（低/中/高对应的题型、长度与干扰参数）
     const PRESETS = {
       daily: { trigger: "smart", type: "math", style: "static", noise: 2, len: "4", speed: "1.0" },
       anti_ocr: { trigger: "smart", type: "alphanum", style: "scan_anim", noise: 2, len: "4", speed: "1.0" },
@@ -1654,7 +1658,7 @@
     });
   })();
 
-  // Live permission counter on RBAC matrix
+  // 角色权限矩阵：实时统计已勾选权限数
   document.addEventListener("change", (e) => {
     const chk = e.target?.closest?.(".js-perm-chk");
     if (!chk) return;
@@ -1665,7 +1669,7 @@
     }
   });
 
-  // Admin user levels configuration modal
+  // 等级与权益配置弹窗
   (() => {
     const modalEl = document.getElementById("adminLevelModal");
     const formEl = document.getElementById("adminLevelForm");
@@ -1743,7 +1747,7 @@
     });
   })();
 
-  // Visual color dropdown picker (admin tone dropdowns)
+  // 后台色板下拉选择器
   document.addEventListener("click", (e) => {
     const item = e.target.closest(".js-tone-dd-item");
     if (!item) return;
@@ -1759,7 +1763,7 @@
     }
   });
 
-  // Admin create / edit achievement modal
+  // 社区成就新增 / 编辑弹窗
   (() => {
     const modalEl = document.getElementById("adminAchievementModal");
     if (!modalEl) return;
@@ -1986,7 +1990,7 @@
     });
   })();
 
-  // Admin global level badge style configurator
+  // 等级徽章全局样式配置
   (() => {
     const form = document.getElementById("adminLevelStyleForm");
     if (!form) return;
@@ -2042,7 +2046,7 @@
     });
   })();
 
-  // Admin global achievement badge style configurator
+  // 成就佩戴徽章全局样式配置
   (() => {
     const form = document.getElementById("adminAchStyleForm");
     if (!form) return;

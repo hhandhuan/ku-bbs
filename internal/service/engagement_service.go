@@ -31,7 +31,7 @@ func NewEngagementService(db *gorm.DB, rdb *redis.Client, coinSvc *CoinService, 
 	}
 }
 
-// ---------- 1. Automatic Achievements & Honor Wall ----------
+// ---------- 1. 自动成就与荣誉墙 ----------
 
 type AchievementView struct {
 	model.Achievement
@@ -53,7 +53,7 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 		owned[item.Code] = item.UnlockedAt
 	}
 
-	// Only compute stats needed by unowned active achievements
+	// 仅计算尚未解锁的启用成就所需的统计数据
 	needMetrics := make(map[string]bool)
 	for _, def := range defs {
 		if _, ok := owned[def.Code]; !ok && def.Metric != "manual" {
@@ -185,7 +185,7 @@ func (s *EngagementService) EquipAchievement(ctx context.Context, userID uint64,
 	}).Error
 }
 
-// ---------- 2. Pinned Featured Thread on Profile ----------
+// ---------- 2. 个人主页代表作置顶 ----------
 
 // PinProfileThread 设置或取消用户在个人主页置顶展示的精选主题。
 func (s *EngagementService) PinProfileThread(ctx context.Context, userID uint64, threadID *uint64) error {
@@ -218,7 +218,7 @@ func (s *EngagementService) GetPinnedThread(ctx context.Context, threadID *uint6
 	return &t
 }
 
-// ---------- 3. Activity Heatmap (Past 26 Weeks / 182 Days) ----------
+// ---------- 3. 活跃度热力图（近 26 周 / 182 天） ----------
 
 type HeatmapCell struct {
 	Date  string
@@ -237,7 +237,7 @@ func (s *EngagementService) GetUserActivityHeatmap(ctx context.Context, userID u
 	const numWeeks = model.ProfileHeatmapWeeks
 	today := time.Now()
 	endDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
-	// Align end of grid to Sunday of current week, start to Monday (numWeeks-1) weeks earlier
+	// 网格末尾对齐至本周日，起点对齐至 (numWeeks-1) 周前的周一
 	daysSinceMon := (int(endDay.Weekday()) + 6) % 7
 	startDay := endDay.AddDate(0, 0, -daysSinceMon-(numWeeks-1)*7)
 
@@ -315,7 +315,7 @@ func (s *EngagementService) GetUserActivityHeatmap(ctx context.Context, userID u
 	}
 }
 
-// ---------- 4. Community Leaderboard ----------
+// ---------- 4. 社区排行榜 ----------
 
 type LeaderboardEntry struct {
 	Rank       int
@@ -324,6 +324,7 @@ type LeaderboardEntry struct {
 	MetricName string
 }
 
+// weeklyTop3CacheKey 本周活跃榜前 3 名 Redis 缓存键名。
 const weeklyTop3CacheKey = "kubbs:leaderboard:weekly_top3"
 
 // GetWeeklyTopRanks 获取本周活跃榜前三名用户排名映射，优先读取 10 分钟 TTL 的 Redis 缓存。

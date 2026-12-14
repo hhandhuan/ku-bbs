@@ -18,7 +18,11 @@ var (
 	reFencedCode   = regexp.MustCompile("(?s)```.*?```")
 	reInlineCode   = regexp.MustCompile("`[^`]+`")
 	reMentionToken = regexp.MustCompile(`(^|[\s(（\[【,，。！？!?;；:：])@([\p{Han}A-Za-z0-9_-]{2,16})`)
-	reHTMLCodeOrA  = regexp.MustCompile(`(?is)<(pre|code|a)\b[^>]*>.*?</(pre|code|a)>|<[^>]+>`)
+	reHTMLCodeOrA = regexp.MustCompile(`(?is)<(pre|code|a)\b[^>]*>.*?</(pre|code|a)>|<[^>]+>`)
+	// 严格自动链接正则：仅识别显式带有 http:// 或 https:// 协议头的网址，避免把 firebase.go 等文件路径误判为域名。
+	reStrictAutoURL = regexp.MustCompile(`https?://[^\s<>"'` + "`" + `()\[\]{}]+`)
+	// 匹配已消毒 HTML 中的 <a> 标签，用于过滤指向本地相对文件路径的无效跳转链接。
+	reAnchorTag = regexp.MustCompile(`(?is)<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>`)
 )
 
 type MarkdownRenderer struct {
@@ -29,7 +33,15 @@ type MarkdownRenderer struct {
 // NewMarkdownRenderer 创建支持 GFM 语法与安全 HTML 过滤策略的 Markdown 渲染器。
 func NewMarkdownRenderer() *MarkdownRenderer {
 	md := goldmark.New(
-		goldmark.WithExtensions(extension.GFM),
+		goldmark.WithExtensions(
+			extension.Table,
+			extension.Strikethrough,
+			extension.TaskList,
+			extension.NewLinkify(
+				extension.WithLinkifyAllowedProtocols([][]byte{[]byte("http:"), []byte("https:")}),
+				extension.WithLinkifyURLRegexp(reStrictAutoURL),
+			),
+		),
 		goldmark.WithRendererOptions(html.WithHardWraps()),
 	)
 	policy := bluemonday.UGCPolicy()
@@ -77,7 +89,7 @@ func ExtractMentions(src string) []string {
 
 // linkifyMentionsHTML 遍历已消毒 HTML 的纯文本节点并将 @ 提及转换为用户主页链接，跳过代码块与已有链接标签。
 func linkifyMentionsHTML(safeHTML string) string {
-	// Walk through HTML skipping <pre>, <code>, <a> blocks and any HTML tags so we only linkify plain text nodes.
+	// 遍历 HTML 内容时跳过 <pre>、<code>、<a> 区块及所有标签，仅对纯文本节点中的 @提及 生成链接。
 	var out strings.Builder
 	last := 0
 	for _, loc := range reHTMLCodeOrA.FindAllStringIndex(safeHTML, -1) {
@@ -105,6 +117,32 @@ func replaceMentionsInText(seg string) string {
 	})
 }
 
+// unwrapInvalidRelativeLinksHTML 移除指向非站点/非外链的相对路径 <a> 标签（如 src/foo/bar.go），保留其内部文本或 <code> 内容。
+func unwrapInvalidRelativeLinksHTML(safeHTML string) string {
+	return reAnchorTag.ReplaceAllStringFunc(safeHTML, func(full string) string {
+		m := reAnchorTag.FindStringSubmatch(full)
+		if len(m) < 3 {
+			return full
+		}
+		href := strings.TrimSpace(m[1])
+		inner := m[2]
+		if isAllowedLinkHref(href) {
+			return full
+		}
+		return inner
+	})
+}
+
+// isAllowedLinkHref 判断链接地址是否为合法的网页外链、邮箱链接、站内绝对路径或页内锚点。
+func isAllowedLinkHref(href string) bool {
+	lower := strings.ToLower(href)
+	return strings.HasPrefix(lower, "http://") ||
+		strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(lower, "mailto:") ||
+		strings.HasPrefix(href, "/") ||
+		strings.HasPrefix(href, "#")
+}
+
 // RenderSafeHTML 将 Markdown 源码渲染为安全过滤后的 HTML，并自动为 @ 提及生成链接。
 func (r *MarkdownRenderer) RenderSafeHTML(src string) string {
 	normalized := strings.ReplaceAll(src, "\r\n", "\n")
@@ -112,6 +150,6 @@ func (r *MarkdownRenderer) RenderSafeHTML(src string) string {
 	if err := r.md.Convert([]byte(normalized), &buf); err != nil {
 		return r.sanitizer.Sanitize(normalized)
 	}
-	sanitized := r.sanitizer.Sanitize(buf.String())
+	sanitized := unwrapInvalidRelativeLinksHTML(r.sanitizer.Sanitize(buf.String()))
 	return r.sanitizer.Sanitize(linkifyMentionsHTML(sanitized))
 }

@@ -4,7 +4,7 @@
     <img src="{{ .Author.AvatarURL }}" alt="{{ .Author.Username }}" class="forum-avatar forum-avatar-img">
   </a>
   <div class="forum-thread-main">
-    <div>
+    <div class="forum-thread-title-line">
       {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
       {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
       {{ if gt .BountyCoins 0 }}
@@ -16,7 +16,6 @@
     </div>
     <div class="forum-thread-meta">
       <a href="/b/{{ .Board.Slug }}" class="forum-node-pill">{{ .Board.Name }}</a>
-      <span class="forum-dot">·</span>
       <a href="/u/{{ .Author.Username }}" class="fw-medium text-secondary">{{ .Author.Username }}</a>
       <span class="forum-dot">·</span>
       <span>{{ formatTime .CreatedAt }}</span>
@@ -26,15 +25,16 @@
       {{ end }}
     </div>
   </div>
-  {{ if .CoverThumb }}
-  <a href="/t/{{ .ID }}" class="forum-thread-thumb d-none d-sm-block" aria-label="查看帖子配图">
-    <img src="{{ .CoverThumb }}" alt="" loading="lazy">
-    {{ if gt .ImageCount 1 }}<span class="forum-thread-thumb-badge"><i class="bi bi-images me-1" aria-hidden="true"></i>{{ .ImageCount }}</span>{{ end }}
-  </a>
-  {{ end }}
-  <a href="/t/{{ .ID }}#replies" class="forum-reply-pill" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
-    <i class="bi bi-chat-dots" aria-hidden="true"></i>
-    <span class="forum-num">{{ .RepliesCount }}</span>
-  </a>
+  <div class="forum-thread-right">
+    {{ if .CoverThumb }}
+    <a href="/t/{{ .ID }}" class="forum-thread-thumb d-none d-sm-block" aria-label="查看帖子配图">
+      <img src="{{ .CoverThumb }}" alt="" loading="lazy">
+      {{ if gt .ImageCount 1 }}<span class="forum-thread-thumb-badge"><i class="bi bi-images me-1" aria-hidden="true"></i>{{ .ImageCount }}</span>{{ end }}
+    </a>
+    {{ end }}
+    <a href="/t/{{ .ID }}#replies" class="forum-reply-pill {{ if eq .RepliesCount 0 }}is-zero{{ end }}" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
+      <span class="forum-num">{{ .RepliesCount }}</span>
+    </a>
+  </div>
 </article>
 {{ end }}

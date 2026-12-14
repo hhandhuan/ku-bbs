@@ -68,14 +68,15 @@ func sweepExpiredOnlinePings(now int64) {
 	})
 }
 
+// Gin 上下文键名与公共 Cookie 名称常量。
 const (
-	CtxRequestID   = "request_id"
-	CtxTheme       = "theme"
-	CtxUser        = "current_user"
-	CtxCSRFToken   = "csrf_token"
-	CookieTheme    = "kubbs_theme"
-	CookieCSRF     = "kubbs_csrf"
-	CookieFlashTip = "kubbs_flash_tip"
+	CtxRequestID   = "request_id"      // 当前请求链路追踪 ID 的上下文键
+	CtxTheme       = "theme"           // 当前页面明暗主题（light/dark）的上下文键
+	CtxUser        = "current_user"    // 当前已登录用户对象的上下文键
+	CtxCSRFToken   = "csrf_token"      // 当前请求防伪令牌的上下文键
+	CookieTheme    = "kubbs_theme"     // 保存用户明暗主题偏好的 Cookie 名
+	CookieCSRF     = "kubbs_csrf"      // 保存 CSRF 防伪令牌的 Cookie 名
+	CookieFlashTip = "kubbs_flash_tip" // 保存重定向一次性提示消息的 Cookie 名
 )
 
 // randomHex 生成指定字节长度的随机十六进制字符串。
