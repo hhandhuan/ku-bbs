@@ -55,8 +55,8 @@
           <a href="/settings" class="btn btn-sm forum-btn-ghost"><i class="bi bi-gear me-1"></i>账号设置</a>
           <a href="/new" class="btn btn-sm forum-btn-primary"><i class="bi bi-plus-lg me-1"></i>发新帖</a>
           {{ else }}
-          <button type="button" class="btn btn-sm {{ if .IsFollowing }}forum-btn-ghost border-primary text-primary{{ else }}forum-btn-ghost{{ end }} js-follow-user" data-username="{{ .ProfileUser.Username }}">
-            {{ if .IsFollowing }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注坛友{{ end }}
+          <button type="button" class="btn btn-sm {{ if .IsFollowing }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-user" data-username="{{ .ProfileUser.Username }}">
+            {{ if .IsFollowing }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注{{ end }}
           </button>
           <a href="/notifications?tab=messages&to={{ .ProfileUser.Username }}" class="btn btn-sm forum-btn-primary"><i class="bi bi-chat-dots me-1"></i>发私信</a>
           {{ end }}
@@ -105,7 +105,7 @@
             <span class="small fw-semibold">社区成就</span>
             {{ if .IsSelf }}<span class="text-muted" style="font-size:11.5px;">点击已解锁项可切换佩戴</span>{{ end }}
           </div>
-          <div class="row g-2">
+          <div class="row g-2 {{ if .IsSelf }}js-own-ach-grid{{ end }}">
             {{ range .Achievements }}
             <div class="col-6 col-sm-3">
               <div class="forum-ach-tile {{ if .Unlocked }}unlocked{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }} {{ if and $.IsSelf .Unlocked }}js-equip-achievement{{ end }}"
@@ -200,7 +200,7 @@
         {{ range .UserReplies }}
         <div class="forum-notify-item">
           <div class="small text-muted mb-1">回复了 <a href="/t/{{ .ThreadID }}?floor={{ .FloorNum }}#floor-{{ .FloorNum }}" class="text-primary fw-medium">{{ .Thread.Title }}</a> · {{ formatTime .CreatedAt }}</div>
-          <div class="small text-break">{{ truncate .ContentMD 180 }}</div>
+          <div class="small text-break">{{ plainSummary .ContentMD 180 }}</div>
         </div>
         {{ else }}
         <div class="text-center py-5 text-muted">

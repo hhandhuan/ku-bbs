@@ -7,7 +7,7 @@
 
   <div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-9">
-      <section class="forum-card p-3 p-md-4">
+      <section class="forum-card forum-post-editor-card p-3 p-md-4">
         {{ if .BlockedPresetNotice }}
         <div class="alert alert-warning py-2 px-3 small mb-3">
           <i class="bi bi-info-circle me-1"></i>{{ .BlockedPresetNotice }}
@@ -53,8 +53,9 @@
           </div>
 
           <!-- 标题 -->
-          <div class="mb-3">
-            <input type="text" id="editorTitle" class="form-control" value="{{ if .IsEdit }}{{ .Thread.Title }}{{ end }}" placeholder="输入主题标题（4~60 字）" maxlength="60" required>
+          <div class="mb-3 position-relative">
+            <input type="text" id="editorTitle" class="form-control pe-5" value="{{ if .IsEdit }}{{ .Thread.Title }}{{ end }}" placeholder="输入主题标题（4~60 字）" maxlength="60" required>
+            <span id="editorTitleCount" class="position-absolute top-50 end-0 translate-middle-y me-2 text-muted forum-num" style="font-size:11.5px;pointer-events:none;">0 / 60</span>
           </div>
 
           <!-- 一体化 Markdown 编辑器（默认简洁模式，一键切换全功能 / 分栏 / 全屏） -->
@@ -114,9 +115,9 @@
               <div class="col-sm-5">
                 <select id="editorBounty" class="form-select form-select-sm" aria-label="酷币悬赏额度">
                   <option value="0" selected>不设悬赏（普通主题）</option>
-                  <option value="20">悬赏 20 酷币</option>
-                  <option value="50">悬赏 50 酷币</option>
-                  <option value="100">悬赏 100 酷币</option>
+                  <option value="20" {{ if lt .CurrentUser.Coins 20 }}disabled{{ end }}>悬赏 20 酷币{{ if lt .CurrentUser.Coins 20 }}（余额不足）{{ end }}</option>
+                  <option value="50" {{ if lt .CurrentUser.Coins 50 }}disabled{{ end }}>悬赏 50 酷币{{ if lt .CurrentUser.Coins 50 }}（余额不足）{{ end }}</option>
+                  <option value="100" {{ if lt .CurrentUser.Coins 100 }}disabled{{ end }}>悬赏 100 酷币{{ if lt .CurrentUser.Coins 100 }}（余额不足）{{ end }}</option>
                 </select>
               </div>
               <div class="col-sm-7 small text-muted">
@@ -138,13 +139,13 @@
                   <input type="text" id="pollTitleInput" class="form-control form-control-sm" placeholder="投票问题，例如：你平时主力用哪个发行版？" maxlength="100">
                 </div>
                 <div class="col-6 col-md-3">
-                  <select id="pollMultipleSelect" class="form-select form-select-sm">
+                  <select id="pollMultipleSelect" class="form-select form-select-sm" aria-label="投票模式">
                     <option value="0" selected>单选</option>
                     <option value="1">多选</option>
                   </select>
                 </div>
                 <div class="col-6 col-md-3">
-                  <select id="pollExpireSelect" class="form-select form-select-sm">
+                  <select id="pollExpireSelect" class="form-select form-select-sm" aria-label="投票截止时间">
                     <option value="7" selected>7 天截止</option>
                     <option value="3">3 天截止</option>
                     <option value="30">30 天截止</option>
@@ -162,7 +163,7 @@
           {{ end }}
 
           <div class="d-flex justify-content-between align-items-center pt-1">
-            <a href="{{ if .IsEdit }}/t/{{ .Thread.ID }}{{ else }}/{{ end }}" class="btn btn-sm forum-btn-ghost">取消</a>
+            <a href="{{ if .IsEdit }}/t/{{ .Thread.ID }}{{ else }}/{{ end }}" class="btn btn-sm forum-btn-ghost {{ if .IsEdit }}js-cancel-edit{{ end }}">取消</a>
             <div class="d-flex align-items-center gap-2">
               <span class="text-muted d-none d-sm-inline" style="font-size:12px;">Ctrl + Enter 发布</span>
               <button type="submit" class="btn btn-sm forum-btn-primary px-4">{{ if .IsEdit }}保存修改{{ else }}发布主题{{ if gt .SiteConfig.PostCoins 0 }} (+{{ .SiteConfig.PostCoins }} 币){{ end }}{{ end }}</button>

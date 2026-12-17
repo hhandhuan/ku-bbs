@@ -42,7 +42,7 @@
         </div>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-        <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-ghost border-primary text-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
+        <button type="button" class="btn btn-sm {{ if .Board.Followed }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} js-follow-board" data-slug="{{ .Board.Slug }}">
           {{ if .Board.Followed }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注版块{{ end }}
         </button>
         {{ if .Board.CanViewerPost }}
@@ -59,11 +59,13 @@
   <div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-9">
       <section class="forum-card">
+        {{ $bqSuffix := "" }}
+        {{ if .BoardQuery }}{{ $bqSuffix = printf "&q=%s" (urlEncode .BoardQuery) }}{{ end }}
         <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
           <ul class="nav forum-tabs">
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/b/{{ .Board.Slug }}">全部</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=digest">精华</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=hot">热议</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/b/{{ .Board.Slug }}{{ if .BoardQuery }}?q={{ urlEncode .BoardQuery }}{{ end }}">全部</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=digest{{ $bqSuffix }}">精华</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=hot{{ $bqSuffix }}">热议</a></li>
           </ul>
           <form action="/b/{{ .Board.Slug }}" method="get" class="pe-2 pb-1">
             {{ if and .Filter (ne .Filter "all") }}<input type="hidden" name="filter" value="{{ .Filter }}">{{ end }}
@@ -88,7 +90,7 @@
           </div>
           {{ end }}
         </div>
-        {{ $bqp := printf "filter=%s&q=%s&" .Filter .BoardQuery }}
+        {{ $bqp := printf "filter=%s&q=%s&" (urlEncode .Filter) (urlEncode .BoardQuery) }}
         {{ template "pagination.html" (dict
           "BaseURL" (printf "/b/%s" .Board.Slug)
           "QueryPrefix" $bqp
@@ -103,10 +105,12 @@
     </div>
 
     <aside class="col-lg-3 d-flex flex-column gap-3">
+      {{ if .Board.Notice }}
       <div class="forum-card p-3">
         <div class="forum-side-title mb-2"><i class="bi bi-info-circle me-1 text-primary"></i>版块公告</div>
         <p class="small text-muted mb-0">{{ .Board.Notice }}</p>
       </div>
+      {{ end }}
       <div class="forum-card p-3">
         <div class="forum-side-title mb-2">切换其他版块</div>
         <div class="d-flex flex-column gap-2">

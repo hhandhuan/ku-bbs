@@ -4806,9 +4806,17 @@ body.has-md-fullscreen {
 }
 
 @media (max-width: 575.98px) {
+  .forum-tabs-bar {
+    padding: 0 12px;
+  }
   .forum-tabs {
     flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
   .forum-tabs::-webkit-scrollbar {
@@ -4818,9 +4826,9 @@ body.has-md-fullscreen {
     white-space: nowrap;
   }
   .forum-emoji-popover {
-    left: auto;
-    right: 0;
-    max-width: calc(100vw - 32px);
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 24px);
   }
 }
 
@@ -5874,4 +5882,160 @@ body.has-md-fullscreen {
 
 .forum-notif-menu-foot:hover {
   color: var(--f-brand);
+}
+
+/* ==========================================================================
+   H5 / 移动端兼容性与安全区适配（360px–767px / iOS Safari / 触控设备）
+   ========================================================================== */
+body {
+  min-height: 100dvh;
+}
+
+/* 吸顶顶栏下的锚点跳转留白，避免目标被遮挡 */
+#floor-1,
+#replies,
+#replyBox,
+#profileTabs,
+#bookmarksList,
+#coinLedger {
+  scroll-margin-top: 72px;
+}
+
+/* 编辑器所在卡片允许表情浮层溢出展示，不被 .forum-card overflow:hidden 裁切 */
+.forum-composer-card,
+.forum-post-editor-card {
+  overflow: visible;
+}
+
+/* 防止行内长代码与浮层在窄屏撑爆横向滚动 */
+.forum-post-content :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.forum-pagination {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.forum-user-menu,
+.forum-tip-toast {
+  max-width: calc(100vw - 24px);
+}
+
+/* 移动端横向滚动手势隔离，避免误触 Safari 返回手势 */
+.forum-sub-nodes,
+.forum-heatmap-scroll,
+.forum-post-content table,
+.forum-post-content pre {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* 刘海屏 / 底部手势条安全区适配 */
+.toast-container {
+  padding-top: calc(1rem + env(safe-area-inset-top)) !important;
+}
+
+.forum-back-top {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  right: calc(14px + env(safe-area-inset-right));
+}
+
+.forum-footer {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+.forum-md-shell.is-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* iOS Safari 表单输入字号 >= 16px，避免聚焦时自动放大视口 */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767.98px) {
+    input.form-control,
+    textarea.form-control,
+    select.form-select,
+    .forum-search-input,
+    .forum-editor-textarea,
+    .forum-sort-select {
+      font-size: 16px;
+    }
+  }
+}
+
+/* 触控热区补强 */
+@media (pointer: coarse), (max-width: 767.98px) {
+  .forum-ad-close {
+    min-width: 32px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .forum-md-view-btn,
+  .forum-md-text-btn,
+  .forum-md-mode-btn {
+    min-height: 32px;
+  }
+  .forum-post-extra-pill,
+  .forum-reply-btn,
+  .forum-thread-act-btn {
+    min-height: 34px;
+  }
+}
+
+/* 小屏手机（<= 575.98px）细节排布 */
+@media (max-width: 575.98px) {
+  .forum-thread-item {
+    padding: 12px;
+    gap: 10px;
+  }
+  .forum-pager-bar {
+    padding: 10px 12px;
+  }
+  .forum-back-top {
+    width: 40px;
+    height: 40px;
+  }
+  .forum-captcha-img {
+    width: 118px;
+    height: 38px;
+  }
+  .forum-board-cell {
+    padding: 12px;
+  }
+  .forum-profile-identity {
+    flex-basis: 100%;
+    gap: 12px;
+  }
+  .forum-profile-identity .forum-avatar-cover {
+    width: 64px;
+    height: 64px;
+    margin-top: -36px;
+  }
+  .forum-reply-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .forum-replies-filter-seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .forum-replies-filter-seg::-webkit-scrollbar {
+    display: none;
+  }
+  .forum-replies-filter-btn {
+    padding: 3px 8px;
+  }
+  .forum-reply-body img {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
 }

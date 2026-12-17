@@ -7,6 +7,7 @@
     <div class="forum-thread-title-line">
       {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
       {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
+      {{ if .IsLocked }}<span class="f-badge f-badge-hot" title="已锁定"><i class="bi bi-lock-fill me-1"></i>已锁定</span>{{ end }}
       {{ if gt .BountyCoins 0 }}
         {{ if .BountyPaid }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1"></i>已结悬赏 {{ .BountyCoins }}</span>
         {{ else }}<span class="f-badge f-badge-bounty"><i class="bi bi-coin me-1"></i>悬赏 {{ .BountyCoins }}</span>{{ end }}
@@ -20,8 +21,9 @@
       <span class="forum-dot">·</span>
       <span>{{ formatTime .CreatedAt }}</span>
       {{ if .LastReplyUser }}
-      <span class="forum-dot d-none d-sm-inline">·</span>
+      <span class="forum-dot">·</span>
       <span class="d-none d-sm-inline">最后回复 {{ .LastReplyUser.Username }}{{ if .LastReplyAt }} ({{ formatTime .LastReplyAt }}){{ end }}</span>
+      {{ if .LastReplyAt }}<span class="d-inline d-sm-none">活跃 {{ formatTime .LastReplyAt }}</span>{{ end }}
       {{ end }}
     </div>
   </div>

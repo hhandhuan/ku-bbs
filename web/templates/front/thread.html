@@ -2,6 +2,7 @@
 <div class="container forum-container py-3 py-md-4">
   <nav class="forum-breadcrumb mb-3" aria-label="面包屑导航">
     <a href="/">首页</a> <span class="mx-1">/</span>
+    <a href="/boards">全部版块</a> <span class="mx-1">/</span>
     <a href="/b/{{ .Thread.Board.Slug }}">{{ .Thread.Board.Name }}</a> <span class="mx-1">/</span>
     <span>主题正文</span>
   </nav>
@@ -34,15 +35,17 @@
               {{ if .AllBoards }}
               <li><hr class="dropdown-divider my-1"></li>
               <li class="dropdown-header py-1">移动至其他版块</li>
-              {{ range .AllBoards }}
-              {{ if ne .ID $.Thread.BoardID }}
               <li>
-                <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ $.Thread.ID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
-                  <i class="bi {{ .Icon }} text-muted me-2"></i>{{ .Name }}
-                </button>
+                <div style="max-height:240px;overflow-y:auto;">
+                  {{ range .AllBoards }}
+                  {{ if ne .ID $.Thread.BoardID }}
+                  <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ $.Thread.ID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
+                    <i class="bi {{ .Icon }} text-muted me-2"></i>{{ .Name }}
+                  </button>
+                  {{ end }}
+                  {{ end }}
+                </div>
               </li>
-              {{ end }}
-              {{ end }}
               {{ end }}
               <li><hr class="dropdown-divider my-1"></li>
               <li>
@@ -105,7 +108,9 @@
               <div class="forum-bounty-callout-title">悬赏问答进行中 · 已托管 <strong>{{ .Thread.BountyCoins }} 酷币</strong></div>
               <div class="forum-bounty-callout-desc">楼主采纳最佳答案后赏金将自动全额发放给答主{{ if gt .SiteConfig.BountyAcceptRep 0 }}，并额外奖励 +{{ .SiteConfig.BountyAcceptRep }} 社区威望{{ end }}。</div>
             </div>
-            <a href="#replyBox" class="btn btn-sm forum-btn-primary flex-shrink-0">我来解答</a>
+            {{ if and (not .Thread.IsLocked) .CanReplyInBoard }}
+            <a href="{{ if .CurrentUser }}#replyBox{{ else }}/auth?redirect=/t/{{ .Thread.ID }}{{ end }}" class="btn btn-sm forum-btn-primary flex-shrink-0">{{ if .CurrentUser }}我来解答{{ else }}登录解答{{ end }}</a>
+            {{ end }}
           </div>
           {{ end }}
 
@@ -137,6 +142,7 @@
               <span class="forum-num forum-thread-act-count" id="threadLikeCount">{{ .Thread.LikesCount }}</span>
             </button>
 
+            {{ if and .CurrentUser (not .IsAuthor) }}
             <div class="dropdown d-inline-flex">
               <button type="button" id="btnTipThreadToggle" class="forum-thread-act-btn {{ if gt .Thread.TipsTotal 0 }}is-tipped{{ end }}" data-bs-toggle="dropdown" aria-expanded="false" title="打赏酷币支持作者">
                 <i class="bi bi-coin" aria-hidden="true"></i>
@@ -155,6 +161,19 @@
                 </div>
               </div>
             </div>
+            {{ else if gt .Thread.TipsTotal 0 }}
+            <span class="forum-thread-act-btn is-tipped" title="累计获赏 {{ .Thread.TipsTotal }} 酷币" style="cursor:default;">
+              <i class="bi bi-coin" aria-hidden="true"></i>
+              <span>获赏</span>
+              <span class="forum-num forum-thread-act-count">{{ .Thread.TipsTotal }}</span>
+            </span>
+            {{ else if not .CurrentUser }}
+            <a href="/auth?redirect=/t/{{ .Thread.ID }}" class="forum-thread-act-btn" title="登录后可打赏支持作者">
+              <i class="bi bi-coin" aria-hidden="true"></i>
+              <span>打赏</span>
+              <span class="forum-num forum-thread-act-count">{{ .Thread.TipsTotal }}</span>
+            </a>
+            {{ end }}
 
             <button type="button" id="btnBookmarkThread" data-thread-id="{{ .Thread.ID }}" aria-pressed="{{ .Bookmarked }}" class="forum-thread-act-btn {{ if .Bookmarked }}is-active{{ end }}">
               <i class="bi {{ if .Bookmarked }}bi-bookmark-fill{{ else }}bi-bookmark{{ end }}" aria-hidden="true"></i>
@@ -191,9 +210,17 @@
             </div>
           </div>
 
-          <a href="#replyBox" class="btn btn-sm forum-btn-primary forum-thread-reply-cta js-jump-reply">
-            <i class="bi bi-chat-text me-1" aria-hidden="true"></i>参与讨论
-          </a>
+          {{ if and (not .Thread.IsLocked) .CanReplyInBoard }}
+            {{ if .CurrentUser }}
+            <a href="#replyBox" class="btn btn-sm forum-btn-primary forum-thread-reply-cta js-jump-reply">
+              <i class="bi bi-chat-text me-1" aria-hidden="true"></i>参与讨论
+            </a>
+            {{ else }}
+            <a href="/auth?redirect=/t/{{ .Thread.ID }}" class="btn btn-sm forum-btn-primary forum-thread-reply-cta">
+              <i class="bi bi-chat-text me-1" aria-hidden="true"></i>登录回复
+            </a>
+            {{ end }}
+          {{ end }}
         </footer>
       </article>
 
@@ -259,7 +286,7 @@
                       <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                     </a>
                   </div>
-                  <p class="forum-reply-quote-excerpt">{{ truncate .ContentMD 120 }}</p>
+                  <p class="forum-reply-quote-excerpt">{{ plainSummary .ContentMD 120 }}</p>
                 </div>
                 {{ end }}
                 {{ end }}
@@ -273,6 +300,7 @@
                       <span class="forum-num" data-reply-like-label>{{ if gt .LikesCount 0 }}{{ .LikesCount }}{{ else }}赞{{ end }}</span>
                     </button>
 
+                    {{ if and $.CurrentUser (ne $.CurrentUser.ID .UserID) }}
                     <div class="dropdown d-inline-flex">
                       <button type="button" class="forum-reply-btn {{ if gt .TipsTotal 0 }}has-tips{{ end }}" data-reply-tip-btn data-bs-toggle="dropdown" aria-expanded="false" aria-label="打赏第 {{ .FloorNum }} 楼" title="打赏酷币鼓励答主">
                         <i class="bi bi-coin" aria-hidden="true"></i>
@@ -293,11 +321,19 @@
                         </div>
                       </div>
                     </div>
+                    {{ else if gt .TipsTotal 0 }}
+                    <span class="forum-reply-btn has-tips" title="本楼已累计获赏 {{ .TipsTotal }} 酷币" style="cursor:default;">
+                      <i class="bi bi-coin" aria-hidden="true"></i>
+                      <span class="forum-num">{{ .TipsTotal }}</span>
+                    </span>
+                    {{ end }}
 
-                    <button type="button" class="forum-reply-btn js-quote-reply" data-reply-id="{{ .ID }}" data-author="{{ .Author.Username }}" data-floor="{{ .FloorNum }}" data-excerpt="{{ truncate .ContentMD 46 }}" aria-label="回复第 {{ .FloorNum }} 楼" title="回复此楼">
+                    {{ if and (not $.Thread.IsLocked) $.CanReplyInBoard $.CurrentUser }}
+                    <button type="button" class="forum-reply-btn js-quote-reply" data-reply-id="{{ .ID }}" data-author="{{ .Author.Username }}" data-floor="{{ .FloorNum }}" data-excerpt="{{ plainSummary .ContentMD 46 }}" aria-label="回复第 {{ .FloorNum }} 楼" title="回复此楼">
                       <i class="bi bi-reply" aria-hidden="true"></i>
                       <span>回复</span>
                     </button>
+                    {{ end }}
                   </div>
 
                   <div class="forum-reply-actions-secondary">
@@ -353,15 +389,25 @@
           <div class="d-flex flex-wrap align-items-center gap-2">
             <nav aria-label="回复分页">
               <ul class="pagination pagination-sm forum-pagination mb-0">
-                <li class="page-item {{ if le .ReplyPage 1 }}disabled{{ end }}"><a class="page-link" href="/t/{{ .Thread.ID }}?sort={{ .ReplySort }}&page={{ sub .ReplyPage 1 }}#replies">上一页</a></li>
+                {{ if le .ReplyPage 1 }}
+                <li class="page-item disabled"><span class="page-link" aria-disabled="true">上一页</span></li>
+                {{ else }}
+                <li class="page-item"><a class="page-link" href="/t/{{ .Thread.ID }}?sort={{ .ReplySort }}&page={{ sub .ReplyPage 1 }}#replies">上一页</a></li>
+                {{ end }}
                 {{ range pageNumbers .ReplyPage .TotalReplyPages }}
                   {{ if eq . 0 }}
                   <li class="page-item disabled"><span class="page-link">…</span></li>
+                  {{ else if eq . $.ReplyPage }}
+                  <li class="page-item active" aria-current="page"><span class="page-link">{{ . }}</span></li>
                   {{ else }}
-                  <li class="page-item {{ if eq . $.ReplyPage }}active{{ end }}"><a class="page-link" href="/t/{{ $.Thread.ID }}?sort={{ $.ReplySort }}&page={{ . }}#replies">{{ . }}</a></li>
+                  <li class="page-item"><a class="page-link" href="/t/{{ $.Thread.ID }}?sort={{ $.ReplySort }}&page={{ . }}#replies">{{ . }}</a></li>
                   {{ end }}
                 {{ end }}
-                <li class="page-item {{ if ge .ReplyPage .TotalReplyPages }}disabled{{ end }}"><a class="page-link" href="/t/{{ .Thread.ID }}?sort={{ .ReplySort }}&page={{ add .ReplyPage 1 }}#replies">下一页</a></li>
+                {{ if ge .ReplyPage .TotalReplyPages }}
+                <li class="page-item disabled"><span class="page-link" aria-disabled="true">下一页</span></li>
+                {{ else }}
+                <li class="page-item"><a class="page-link" href="/t/{{ .Thread.ID }}?sort={{ .ReplySort }}&page={{ add .ReplyPage 1 }}#replies">下一页</a></li>
+                {{ end }}
               </ul>
             </nav>
             {{ if gt .TotalReplyPages 7 }}
@@ -388,15 +434,6 @@
           </span>
           {{ end }}
         </div>
-        <div id="replyQuotePreview" class="forum-composer-quote-bar d-none">
-          <div class="d-flex align-items-center gap-2 min-w-0">
-            <i class="bi bi-reply-fill flex-shrink-0" style="color:var(--f-brand);" aria-hidden="true"></i>
-            <span class="text-truncate" id="replyQuoteText"></span>
-          </div>
-          <button type="button" id="btnClearQuote" class="btn btn-link btn-sm text-muted p-0 text-decoration-none flex-shrink-0">
-            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>取消引用
-          </button>
-        </div>
         {{ if .Thread.IsLocked }}
         <div class="forum-composer-empty">
           <i class="bi bi-lock" aria-hidden="true"></i>
@@ -408,6 +445,15 @@
           <span>{{ .BoardReplyBlockReason }}</span>
         </div>
         {{ else if .CurrentUser }}
+        <div id="replyQuotePreview" class="forum-composer-quote-bar d-none">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <i class="bi bi-reply-fill flex-shrink-0" style="color:var(--f-brand);" aria-hidden="true"></i>
+            <span class="text-truncate" id="replyQuoteText"></span>
+          </div>
+          <button type="button" id="btnClearQuote" class="btn btn-link btn-sm text-muted p-0 text-decoration-none flex-shrink-0">
+            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>取消引用
+          </button>
+        </div>
         <form id="replyForm" data-draft-user-id="{{ .CurrentUser.ID }}" data-thread-id="{{ .Thread.ID }}" novalidate>
           {{ template "md_toolbar.html" (dict
             "ID" "replyTextarea"
@@ -439,7 +485,7 @@
     <aside class="col-lg-3 d-flex flex-column gap-3 forum-thread-aside">
       <!-- 作者封面名片卡 -->
       <div class="forum-card forum-author-spotlight">
-        <div class="forum-author-spotlight-cover" style="background-image:url('{{ .Thread.Author.CoverURL }}');background-position:center {{ .Thread.Author.SafeCoverPosY }}%;"></div>
+        <div class="forum-author-spotlight-cover" style="{{ if .Thread.Author.CoverURL }}background-image:url('{{ .Thread.Author.CoverURL }}');{{ end }}background-position:center {{ .Thread.Author.SafeCoverPosY }}%;"></div>
         <div class="forum-author-spotlight-body">
           <div class="forum-author-spotlight-top">
             <a href="/u/{{ .Thread.Author.Username }}" class="d-inline-block">
@@ -623,7 +669,7 @@
       </div>
       <div class="position-relative text-center">
         <button type="button" id="lightboxPrevBtn" class="forum-lb-nav forum-lb-prev d-none" aria-label="上一张"><i class="bi bi-chevron-left"></i></button>
-        <img id="lightboxImg" src="" alt="图片预览" class="img-fluid rounded shadow-lg" style="max-height:82vh;object-fit:contain;">
+        <img id="lightboxImg" alt="图片预览" class="img-fluid rounded shadow-lg" style="max-height:82vh;max-height:82dvh;object-fit:contain;">
         <button type="button" id="lightboxNextBtn" class="forum-lb-nav forum-lb-next d-none" aria-label="下一张"><i class="bi bi-chevron-right"></i></button>
       </div>
     </div>

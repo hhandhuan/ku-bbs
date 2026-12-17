@@ -55,9 +55,9 @@
   <section class="forum-card" id="coinLedger">
     <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
       <ul class="nav forum-tabs">
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "all" }}active{{ end }}" href="/coins?flow=all">全部流水</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "income" }}active{{ end }}" href="/coins?flow=income">收入记录</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "expense" }}active{{ end }}" href="/coins?flow=expense">支出记录</a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .Flow "all" }}active{{ end }}" href="/coins?flow=all#coinLedger">全部流水</a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .Flow "income" }}active{{ end }}" href="/coins?flow=income#coinLedger">收入记录</a></li>
+        <li class="nav-item"><a class="nav-link {{ if eq .Flow "expense" }}active{{ end }}" href="/coins?flow=expense#coinLedger">支出记录</a></li>
       </ul>
     </div>
 
@@ -69,7 +69,7 @@
             <i class="bi {{ if ge .Delta 0 }}bi-arrow-down-left{{ else }}bi-arrow-up-right{{ end }}"></i>
           </span>
           <div class="min-w-0">
-            <div class="small fw-medium text-truncate">{{ .Reason }}</div>
+            <div class="small fw-medium text-sm-truncate" title="{{ .Reason }}">{{ .Reason }}</div>
             <div class="text-muted" style="font-size:12px;">
               {{ formatTime .CreatedAt }} · 变动后余额 <span class="font-monospace">{{ .BalanceAfter }}</span> 酷币
             </div>

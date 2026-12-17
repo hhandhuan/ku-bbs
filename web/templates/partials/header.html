@@ -11,6 +11,12 @@
         <button type="button" class="forum-icon-btn js-theme-toggle" aria-label="切换主题">
           {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
         </button>
+        {{ if .CurrentUser }}
+        <a href="/notifications" class="forum-icon-btn" title="消息通知" aria-label="消息通知">
+          <i class="bi bi-bell"></i>
+          {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot">{{ if gt .UnreadCount 99 }}99+{{ else }}{{ .UnreadCount }}{{ end }}</span>{{ end }}
+        </a>
+        {{ end }}
         <button class="navbar-toggler forum-icon-btn border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="展开菜单">
           <i class="bi bi-list fs-5"></i>
         </button>
@@ -37,10 +43,10 @@
             {{ if eq .Theme "dark" }}<i class="bi bi-sun-fill text-warning"></i>{{ else }}<i class="bi bi-moon-stars"></i>{{ end }}
           </button>
           {{ if .CurrentUser }}
-          <div class="dropdown" id="headerNotifDropdown">
+          <div class="dropdown d-none d-lg-block" id="headerNotifDropdown">
             <button type="button" class="forum-icon-btn" id="headerNotifTrigger" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="消息通知" aria-label="消息通知">
               <i class="bi bi-bell"></i>
-              {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot" id="headerUnreadDot">{{ .UnreadCount }}</span>{{ end }}
+              {{ if gt .UnreadCount 0 }}<span class="forum-unread-dot" id="headerUnreadDot">{{ if gt .UnreadCount 99 }}99+{{ else }}{{ .UnreadCount }}{{ end }}</span>{{ end }}
             </button>
             <div class="dropdown-menu dropdown-menu-start dropdown-menu-lg-end forum-notif-menu">
               <div class="forum-notif-menu-head">
@@ -53,10 +59,6 @@
               <a href="/notifications" class="forum-notif-menu-foot">查看全部通知 <i class="bi bi-arrow-right-short"></i></a>
             </div>
           </div>
-          {{ else }}
-          <a href="/notifications" class="forum-icon-btn" title="消息通知" aria-label="消息通知">
-            <i class="bi bi-bell"></i>
-          </a>
           {{ end }}
           <a href="/new" class="btn btn-sm forum-btn-primary forum-nav-cta">
             <i class="bi bi-plus-lg"></i><span>发帖</span>
@@ -65,14 +67,14 @@
           <div class="dropdown">
             <button class="forum-avatar-trigger d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="个人菜单">
               <span class="forum-avatar-wrap">
-                <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-mini-avatar forum-avatar-img">
+                <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-mini-avatar forum-avatar-img js-current-user-avatar">
                 <span class="forum-avatar-online" aria-hidden="true"></span>
               </span>
               <span class="small fw-medium d-lg-none">{{ .CurrentUser.Username }}</span>
             </button>
-            <div class="dropdown-menu dropdown-menu-end forum-user-menu">
+            <div class="dropdown-menu dropdown-menu-start dropdown-menu-lg-end forum-user-menu">
               <a href="/u/{{ .CurrentUser.Username }}" class="forum-user-menu-head">
-                <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-user-menu-avatar forum-avatar-img">
+                <img src="{{ .CurrentUser.AvatarURL }}" alt="{{ .CurrentUser.Username }}" class="forum-user-menu-avatar forum-avatar-img js-current-user-avatar">
                 <div class="min-w-0 flex-grow-1">
                   <div class="forum-user-menu-name text-truncate">{{ .CurrentUser.Username }}</div>
                   <div class="forum-user-menu-sub">

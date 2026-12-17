@@ -45,20 +45,20 @@
         {{ end }}
         </div>
       </div>
-      <div class="col-md-8 d-flex flex-column">
+      <div class="col-md-8 d-flex flex-column forum-dm-main">
         {{ if .ActivePeer }}
         <div class="p-2 px-3 border-bottom d-flex justify-content-between align-items-center">
           <span class="fw-semibold small">与 {{ .ActivePeer.Username }} 的私信</span>
           <a href="/u/{{ .ActivePeer.Username }}" class="small text-muted">查看主页</a>
         </div>
-        <div class="p-3 flex-grow-1 d-flex flex-column gap-2" style="max-height:340px;overflow-y:auto;">
+        <div id="dmMessageList" data-has-peer="1" data-self-name="{{ .CurrentUser.Username }}" class="p-3 flex-grow-1 d-flex flex-column gap-2" style="max-height:340px;overflow-y:auto;">
           {{ range .Messages }}
           <div class="d-flex flex-column {{ if eq .SenderID $.CurrentUser.ID }}align-items-end{{ else }}align-items-start{{ end }}">
             <div class="forum-chat-bubble {{ if eq .SenderID $.CurrentUser.ID }}mine{{ else }}other{{ end }}">{{ .Content }}</div>
             <span class="text-muted mt-1" style="font-size:11px;">{{ .Sender.Username }} · {{ formatTime .CreatedAt }}</span>
           </div>
           {{ else }}
-          <div class="text-center text-muted small my-auto">发一条私信打个招呼吧</div>
+          <div class="text-center text-muted small my-auto js-dm-empty">发一条私信打个招呼吧</div>
           {{ end }}
         </div>
         <form id="dmForm" data-peer="{{ .ActivePeer.Username }}" class="p-2 px-3 border-top d-flex gap-2">
@@ -72,7 +72,7 @@
     </div>
     {{ else }}
       {{ range .Notifications }}
-      <div class="forum-notify-item {{ if not .IsRead }}unread{{ end }} d-flex justify-content-between align-items-start gap-3">
+      <div class="forum-notify-item {{ if not .IsRead }}unread{{ end }} d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-start gap-2 gap-sm-3">
         <div class="min-w-0 flex-grow-1">
           <div class="d-flex flex-wrap align-items-center gap-1">
             {{ if not .IsRead }}<span class="f-badge f-badge-new js-unread-badge">未读</span>{{ end }}
@@ -87,11 +87,12 @@
           {{ if .Content }}<div class="forum-notify-content mt-2">{{ .Content }}</div>{{ end }}
           <div class="small text-muted mt-1">{{ formatTime .CreatedAt }}</div>
         </div>
-        <div class="flex-shrink-0 d-flex align-items-center gap-1">
+        <div class="flex-shrink-0 d-flex align-items-center justify-content-end gap-1">
+          {{ if not .IsRead }}
+          <button type="button" class="btn btn-sm forum-btn-ghost js-mark-one-read" data-id="{{ .ID }}" data-broadcast="{{ if .IsBroadcast }}1{{ else }}0{{ end }}">标为已读</button>
+          {{ end }}
           {{ if .HasLink }}
           <a href="{{ .Link }}" class="btn btn-sm forum-btn-ghost">查看</a>
-          {{ else if not .IsRead }}
-          <button type="button" class="btn btn-sm forum-btn-ghost js-mark-one-read" data-id="{{ .ID }}" data-broadcast="{{ if .IsBroadcast }}1{{ else }}0{{ end }}">标为已读</button>
           {{ end }}
         </div>
       </div>

@@ -14,16 +14,20 @@
 
       <!-- 主题列表 -->
       <section class="forum-card" id="threadsSection">
+        {{ $tabSuffix := "" }}
+        {{ if and .SortBy (ne .SortBy "default") }}{{ $tabSuffix = printf "%s&sort=%s" $tabSuffix (urlEncode .SortBy) }}{{ end }}
+        {{ if .Query }}{{ $tabSuffix = printf "%s&q=%s" $tabSuffix (urlEncode .Query) }}{{ end }}
+        {{ if .ActiveTag }}{{ $tabSuffix = printf "%s&tag=%s" $tabSuffix (urlEncode .ActiveTag) }}{{ end }}
         <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
           <ul class="nav forum-tabs">
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all">全部主题</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all{{ $tabSuffix }}">全部主题</a></li>
             {{ range .HomeCategories }}
-            <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ .Code }}">{{ .Name }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ urlEncode .Code }}{{ $tabSuffix }}">{{ .Name }}</a></li>
             {{ end }}
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest">精华</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot">热议</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest{{ $tabSuffix }}">精华</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot{{ $tabSuffix }}">热议</a></li>
             {{ if .CurrentUser }}
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following">我的关注</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following{{ $tabSuffix }}">我的关注</a></li>
             {{ end }}
           </ul>
           <div class="forum-sort-wrap">
@@ -95,7 +99,9 @@
         {{ else }}
         <div class="text-center py-5 text-muted">
           <i class="bi bi-inbox fs-3 d-block mb-2"></i>
-          {{ if eq .Filter "following" }}
+          {{ if or .Query .ActiveTag }}
+          <div>未找到匹配的主题，<a href="/" class="text-primary">清除筛选</a> 查看全部讨论</div>
+          {{ else if eq .Filter "following" }}
           <div>你还没有关注任何版块或坛友，去 <a href="/boards" class="text-primary">全部版块</a> 逛逛吧</div>
           {{ else }}
           <div>暂无主题，<a href="/new" class="text-primary">发布第一篇主题</a></div>
@@ -103,7 +109,7 @@
         </div>
         {{ end }}
 
-        {{ $qp := printf "filter=%s&sort=%s&q=%s&tag=%s&" .Filter .SortBy .Query .ActiveTag }}
+        {{ $qp := printf "filter=%s&sort=%s&q=%s&tag=%s&" (urlEncode .Filter) (urlEncode .SortBy) (urlEncode .Query) (urlEncode .ActiveTag) }}
         {{ template "pagination.html" (dict
           "BaseURL" "/"
           "QueryPrefix" $qp
@@ -163,7 +169,7 @@
           {{ end }}
         </button>
 
-        {{ $streakMod := .CheckinStreak }}
+        {{ $streakMod := streakCycle .CheckinStreak }}
         <div class="forum-streak-bar" id="checkinStreakBar">
           <span class="forum-checkin-hint text-muted" id="checkinHint">
             今日 <strong class="forum-num">{{ .CheckinCount }}</strong> 人已签{{ if gt .CheckinStreak 0 }} · 连签 <strong class="forum-num">{{ .CheckinStreak }}</strong> 天{{ end }}
@@ -215,7 +221,7 @@
         <div class="forum-side-title mb-2">热门标签</div>
         <div class="d-flex flex-wrap gap-1">
           {{ range .Tags }}
-          <a href="/?tag={{ .Name }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}border-primary text-primary{{ end }}" title="共 {{ .Count }} 篇主题"># {{ .Name }}</a>
+          <a href="{{ if eq .Name $.ActiveTag }}/{{ else }}/?tag={{ urlEncode .Name }}{{ end }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}border-primary text-primary{{ end }}" title="{{ if eq .Name $.ActiveTag }}点击取消标签筛选{{ else }}共 {{ .Count }} 篇主题{{ end }}"># {{ .Name }}</a>
           {{ else }}
           <span class="small text-muted">暂无热门标签</span>
           {{ end }}

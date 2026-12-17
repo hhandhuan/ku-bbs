@@ -217,7 +217,7 @@
               </div>
             </div>
 
-            <div class="row g-2" id="settingsAchGrid">
+            <div class="row g-2 js-own-ach-grid" id="settingsAchGrid">
               {{ range .Achievements }}
               <div class="col-6 col-sm-3 js-settings-ach-col" data-state="{{ if .Unlocked }}unlocked{{ else }}locked{{ end }}">
                 <div class="forum-ach-tile {{ if .Unlocked }}unlocked js-equip-achievement{{ else }}locked{{ end }} {{ if .Equipped }}equipped{{ end }}"
@@ -244,6 +244,7 @@
               {{ else }}
               <div class="col-12 text-center py-3 text-muted small">暂无成就配置</div>
               {{ end }}
+              <div id="settingsAchEmpty" class="col-12 text-center py-4 text-muted small d-none">当前筛选条件下暂无成就</div>
             </div>
           </div>
         </div>
@@ -253,16 +254,16 @@
           <form id="changePasswordForm">
             <div class="mb-3">
               <label for="oldPwdInput" class="form-label small fw-medium mb-1">当前密码</label>
-              <input type="password" id="oldPwdInput" class="form-control form-control-sm" style="max-width:360px;" required>
+              <input type="password" id="oldPwdInput" class="form-control form-control-sm" autocomplete="current-password" style="max-width:360px;" required>
             </div>
             <div class="row g-3 mb-3">
               <div class="col-md-6">
                 <label for="newPwdInput" class="form-label small fw-medium mb-1">新密码（至少 6 位）</label>
-                <input type="password" id="newPwdInput" class="form-control form-control-sm" minlength="6" required>
+                <input type="password" id="newPwdInput" class="form-control form-control-sm" autocomplete="new-password" minlength="6" required>
               </div>
               <div class="col-md-6">
                 <label for="confirmPwdInput" class="form-label small fw-medium mb-1">确认新密码</label>
-                <input type="password" id="confirmPwdInput" class="form-control form-control-sm" minlength="6" required>
+                <input type="password" id="confirmPwdInput" class="form-control form-control-sm" autocomplete="new-password" minlength="6" required>
               </div>
             </div>
             <div class="forum-settings-sec-foot justify-content-end">

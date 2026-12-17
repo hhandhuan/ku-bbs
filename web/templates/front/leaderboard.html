@@ -2,7 +2,9 @@
 <div class="container forum-container py-3 py-md-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h5 fw-bold mb-0">排行榜</h1>
+    {{ if .CurrentUser }}
     <a href="/profile" class="btn btn-sm forum-btn-ghost">我的主页</a>
+    {{ end }}
   </div>
 
   <section class="forum-card overflow-hidden">
@@ -40,7 +42,9 @@
             <span class="forum-crown-pill">本周活跃 #{{ $wRank }}</span>
             {{ end }}
           </div>
+          {{ if .User.Bio }}
           <div class="small text-muted text-truncate mt-1">{{ .User.Bio }}</div>
+          {{ end }}
         </div>
         <div class="text-end flex-shrink-0">
           <div class="fw-bold font-monospace fs-6 text-primary">{{ .Metric }}</div>

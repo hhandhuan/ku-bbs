@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,7 +15,15 @@ import (
 	"kubbsv2/internal/model"
 )
 
-var avatarTones = []string{"av-blue", "av-teal", "av-amber", "av-slate", "av-rose", "av-green"}
+var (
+	avatarTones       = []string{"av-blue", "av-teal", "av-amber", "av-slate", "av-rose", "av-green"}
+	reHiddenBlock     = regexp.MustCompile(`(?s):::(?:coin=\d+|reply|login)[^\n]*\n.*?:::`)
+	reFencedCodeBlock = regexp.MustCompile("(?s)```[^\\n]*\\n.*?```")
+	reMarkdownImage   = regexp.MustCompile(`!\[[^\]]*\]\([^)]+\)`)
+	reMarkdownLink    = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
+	reMarkdownSyntax  = regexp.MustCompile(`(?m)^[\s>#*\-+]+|[` + "`" + `*_~]+`)
+	reMultiSpaces     = regexp.MustCompile(`\s+`)
+)
 
 type TemplateRenderer struct {
 	baseDir string
@@ -107,6 +117,26 @@ func New(baseDir string, debug bool) (*TemplateRenderer, error) {
 					return string(runes)
 				}
 				return string(runes[:maxLen]) + "..."
+			},
+			"plainSummary": func(s string, maxLen int) string {
+				cleaned := reHiddenBlock.ReplaceAllString(s, " [隐藏内容] ")
+				cleaned = reFencedCodeBlock.ReplaceAllString(cleaned, " [代码] ")
+				cleaned = reMarkdownImage.ReplaceAllString(cleaned, " [图片] ")
+				cleaned = reMarkdownLink.ReplaceAllString(cleaned, "$1")
+				cleaned = reMarkdownSyntax.ReplaceAllString(cleaned, " ")
+				cleaned = strings.TrimSpace(reMultiSpaces.ReplaceAllString(cleaned, " "))
+				runes := []rune(cleaned)
+				if len(runes) <= maxLen {
+					return string(runes)
+				}
+				return string(runes[:maxLen]) + "..."
+			},
+			"urlEncode": url.QueryEscape,
+			"streakCycle": func(streak int) int {
+				if streak <= 0 {
+					return 0
+				}
+				return ((streak - 1) % 7) + 1
 			},
 			"avatarTone": func(name string) string {
 				hash := 0

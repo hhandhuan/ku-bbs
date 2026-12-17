@@ -40,17 +40,57 @@
     info: "bi-info-circle-fill",
   };
 
+  let toastHideTimer = null;
+
   function showToast(message, type = "info") {
     const el = document.getElementById("forumTipToast");
     if (!el || !message) return;
     const safeType = TIP_ICONS[type] ? type : "info";
     el.classList.remove("tip-success", "tip-error", "tip-warning", "tip-info");
     el.classList.add(`tip-${safeType}`);
+    el.setAttribute("role", safeType === "error" ? "alert" : "status");
+    el.setAttribute("aria-live", safeType === "error" ? "assertive" : "polite");
 
     const icon = document.getElementById("forumTipIcon");
     if (icon) icon.className = `bi ${TIP_ICONS[safeType]} fs-6 flex-shrink-0`;
     document.getElementById("forumTipBody").textContent = message;
-    bootstrap.Toast.getOrCreateInstance(el, { delay: 2800 }).show();
+    const instance = bootstrap.Toast.getOrCreateInstance(el, { autohide: false });
+    instance.show();
+    clearTimeout(toastHideTimer);
+    toastHideTimer = setTimeout(() => instance.hide(), 2800);
+  }
+
+  async function withPending(btn, fn, loadingText = "") {
+    let origHTML = "";
+    if (btn) {
+      if (btn.disabled || btn.dataset.pending === "1") return;
+      btn.dataset.pending = "1";
+      btn.disabled = true;
+      if (loadingText) {
+        origHTML = btn.innerHTML;
+        btn.textContent = loadingText;
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      if (btn && btn.dataset.keepDisabled !== "1") {
+        if (loadingText && origHTML) btn.innerHTML = origHTML;
+        delete btn.dataset.pending;
+        btn.disabled = false;
+      }
+    }
+  }
+
+  function syncUnreadBadges(count) {
+    const num = Number(count || 0);
+    document.querySelectorAll(".forum-unread-dot").forEach((dot) => {
+      if (num > 0) {
+        dot.textContent = num > 99 ? "99+" : String(num);
+      } else {
+        dot.remove();
+      }
+    });
   }
 
   function flashTip(message, type = "success") {
@@ -90,7 +130,15 @@
     if (body !== null) {
       opts.body = JSON.stringify(body);
     }
-    const resp = await fetch(url, opts);
+    let resp;
+    try {
+      resp = await fetch(url, opts);
+    } catch (netErr) {
+      if (netErr?.name !== "AbortError") {
+        showToast("网络异常，请检查连接后重试", "error");
+      }
+      throw netErr;
+    }
     const json = await resp.json().catch(() => ({ code: resp.status, message: "请求异常" }));
     if (!resp.ok || json.code !== 0) {
       if (resp.status === 401) {
@@ -126,16 +174,22 @@
           refreshCaptcha("login", true);
         }
       } catch {
-        // 错误提示已在 apiFetch 中统一处理
+        document.documentElement.setAttribute("data-bs-theme", current);
       }
     });
   });
 
   // 退出登录
-  document.getElementById("shellLogoutBtn")?.addEventListener("click", async () => {
-    await apiFetch("/api/v1/auth/logout", "POST");
-    flashTip("已安全退出登录", "info");
-    window.location.reload();
+  document.getElementById("shellLogoutBtn")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withPending(btn, async () => {
+      try {
+        await apiFetch("/api/v1/auth/logout", "POST");
+        btn.dataset.keepDisabled = "1";
+        flashTip("已安全退出登录", "info");
+        window.location.reload();
+      } catch {}
+    });
   });
 
   // 当前会话内关闭广告位
@@ -152,92 +206,119 @@
   });
 
   // 每日签到（含连签天数与满 7 天额外奖励）
-  document.getElementById("btnCheckin")?.addEventListener("click", async (e) => {
+  document.getElementById("btnCheckin")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
     const reward = Number(btn.dataset.reward || 5);
-    try {
-      const data = await apiFetch("/api/v1/checkin", "POST");
-      btn.disabled = true;
-      btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 酷币)`;
-      const hint = document.getElementById("checkinHint");
-      if (hint) {
-        const streakPart = data.streak ? ` · 连签 <strong class="forum-num">${data.streak}</strong> 天` : "";
-        hint.innerHTML = `今日 <strong class="forum-num">${data.checkin_count}</strong> 人已签${streakPart}`;
-      }
-      const dots = document.querySelectorAll("#checkinStreakDots .forum-streak-dot");
-      if (dots.length && data.streak > 0) {
-        const activeCount = Math.min(Number(data.streak), dots.length);
-        dots.forEach((dot, idx) => dot.classList.toggle("is-on", idx < activeCount));
-      }
-      if (data.bonus > 0) {
-        showToast(`连续签到 ${data.streak} 天！获得 +${reward} 酷币及额外连签奖励 +${data.bonus} 酷币`, "success");
-      } else {
-        showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 酷币`, "success");
-      }
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
+    withPending(btn, async () => {
+      try {
+        const data = await apiFetch("/api/v1/checkin", "POST");
+        btn.dataset.keepDisabled = "1";
+        btn.disabled = true;
+        btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 酷币)`;
+        const hint = document.getElementById("checkinHint");
+        if (hint) {
+          const streakPart = data.streak ? ` · 连签 <strong class="forum-num">${data.streak}</strong> 天` : "";
+          hint.innerHTML = `今日 <strong class="forum-num">${data.checkin_count}</strong> 人已签${streakPart}`;
+        }
+        const dots = document.querySelectorAll("#checkinStreakDots .forum-streak-dot");
+        if (dots.length && data.streak > 0) {
+          const activeCount = ((Number(data.streak) - 1) % dots.length) + 1;
+          dots.forEach((dot, idx) => dot.classList.toggle("is-on", idx < activeCount));
+        }
+        if (data.bonus > 0) {
+          showToast(`连续签到 ${data.streak} 天！获得 +${reward} 酷币及额外连签奖励 +${data.bonus} 酷币`, "success");
+        } else {
+          showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 酷币`, "success");
+        }
+      } catch {}
+    });
   });
 
   // 版块关注 / 取消关注
-  document.addEventListener("click", async (e) => {
+  document.addEventListener("click", (e) => {
     const followBtn = e.target.closest(".js-follow-board");
     if (followBtn) {
       const slug = followBtn.dataset.slug;
-      try {
-        const data = await apiFetch(`/api/v1/boards/${encodeURIComponent(slug)}/follow`, "POST");
-        followBtn.className = `btn btn-sm ${data.followed ? "forum-btn-primary" : "forum-btn-ghost"} js-follow-board`;
-        followBtn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注版块';
-        showToast(data.followed ? "已关注该版块" : "已取消关注");
-      } catch {
-        // 错误提示已在 apiFetch 中统一处理
-      }
+      withPending(followBtn, async () => {
+        try {
+          const data = await apiFetch(`/api/v1/boards/${encodeURIComponent(slug)}/follow`, "POST");
+          followBtn.classList.toggle("forum-btn-primary", Boolean(data.followed));
+          followBtn.classList.toggle("forum-btn-ghost", !data.followed);
+          followBtn.classList.remove("border-primary", "text-primary");
+          followBtn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注版块';
+          showToast(data.followed ? "已关注该版块" : "已取消关注");
+        } catch {}
+      });
     }
   });
 
   // 主题详情页互动：点赞、收藏、分享链接、打赏
-  document.getElementById("btnLikeThread")?.addEventListener("click", async (e) => {
+  document.getElementById("btnLikeThread")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
     const id = btn.dataset.threadId;
-    try {
-      const data = await apiFetch(`/api/v1/threads/${id}/like`, "POST");
-      btn.classList.toggle("is-active", Boolean(data.liked));
-      btn.setAttribute("aria-pressed", String(Boolean(data.liked)));
-      const icon = btn.querySelector(".bi");
-      if (icon) {
-        icon.classList.toggle("bi-hand-thumbs-up-fill", Boolean(data.liked));
-        icon.classList.toggle("bi-hand-thumbs-up", !data.liked);
-      }
-      const cntEl = document.getElementById("threadLikeCount");
-      if (cntEl) cntEl.textContent = data.count;
-      showToast(data.liked ? "已赞同该主题" : "已取消赞同");
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
+    withPending(btn, async () => {
+      try {
+        const data = await apiFetch(`/api/v1/threads/${id}/like`, "POST");
+        btn.classList.toggle("is-active", Boolean(data.liked));
+        btn.setAttribute("aria-pressed", String(Boolean(data.liked)));
+        const icon = btn.querySelector(".bi");
+        if (icon) {
+          icon.classList.toggle("bi-hand-thumbs-up-fill", Boolean(data.liked));
+          icon.classList.toggle("bi-hand-thumbs-up", !data.liked);
+        }
+        const cntEl = document.getElementById("threadLikeCount");
+        if (cntEl) cntEl.textContent = data.count;
+        showToast(data.liked ? "已赞同该主题" : "已取消赞同");
+      } catch {}
+    });
   });
 
-  document.getElementById("btnBookmarkThread")?.addEventListener("click", async (e) => {
+  document.getElementById("btnBookmarkThread")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
     const id = btn.dataset.threadId;
-    try {
-      const data = await apiFetch(`/api/v1/threads/${id}/bookmark`, "POST");
-      btn.classList.toggle("is-active", Boolean(data.bookmarked));
-      btn.setAttribute("aria-pressed", String(Boolean(data.bookmarked)));
-      const icon = btn.querySelector(".bi");
-      if (icon) {
-        icon.classList.toggle("bi-bookmark-fill", Boolean(data.bookmarked));
-        icon.classList.toggle("bi-bookmark", !data.bookmarked);
-      }
-      const label = btn.querySelector("[data-bookmark-label]");
-      if (label) {
-        label.textContent = data.bookmarked ? "已收藏" : "收藏";
-      } else {
-        btn.innerHTML = data.bookmarked ? '<i class="bi bi-bookmark-fill me-1"></i>已收藏' : '<i class="bi bi-bookmark me-1"></i>收藏';
-      }
-      showToast(data.bookmarked ? "已加入收藏" : "已取消收藏");
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
+    withPending(btn, async () => {
+      try {
+        const data = await apiFetch(`/api/v1/threads/${id}/bookmark`, "POST");
+        btn.classList.toggle("is-active", Boolean(data.bookmarked));
+        btn.setAttribute("aria-pressed", String(Boolean(data.bookmarked)));
+        const icon = btn.querySelector(".bi");
+        if (icon) {
+          icon.classList.toggle("bi-bookmark-fill", Boolean(data.bookmarked));
+          icon.classList.toggle("bi-bookmark", !data.bookmarked);
+        }
+        const label = btn.querySelector("[data-bookmark-label]");
+        if (label) {
+          label.textContent = data.bookmarked ? "已收藏" : "收藏";
+        } else {
+          btn.innerHTML = data.bookmarked ? '<i class="bi bi-bookmark-fill me-1"></i>已收藏' : '<i class="bi bi-bookmark me-1"></i>收藏';
+        }
+        showToast(data.bookmarked ? "已加入收藏" : "已取消收藏");
+      } catch {}
+    });
+  });
+
+  // 收藏夹页原地取消收藏
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".js-remove-bookmark");
+    if (!btn) return;
+    const id = btn.dataset.threadId;
+    withPending(btn, async () => {
+      try {
+        const data = await apiFetch(`/api/v1/threads/${id}/bookmark`, "POST");
+        if (!data.bookmarked) {
+          btn.closest(".js-bookmark-row")?.remove();
+          const cntEl = document.getElementById("bookmarksTotalCount");
+          if (cntEl) {
+            const next = Math.max(0, Number(cntEl.textContent || 0) - 1);
+            cntEl.textContent = String(next);
+            if (next === 0) {
+              document.getElementById("bookmarksEmptyState")?.classList.remove("d-none");
+            }
+          }
+          showToast("已取消收藏");
+        }
+      } catch {}
+    });
   });
 
   async function copyLink(url, successMessage) {
@@ -260,6 +341,14 @@
       const id = btn.dataset.threadId;
       const amount = Number(btn.dataset.amount);
       const toggleBtn = document.getElementById("btnTipThreadToggle");
+      if (toggleBtn) bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+      const ok = await showConfirmModal({
+        title: "确认打赏楼主",
+        message: `确认打赏楼主 ${amount} 酷币吗？酷币将直接转入作者账户。`,
+        confirmText: `确认打赏 ${amount} 酷币`,
+        danger: false,
+      });
+      if (!ok) return;
       const options = threadTipOptions.filter((option) => option.dataset.threadId === id && !option.disabled);
       options.forEach((option) => { option.disabled = true; });
       try {
@@ -268,7 +357,6 @@
         if (cntEl) cntEl.textContent = data.tips_total;
         if (toggleBtn) {
           toggleBtn.classList.toggle("is-tipped", data.tips_total > 0);
-          bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
         }
         showToast(`已打赏楼主 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
@@ -313,6 +401,7 @@
 
     const frontModBtn = e.target.closest(".js-front-mod-thread");
     if (frontModBtn) {
+      if (frontModBtn.disabled || frontModBtn.dataset.pending === "1") return;
       const id = frontModBtn.dataset.id;
       const action = frontModBtn.dataset.action;
       const targetSlug = frontModBtn.dataset.targetSlug || "";
@@ -333,24 +422,28 @@
         });
         if (!ok) return;
       }
-      try {
-        const data = await apiFetch(`/api/v1/threads/${id}/moderate`, "POST", {
-          action,
-          target_board_slug: targetSlug,
-        });
-        if (action === "delete") {
-          flashTip("主题已移除并归入回收站", "success");
-          window.location.href = data?.board_slug ? `/b/${data.board_slug}` : "/";
-        } else {
-          flashTip("版务操作已生效", "success");
-          window.location.reload();
-        }
-      } catch {}
+      await withPending(frontModBtn, async () => {
+        try {
+          const data = await apiFetch(`/api/v1/threads/${id}/moderate`, "POST", {
+            action,
+            target_board_slug: targetSlug,
+          });
+          frontModBtn.dataset.keepDisabled = "1";
+          if (action === "delete") {
+            flashTip("主题已移除并归入回收站", "success");
+            window.location.href = data?.board_slug ? `/b/${data.board_slug}` : "/";
+          } else {
+            flashTip("版务操作已生效", "success");
+            window.location.reload();
+          }
+        } catch {}
+      });
       return;
     }
 
     const frontModReplyBtn = e.target.closest(".js-front-mod-reply");
     if (frontModReplyBtn) {
+      if (frontModReplyBtn.disabled || frontModReplyBtn.dataset.pending === "1") return;
       const replyId = frontModReplyBtn.dataset.replyId;
       const floor = frontModReplyBtn.dataset.floor || "";
       const ok = await showConfirmModal({
@@ -360,11 +453,14 @@
         danger: true,
       });
       if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/replies/${replyId}/moderate`, "POST");
-        flashTip(`已移除 #${floor}楼 回复`, "success");
-        window.location.reload();
-      } catch {}
+      await withPending(frontModReplyBtn, async () => {
+        try {
+          await apiFetch(`/api/v1/replies/${replyId}/moderate`, "POST");
+          frontModReplyBtn.dataset.keepDisabled = "1";
+          flashTip(`已移除 #${floor}楼 回复`, "success");
+          window.location.reload();
+        } catch {}
+      });
     }
   });
 
@@ -403,6 +499,14 @@
       const amount = Number(tipReply.dataset.amount || 5);
       const dropdown = tipReply.closest(".dropdown");
       const toggleBtn = dropdown?.querySelector("[data-reply-tip-btn]");
+      if (toggleBtn) bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+      const ok = await showConfirmModal({
+        title: "确认打赏该楼层",
+        message: `确认打赏该楼层作者 ${amount} 酷币吗？酷币将直接转入对方账户。`,
+        confirmText: `确认打赏 ${amount} 酷币`,
+        danger: false,
+      });
+      if (!ok) return;
       tipReply.disabled = true;
       toggleBtn?.focus({ preventScroll: true });
       try {
@@ -417,9 +521,6 @@
           const totalEl = summary.querySelector("[data-reply-tip-total]");
           if (totalEl) totalEl.textContent = String(data.tips_total);
           summary.hidden = data.tips_total === 0;
-        }
-        if (toggleBtn) {
-          bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
         }
         showToast(`已打赏该楼层 +${amount} 酷币，剩余 ${data.balance} 酷币`, "success");
       } catch {
@@ -485,9 +586,11 @@
   });
 
   // 提交回复表单
-  document.getElementById("replyForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("replyForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (form.dataset.submitting === "1") return;
+    const submitBtn = form.querySelector('button[type="submit"]');
     const threadId = form.dataset.threadId;
     const ta = document.getElementById("replyTextarea");
     if (hasPendingEditorUpload(ta)) return;
@@ -498,24 +601,31 @@
       ta?.focus();
       return;
     }
-    try {
-      const data = await apiFetch(`/api/v1/threads/${threadId}/replies`, "POST", {
-        content,
-        quote_reply_id: activeQuoteReplyId,
-      });
-      clearEditorDraft(form);
-      flashTip("回复发表成功！", "success");
-      const floorNum = data?.reply?.floor_num;
-      const curSort = new URLSearchParams(window.location.search).get("sort") || "asc";
-      const nextSort = curSort === "desc" ? "desc" : "asc";
-      if (floorNum) {
-        window.location.href = `/t/${threadId}?sort=${nextSort}&floor=${floorNum}#floor-${floorNum}`;
-      } else {
-        window.location.href = `/t/${threadId}?sort=${nextSort}&page=last#replies`;
+    form.dataset.submitting = "1";
+    let navigated = false;
+    withPending(submitBtn, async () => {
+      try {
+        const data = await apiFetch(`/api/v1/threads/${threadId}/replies`, "POST", {
+          content,
+          quote_reply_id: activeQuoteReplyId,
+        });
+        navigated = true;
+        if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+        clearEditorDraft(form);
+        flashTip("回复发表成功！", "success");
+        const floorNum = data?.reply?.floor_num;
+        const curSort = new URLSearchParams(window.location.search).get("sort") || "asc";
+        const nextSort = curSort === "desc" ? "desc" : "asc";
+        if (floorNum) {
+          window.location.href = `/t/${threadId}?sort=${nextSort}&floor=${floorNum}#floor-${floorNum}`;
+        } else {
+          window.location.href = `/t/${threadId}?sort=${nextSort}&page=last#replies`;
+        }
+      } catch {
+      } finally {
+        if (!navigated) delete form.dataset.submitting;
       }
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
+    }, "发表中...");
   });
 
   // 发帖页折叠式附加项（标签 / 酷币悬赏 / 附加投票）
@@ -593,87 +703,157 @@
       showToast("最多支持添加 6 个投票选项", "warning");
       return;
     }
+    const row = document.createElement("div");
+    row.className = "input-group input-group-sm js-poll-opt-row";
     const input = document.createElement("input");
     input.type = "text";
-    input.className = "form-control form-control-sm js-poll-opt";
+    input.className = "form-control js-poll-opt";
     input.placeholder = `选项 ${count + 1}`;
     input.maxLength = 80;
-    list.appendChild(input);
+    const rmBtn = document.createElement("button");
+    rmBtn.type = "button";
+    rmBtn.className = "btn forum-btn-ghost js-remove-poll-opt";
+    rmBtn.setAttribute("aria-label", "移除此选项");
+    rmBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+    row.append(input, rmBtn);
+    list.appendChild(row);
+    input.focus();
+  });
+
+  document.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest(".js-remove-poll-opt");
+    if (!rmBtn) return;
+    const list = document.getElementById("pollOptionsList");
+    rmBtn.closest(".js-poll-opt-row")?.remove();
+    list?.querySelectorAll(".js-poll-opt").forEach((el, idx) => {
+      el.placeholder = `选项 ${idx + 1}`;
+    });
   });
 
   // 主题详情页参与投票
-  document.getElementById("pollVoteForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("pollVoteForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (form.dataset.submitting === "1") return;
+    const submitBtn = form.querySelector('button[type="submit"]');
     const pollId = form.dataset.pollId;
     const checked = Array.from(form.querySelectorAll('input[name="poll_option"]:checked')).map((el) => Number(el.value));
     if (checked.length === 0) {
       showToast("请至少选择一个投票选项", "warning");
       return;
     }
-    try {
-      await apiFetch(`/api/v1/polls/${pollId}/vote`, "POST", { option_ids: checked });
-      flashTip("投票成功！已为你展示实时统计结果", "success");
-      window.location.reload();
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
+    form.dataset.submitting = "1";
+    let navigated = false;
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch(`/api/v1/polls/${pollId}/vote`, "POST", { option_ids: checked });
+        navigated = true;
+        if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+        flashTip("投票成功！已为你展示实时统计结果", "success");
+        window.location.reload();
+      } catch {
+      } finally {
+        if (!navigated) delete form.dataset.submitting;
+      }
+    }, "提交中...");
   });
 
-  // 发布 / 编辑主题表单提交
-  document.getElementById("postEditorForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const editId = form.dataset.editId;
+  // 发布 / 编辑主题表单提交（含标题计数与编辑态取消防丢确认）
+  (() => {
+    const form = document.getElementById("postEditorForm");
+    if (!form) return;
     const titleEl = document.getElementById("editorTitle");
-    const contentEl = document.getElementById("editorContent");
-    if (hasPendingEditorUpload(contentEl)) return;
-    const payload = {
-      board_slug: document.getElementById("editorBoard").value,
-      title: titleEl?.value.trim() || "",
-      tags: document.getElementById("editorTags")?.value.trim() || "",
-      content: contentEl?.value.trim() || "",
-      bounty_coins: Number(document.getElementById("editorBounty")?.value || 0),
+    const titleCountEl = document.getElementById("editorTitleCount");
+    const syncTitleCount = () => {
+      if (titleEl && titleCountEl) {
+        titleCountEl.textContent = `${titleEl.value.length} / ${titleEl.maxLength || 60}`;
+      }
     };
-    if (!payload.title) {
-      showToast("请输入主题标题", "warning");
-      titleEl?.focus();
-      return;
+    titleEl?.addEventListener("input", syncTitleCount);
+    syncTitleCount();
+
+    let isEditDirty = false;
+    if (form.dataset.editId) {
+      form.addEventListener("input", () => { isEditDirty = true; });
+      form.addEventListener("change", () => { isEditDirty = true; });
+      form.querySelector(".js-cancel-edit")?.addEventListener("click", async (ev) => {
+        if (!isEditDirty) return;
+        ev.preventDefault();
+        const href = ev.currentTarget.getAttribute("href");
+        const ok = await showConfirmModal({
+          title: "放弃未保存的修改？",
+          message: "你对主题内容做了修改但尚未保存，确定要离开编辑页吗？",
+          confirmText: "放弃并返回",
+          danger: true,
+        });
+        if (ok && href) {
+          window.location.href = href;
+        }
+      });
     }
-    if (!payload.content) {
-      ensureEditorWritable(contentEl);
-      showToast("请输入正文内容", "warning");
-      contentEl?.focus();
-      return;
-    }
-    const pollEnabled = document.getElementById("togglePollBuilder")?.checked;
-    if (!editId && pollEnabled) {
-      const pollTitle = document.getElementById("pollTitleInput")?.value.trim() || "";
-      const pollOptions = Array.from(document.querySelectorAll(".js-poll-opt"))
-        .map((el) => el.value.trim())
-        .filter(Boolean);
-      if (!pollTitle || pollOptions.length < 2) {
-        showToast("已开启投票，请填写投票问题并至少填写 2 个选项", "warning");
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (form.dataset.submitting === "1") return;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const editId = form.dataset.editId;
+      const contentEl = document.getElementById("editorContent");
+      if (hasPendingEditorUpload(contentEl)) return;
+      const payload = {
+        board_slug: document.getElementById("editorBoard").value,
+        title: titleEl?.value.trim() || "",
+        tags: document.getElementById("editorTags")?.value.trim() || "",
+        content: contentEl?.value.trim() || "",
+        bounty_coins: Number(document.getElementById("editorBounty")?.value || 0),
+      };
+      if (!payload.title) {
+        showToast("请输入主题标题", "warning");
+        titleEl?.focus();
         return;
       }
-      payload.poll = {
-        title: pollTitle,
-        is_multiple: document.getElementById("pollMultipleSelect")?.value === "1",
-        expire_days: Number(document.getElementById("pollExpireSelect")?.value || 7),
-        options: pollOptions,
-      };
-    }
-    try {
-      const data = editId
-        ? await apiFetch(`/api/v1/threads/${editId}`, "PUT", payload)
-        : await apiFetch("/api/v1/threads", "POST", payload);
-      if (!editId) clearEditorDraft(form);
-      flashTip(editId ? "主题修改已保存" : "主题发布成功！", "success");
-      window.location.href = `/t/${data.id}`;
-    } catch {
-      // 错误提示已在 apiFetch 中统一处理
-    }
-  });
+      if (!payload.content) {
+        ensureEditorWritable(contentEl);
+        showToast("请输入正文内容", "warning");
+        contentEl?.focus();
+        return;
+      }
+      const pollEnabled = document.getElementById("togglePollBuilder")?.checked;
+      if (!editId && pollEnabled) {
+        const pollTitle = document.getElementById("pollTitleInput")?.value.trim() || "";
+        const pollOptions = Array.from(document.querySelectorAll(".js-poll-opt"))
+          .map((el) => el.value.trim())
+          .filter(Boolean);
+        if (!pollTitle || pollOptions.length < 2) {
+          showToast("已开启投票，请填写投票问题并至少填写 2 个选项", "warning");
+          return;
+        }
+        payload.poll = {
+          title: pollTitle,
+          is_multiple: document.getElementById("pollMultipleSelect")?.value === "1",
+          expire_days: Number(document.getElementById("pollExpireSelect")?.value || 7),
+          options: pollOptions,
+        };
+      }
+      form.dataset.submitting = "1";
+      let navigated = false;
+      withPending(submitBtn, async () => {
+        try {
+          const data = editId
+            ? await apiFetch(`/api/v1/threads/${editId}`, "PUT", payload)
+            : await apiFetch("/api/v1/threads", "POST", payload);
+          navigated = true;
+          if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+          isEditDirty = false;
+          if (!editId) clearEditorDraft(form);
+          flashTip(editId ? "主题修改已保存" : "主题发布成功！", "success");
+          window.location.href = `/t/${data.id}`;
+        } catch {
+        } finally {
+          if (!navigated) delete form.dataset.submitting;
+        }
+      }, editId ? "保存中..." : "发布中...");
+    });
+  })();
 
   document.addEventListener("click", (e) => {
     const chip = e.target.closest(".js-copy-invite");
@@ -681,8 +861,10 @@
     const code = chip.dataset.code || "";
     if (!code) return;
     navigator.clipboard?.writeText(code).then(() => {
-      flashTip(`邀请码已复制：${code}`, "success");
-    }).catch(() => {});
+      showToast(`邀请码已复制：${code}`, "success");
+    }).catch(() => {
+      showToast("复制失败，请手动复制", "error");
+    });
   });
 
   // 账号设置页：头像选择、资料保存与实时名片同步
@@ -760,34 +942,59 @@
       btn.addEventListener("click", () => {
         const filter = btn.dataset.filter || "all";
         document.querySelectorAll("#settingsAchFilterGroup .js-settings-ach-filter").forEach((b) => b.classList.toggle("active", b === btn));
+        let visibleCount = 0;
         document.querySelectorAll("#settingsAchGrid .js-settings-ach-col").forEach((col) => {
-          col.classList.toggle("d-none", filter !== "all" && col.dataset.state !== filter);
+          const hide = filter !== "all" && col.dataset.state !== filter;
+          col.classList.toggle("d-none", hide);
+          if (!hide) visibleCount += 1;
         });
+        document.getElementById("settingsAchEmpty")?.classList.toggle("d-none", visibleCount > 0);
       });
     });
   })();
 
-  async function submitProfileFields(toastMsg) {
-    await apiFetch("/api/v1/profile", "PUT", {
-      avatar: document.getElementById("setAvatar")?.value || "",
-      bio: document.getElementById("setBio")?.value || "",
-      signature: document.getElementById("setSig")?.value || "",
-    });
-    flashTip(toastMsg, "success");
-    window.location.reload();
-  }
+  const savedProfileState = {
+    avatar: document.getElementById("setAvatar")?.value || "",
+    bio: document.getElementById("setBio")?.value || "",
+    signature: document.getElementById("setSig")?.value || "",
+  };
 
-  document.getElementById("profileSettingsForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("profileSettingsForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    try {
-      await submitProfileFields("个人资料已保存");
-    } catch {}
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    const bio = document.getElementById("setBio")?.value || "";
+    const signature = document.getElementById("setSig")?.value || "";
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch("/api/v1/profile", "PUT", {
+          avatar: savedProfileState.avatar,
+          bio,
+          signature,
+        });
+        savedProfileState.bio = bio;
+        savedProfileState.signature = signature;
+        showToast("个人资料已保存", "success");
+      } catch {}
+    });
   });
 
-  document.getElementById("btnSavePresetAvatar")?.addEventListener("click", async () => {
-    try {
-      await submitProfileFields("内置头像已应用生效");
-    } catch {}
+  document.getElementById("btnSavePresetAvatar")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    const avatar = document.getElementById("setAvatar")?.value || "";
+    withPending(btn, async () => {
+      try {
+        await apiFetch("/api/v1/profile", "PUT", {
+          avatar,
+          bio: savedProfileState.bio,
+          signature: savedProfileState.signature,
+        });
+        savedProfileState.avatar = avatar;
+        document.querySelectorAll(".js-current-user-avatar").forEach((img) => {
+          if (avatar) img.src = avatar;
+        });
+        showToast("内置头像已应用生效", "success");
+      } catch {}
+    });
   });
 
   // 发帖与回复编辑器图片上传（支持点击工具栏、剪贴板粘贴与拖拽上传）
@@ -947,12 +1154,17 @@
   });
 
   // 消息通知与站内私信交互
-  document.getElementById("btnMarkAllRead")?.addEventListener("click", async () => {
-    try {
-      await apiFetch("/api/v1/notifications/read-all", "POST");
-      flashTip("所有通知已标记已读", "success");
-      window.location.reload();
-    } catch {}
+  document.getElementById("btnMarkAllRead")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withPending(btn, async () => {
+      try {
+        await apiFetch("/api/v1/notifications/read-all", "POST");
+        document.querySelectorAll(".forum-notify-item.unread").forEach((item) => item.classList.remove("unread"));
+        document.querySelectorAll(".js-unread-badge, .js-mark-one-read").forEach((el) => el.remove());
+        syncUnreadBadges(0);
+        showToast("所有通知已标记已读", "success");
+      } catch {}
+    });
   });
 
   document.addEventListener("click", async (e) => {
@@ -970,33 +1182,55 @@
       item?.classList.remove("unread");
       item?.querySelector(".js-unread-badge")?.remove();
       btn.remove();
-      const dot = document.querySelector(".forum-unread-dot");
-      if (dot) {
-        if (data && data.unread_count > 0) {
-          dot.textContent = String(data.unread_count);
-        } else {
-          dot.remove();
-        }
-      }
+      syncUnreadBadges(data?.unread_count ?? 0);
       showToast("已标记为已读", "success");
     } catch {
       btn.disabled = false;
     }
   });
 
-  document.getElementById("dmForm")?.addEventListener("submit", async (e) => {
+  (() => {
+    const dmList = document.getElementById("dmMessageList");
+    if (dmList) {
+      dmList.scrollTop = dmList.scrollHeight;
+      if (window.innerWidth < 768 && dmList.dataset.hasPeer === "1") {
+        dmList.closest(".forum-dm-main")?.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    }
+  })();
+
+  document.getElementById("dmForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    const content = document.getElementById("dmInput").value.trim();
+    if (form.dataset.submitting === "1") return;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const input = document.getElementById("dmInput");
+    const content = input?.value.trim() || "";
     if (!content) return;
-    try {
-      await apiFetch("/api/v1/messages", "POST", {
-        peer: form.dataset.peer,
-        content,
-      });
-      flashTip("私信已发送", "success");
-      window.location.reload();
-    } catch {}
+    form.dataset.submitting = "1";
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch("/api/v1/messages", "POST", {
+          peer: form.dataset.peer,
+          content,
+        });
+        const dmList = document.getElementById("dmMessageList");
+        if (dmList) {
+          dmList.querySelector(".js-dm-empty")?.remove();
+          const row = document.createElement("div");
+          row.className = "d-flex flex-column align-items-end";
+          const selfName = dmList.dataset.selfName || "我";
+          row.innerHTML = `<div class="forum-chat-bubble mine">${escHTML(content)}</div><span class="text-muted mt-1" style="font-size:11px;">${escHTML(selfName)} · 刚刚</span>`;
+          dmList.appendChild(row);
+          dmList.scrollTop = dmList.scrollHeight;
+        }
+        input.value = "";
+        input.focus();
+      } catch {
+      } finally {
+        delete form.dataset.submitting;
+      }
+    });
   });
 
   // 登录 / 注册页表单提交与图形验证码刷新
@@ -1036,9 +1270,29 @@
             label.textContent = isMath ? "算术验证码" : "图形验证码";
           }
         }
+      } else {
+        showToast("验证码加载失败，请点击图片重试", "error");
       }
-    } catch {}
+    } catch {
+      showToast("验证码加载失败，请检查网络后重试", "error");
+    }
   }
+
+  document.addEventListener("click", (e) => {
+    const toggle = e.target.closest(".js-toggle-pwd");
+    if (!toggle) return;
+    const targetId = toggle.dataset.target;
+    const input = targetId ? document.getElementById(targetId) : toggle.closest(".input-group")?.querySelector("input");
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    const icon = toggle.querySelector(".bi");
+    if (icon) {
+      icon.classList.toggle("bi-eye", !show);
+      icon.classList.toggle("bi-eye-slash", show);
+    }
+    toggle.setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
+  });
 
   const initLoginCaptchaBlock = document.getElementById("loginCaptchaBlock");
   if (initLoginCaptchaBlock && !initLoginCaptchaBlock.classList.contains("d-none")) {
@@ -1049,64 +1303,92 @@
     img.addEventListener("click", () => refreshCaptcha(img.dataset.prefix, true));
   });
 
-  document.querySelectorAll("#authTabs .nav-link").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const isLogin = btn.dataset.mode === "login";
-      document.querySelectorAll("#authTabs .nav-link").forEach((b) => b.classList.toggle("active", b === btn));
+  (() => {
+    const authTabs = document.querySelectorAll("#authTabs .nav-link");
+    if (!authTabs.length) return;
+    const switchAuthMode = (mode, syncUrl = true, focusInput = false) => {
+      const isLogin = mode !== "register";
+      authTabs.forEach((b) => b.classList.toggle("active", (b.dataset.mode === "login") === isLogin));
       document.getElementById("pageLoginForm")?.classList.toggle("d-none", !isLogin);
       document.getElementById("pageRegisterForm")?.classList.toggle("d-none", isLogin);
+      if (syncUrl && history.replaceState) {
+        const u = new URL(window.location.href);
+        if (isLogin) u.searchParams.delete("mode");
+        else u.searchParams.set("mode", "register");
+        history.replaceState(null, "", u.pathname + u.search);
+      }
       if (isLogin) {
         const blk = document.getElementById("loginCaptchaBlock");
         if (blk && !blk.classList.contains("d-none")) {
           refreshCaptcha("login", true);
         }
+        if (focusInput) document.getElementById("loginAccount")?.focus();
       } else {
         refreshCaptcha("reg", true);
+        if (focusInput) document.getElementById("regName")?.focus();
+      }
+    };
+
+    authTabs.forEach((btn) => {
+      btn.addEventListener("click", () => switchAuthMode(btn.dataset.mode, true, true));
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "register" || window.location.hash === "#register") {
+      switchAuthMode("register", false, false);
+    }
+  })();
+
+  document.getElementById("pageLoginForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const redirect = form.dataset.redirect || "/";
+    const blk = document.getElementById("loginCaptchaBlock");
+    withPending(submitBtn, async () => {
+      try {
+        const data = await apiFetch("/api/v1/auth/login", "POST", {
+          account: document.getElementById("loginAccount").value.trim(),
+          password: document.getElementById("loginPassword").value,
+          captcha_id: document.getElementById("loginCaptchaId").value,
+          captcha_answer: document.getElementById("loginCaptchaInput").value.trim(),
+        });
+        if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+        flashTip(`登录成功，欢迎回来 ${data.user?.username || ""}`, "success");
+        window.location.href = redirect;
+      } catch (err) {
+        if (err?.payload?.captcha_required || (blk && !blk.classList.contains("d-none"))) {
+          blk?.classList.remove("d-none");
+          await refreshCaptcha("login", true);
+          document.getElementById("loginCaptchaInput")?.focus();
+        }
       }
     });
   });
 
-  document.getElementById("pageLoginForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const redirect = e.currentTarget.dataset.redirect || "/";
-    const blk = document.getElementById("loginCaptchaBlock");
-    try {
-      const data = await apiFetch("/api/v1/auth/login", "POST", {
-        account: document.getElementById("loginAccount").value.trim(),
-        password: document.getElementById("loginPassword").value,
-        captcha_id: document.getElementById("loginCaptchaId").value,
-        captcha_answer: document.getElementById("loginCaptchaInput").value.trim(),
-      });
-      flashTip(`登录成功，欢迎回来 ${data.user?.username || ""}`, "success");
-      window.location.href = redirect;
-    } catch (err) {
-      if (err?.payload?.captcha_required || (blk && !blk.classList.contains("d-none"))) {
-        blk?.classList.remove("d-none");
-        await refreshCaptcha("login", true);
-        document.getElementById("loginCaptchaInput")?.focus();
-      }
-    }
-  });
-
-  document.getElementById("pageRegisterForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("pageRegisterForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
     const redirect = form.dataset.redirect || "/";
     const regCoins = Number(form.dataset.regCoins ?? 80);
-    try {
-      const data = await apiFetch("/api/v1/auth/register", "POST", {
-        username: document.getElementById("regName").value.trim(),
-        email: document.getElementById("regEmail").value.trim(),
-        password: document.getElementById("regPwd").value,
-        captcha_id: document.getElementById("regCaptchaId").value,
-        captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
-      });
-      const coinNote = regCoins > 0 ? `！已赠送 ${regCoins} 酷币` : "！";
-      flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}${coinNote}`, "success");
-      window.location.href = redirect;
-    } catch {
-      refreshCaptcha("reg", true);
-    }
+    withPending(submitBtn, async () => {
+      try {
+        const data = await apiFetch("/api/v1/auth/register", "POST", {
+          username: document.getElementById("regName").value.trim(),
+          email: document.getElementById("regEmail").value.trim(),
+          password: document.getElementById("regPwd").value,
+          captcha_id: document.getElementById("regCaptchaId").value,
+          captcha_answer: document.getElementById("regCaptchaInput").value.trim(),
+        });
+        if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+        const coinNote = regCoins > 0 ? `！已赠送 ${regCoins} 酷币` : "！";
+        flashTip(`注册成功，欢迎加入社区 ${data.user?.username || ""}${coinNote}`, "success");
+        window.location.href = redirect;
+      } catch {
+        refreshCaptcha("reg", true);
+      }
+    });
   });
 
   // 通用二次确认弹窗
@@ -1858,22 +2140,26 @@
     const followUserBtn = e.target.closest(".js-follow-user");
     if (followUserBtn) {
       const uname = followUserBtn.dataset.username;
-      try {
-        const data = await apiFetch(`/api/v1/users/${encodeURIComponent(uname)}/follow`, "POST");
-        document.querySelectorAll(`.js-follow-user[data-username="${CSS.escape(uname)}"]`).forEach((btn) => {
-          btn.className = `btn btn-sm ${data.followed ? "forum-btn-primary" : "forum-btn-ghost"} ${btn.classList.contains("flex-grow-1") ? "flex-grow-1" : ""} js-follow-user`;
-          btn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
-        });
-        const cntEl = document.getElementById("profileFollowersCount");
-        if (cntEl && typeof data.followers_count === "number") {
-          cntEl.textContent = String(data.followers_count);
-        }
-        document.querySelectorAll(`[data-card-followers="${CSS.escape(uname)}"]`).forEach((el) => {
-          if (typeof data.followers_count === "number") el.textContent = String(data.followers_count);
-        });
-        window.ForumUserCardCache?.updateFollow(uname, data.followed, data.followers_count);
-        showToast(data.followed ? `已关注 ${uname}` : `已取消关注 ${uname}`, "success");
-      } catch {}
+      withPending(followUserBtn, async () => {
+        try {
+          const data = await apiFetch(`/api/v1/users/${encodeURIComponent(uname)}/follow`, "POST");
+          document.querySelectorAll(`.js-follow-user[data-username="${CSS.escape(uname)}"]`).forEach((btn) => {
+            btn.classList.toggle("forum-btn-primary", Boolean(data.followed));
+            btn.classList.toggle("forum-btn-ghost", !data.followed);
+            btn.classList.remove("border-primary", "text-primary");
+            btn.innerHTML = data.followed ? '<i class="bi bi-check2 me-1"></i>已关注' : '<i class="bi bi-plus me-1"></i>关注';
+          });
+          const cntEl = document.getElementById("profileFollowersCount");
+          if (cntEl && typeof data.followers_count === "number") {
+            cntEl.textContent = String(data.followers_count);
+          }
+          document.querySelectorAll(`[data-card-followers="${CSS.escape(uname)}"]`).forEach((el) => {
+            if (typeof data.followers_count === "number") el.textContent = String(data.followers_count);
+          });
+          window.ForumUserCardCache?.updateFollow(uname, data.followed, data.followers_count);
+          showToast(data.followed ? `已关注 ${uname}` : `已取消关注 ${uname}`, "success");
+        } catch {}
+      });
       return;
     }
 
@@ -1892,38 +2178,47 @@
   });
 
   // 提交内容举报表单
-  document.getElementById("forumReportForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("forumReportForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    try {
-      await apiFetch("/api/v1/reports", "POST", {
-        target_type: document.getElementById("reportTargetType").value,
-        target_id: Number(document.getElementById("reportTargetId").value),
-        reason: document.getElementById("reportReasonSelect").value,
-        detail: document.getElementById("reportDetailInput").value.trim(),
-      });
-      bootstrap.Modal.getInstance(document.getElementById("forumReportModal"))?.hide();
-      showToast("举报已提交，版主核实后会通过系统消息反馈给你", "success");
-    } catch {}
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch("/api/v1/reports", "POST", {
+          target_type: document.getElementById("reportTargetType").value,
+          target_id: Number(document.getElementById("reportTargetId").value),
+          reason: document.getElementById("reportReasonSelect").value,
+          detail: document.getElementById("reportDetailInput").value.trim(),
+        });
+        bootstrap.Modal.getInstance(document.getElementById("forumReportModal"))?.hide();
+        showToast("举报已提交，版主核实后会通过系统消息反馈给你", "success");
+      } catch {}
+    });
   });
 
   // 账号设置页修改登录密码
-  document.getElementById("changePasswordForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("changePasswordForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
     const oldPassword = document.getElementById("oldPwdInput").value;
     const newPassword = document.getElementById("newPwdInput").value;
-    const confirmPassword = document.getElementById("confirmPwdInput").value;
+    const confirmInput = document.getElementById("confirmPwdInput");
+    const confirmPassword = confirmInput.value;
     if (newPassword !== confirmPassword) {
       showToast("两次输入的新密码不一致", "warning");
+      confirmInput?.focus();
       return;
     }
-    try {
-      await apiFetch("/api/v1/profile/password", "PUT", {
-        old_password: oldPassword,
-        new_password: newPassword,
-      });
-      e.currentTarget.reset();
-      showToast("密码修改成功，下次请使用新密码登录", "success");
-    } catch {}
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch("/api/v1/profile/password", "PUT", {
+          old_password: oldPassword,
+          new_password: newPassword,
+        });
+        form.reset();
+        showToast("密码修改成功，下次请使用新密码登录", "success");
+      } catch {}
+    });
   });
 
 
@@ -2173,6 +2468,7 @@
 
     const delThreadBtn = e.target.closest(".js-delete-own-thread");
     if (delThreadBtn) {
+      if (delThreadBtn.disabled || delThreadBtn.dataset.pending === "1") return;
       const title = delThreadBtn.dataset.title || `#${delThreadBtn.dataset.id}`;
       const ok = await showConfirmModal({
         title: "确认删除主题",
@@ -2181,11 +2477,14 @@
         danger: true,
       });
       if (!ok) return;
-      try {
-        const data = await apiFetch(`/api/v1/threads/${delThreadBtn.dataset.id}`, "DELETE");
-        flashTip("主题已删除", "success");
-        window.location.href = data?.board_slug ? `/b/${data.board_slug}` : "/";
-      } catch {}
+      await withPending(delThreadBtn, async () => {
+        try {
+          const data = await apiFetch(`/api/v1/threads/${delThreadBtn.dataset.id}`, "DELETE");
+          delThreadBtn.dataset.keepDisabled = "1";
+          flashTip("主题已删除", "success");
+          window.location.href = data?.board_slug ? `/b/${data.board_slug}` : "/";
+        } catch {}
+      });
       return;
     }
 
@@ -2201,6 +2500,7 @@
 
     const delReplyBtn = e.target.closest(".js-delete-own-reply");
     if (delReplyBtn) {
+      if (delReplyBtn.disabled || delReplyBtn.dataset.pending === "1") return;
       const ok = await showConfirmModal({
         title: "确认删除回复",
         message: `确定要删除你的 #${delReplyBtn.dataset.floor} 楼回复吗？`,
@@ -2208,16 +2508,20 @@
         danger: true,
       });
       if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/replies/${delReplyBtn.dataset.replyId}`, "DELETE");
-        flashTip("回复已删除", "success");
-        window.location.reload();
-      } catch {}
+      await withPending(delReplyBtn, async () => {
+        try {
+          await apiFetch(`/api/v1/replies/${delReplyBtn.dataset.replyId}`, "DELETE");
+          delReplyBtn.dataset.keepDisabled = "1";
+          flashTip("回复已删除", "success");
+          window.location.reload();
+        } catch {}
+      });
       return;
     }
 
     const acceptBtn = e.target.closest(".js-accept-answer");
     if (acceptBtn) {
+      if (acceptBtn.disabled || acceptBtn.dataset.pending === "1") return;
       const replyID = Number(acceptBtn.dataset.replyId || 0);
       const ok = await showConfirmModal({
         title: replyID > 0 ? "采纳为最佳答案" : "取消最佳答案",
@@ -2229,18 +2533,24 @@
         danger: false,
       });
       if (!ok) return;
-      try {
-        await apiFetch(`/api/v1/threads/${acceptBtn.dataset.threadId}/accept`, "POST", { reply_id: replyID });
-        flashTip(replyID > 0 ? "已采纳为最佳答案！" : "已取消最佳答案标记", "success");
-        window.location.reload();
-      } catch {}
+      await withPending(acceptBtn, async () => {
+        try {
+          await apiFetch(`/api/v1/threads/${acceptBtn.dataset.threadId}/accept`, "POST", { reply_id: replyID });
+          acceptBtn.dataset.keepDisabled = "1";
+          flashTip(replyID > 0 ? "已采纳为最佳答案！" : "已取消最佳答案标记", "success");
+          window.location.reload();
+        } catch {}
+      });
       return;
     }
 
   });
 
-  document.getElementById("editReplyForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("editReplyForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    if (form.dataset.submitting === "1") return;
+    const submitBtn = form.querySelector('button[type="submit"]');
     const id = document.getElementById("editReplyId").value;
     const ta = document.getElementById("editReplyContent");
     if (hasPendingEditorUpload(ta)) return;
@@ -2251,12 +2561,21 @@
       ta?.focus();
       return;
     }
-    try {
-      await apiFetch(`/api/v1/replies/${id}`, "PUT", { content });
-      bootstrap.Modal.getInstance(document.getElementById("editReplyModal"))?.hide();
-      flashTip("回复修改已保存", "success");
-      window.location.reload();
-    } catch {}
+    form.dataset.submitting = "1";
+    let navigated = false;
+    withPending(submitBtn, async () => {
+      try {
+        await apiFetch(`/api/v1/replies/${id}`, "PUT", { content });
+        navigated = true;
+        if (submitBtn) submitBtn.dataset.keepDisabled = "1";
+        bootstrap.Modal.getInstance(document.getElementById("editReplyModal"))?.hide();
+        flashTip("回复修改已保存", "success");
+        window.location.reload();
+      } catch {
+      } finally {
+        if (!navigated) delete form.dataset.submitting;
+      }
+    }, "保存中...");
   });
 
 
@@ -2264,13 +2583,17 @@
   const avatarBtn = document.getElementById("btnUploadCustomAvatar");
   const avatarInput = document.getElementById("customAvatarFileInput");
   avatarBtn?.addEventListener("click", () => {
-    if (!avatarInput) return;
+    if (!avatarInput || avatarBtn.disabled) return;
     avatarInput.value = "";
     avatarInput.click();
   });
   avatarInput?.addEventListener("change", async () => {
     const file = avatarInput.files?.[0];
     if (!file) return;
+    if (!ALLOWED_EDITOR_IMAGE_TYPES.has(file.type)) {
+      showToast("仅支持 JPG / PNG / GIF / WebP 格式图片", "warning");
+      return;
+    }
     const maxAvatarMB = Number(document.body.dataset.maxAvatarMb || 2);
     if (file.size > maxAvatarMB * 1024 * 1024) {
       showToast(`头像图片不能超过 ${maxAvatarMB}MB`, "warning");
@@ -2289,31 +2612,35 @@
     const formData = new FormData();
     formData.append("file", file);
     showToast("正在上传自定义头像...", "info");
-    try {
-      const resp = await fetch("/api/v1/profile/avatar/upload", {
-        method: "POST",
-        headers: { "X-CSRF-Token": csrfToken },
-        body: formData,
-      });
-      const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
-      if (!resp.ok || json.code !== 0) {
-        showToast(json.message || "头像上传失败", "error");
-        return;
+    await withPending(avatarBtn, async () => {
+      try {
+        const resp = await fetch("/api/v1/profile/avatar/upload", {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrfToken },
+          body: formData,
+        });
+        const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
+        if (!resp.ok || json.code !== 0) {
+          showToast(json.message || "头像上传失败", "error");
+          return;
+        }
+        if (avatarBtn) avatarBtn.dataset.keepDisabled = "1";
+        flashTip(
+          json.data?.coins_spent > 0
+            ? `自定义头像更换成功！已消耗 ${json.data.coins_spent} 酷币`
+            : "自定义头像更换成功！",
+          "success"
+        );
+        window.location.reload();
+      } catch {
+        showToast("头像上传失败，请稍后重试", "error");
       }
-      flashTip(
-        json.data?.coins_spent > 0
-          ? `自定义头像更换成功！已消耗 ${json.data.coins_spent} 酷币`
-          : "自定义头像更换成功！",
-        "success"
-      );
-      window.location.reload();
-    } catch {
-      showToast("头像上传失败，请稍后重试", "error");
-    }
+    });
   });
 
   // 个人主页封面选择与自定义上传
   (() => {
+    const modalEl = document.getElementById("profileCoverModal");
     const previewEl = document.getElementById("coverModalPreview");
     const posSlider = document.getElementById("coverPosYSlider");
     const posVal = document.getElementById("coverPosYVal");
@@ -2322,6 +2649,20 @@
     const uploadBtn = document.getElementById("btnUploadCustomCover");
     const uploadInput = document.getElementById("customCoverFileInput");
     if (!previewEl) return;
+
+    const resetCoverModalState = () => {
+      const initCover = previewEl.dataset.initialCover || "";
+      const initPosY = Number(previewEl.dataset.initialPosy || 50);
+      previewEl.style.backgroundImage = initCover ? `url('${initCover}')` : "";
+      previewEl.style.backgroundPosition = `center ${initPosY}%`;
+      if (selectedInput) selectedInput.value = initCover;
+      if (posSlider) posSlider.value = String(initPosY);
+      if (posVal) posVal.textContent = `${initPosY}%`;
+      document.querySelectorAll("#coverPickerGrid .forum-cover-pick").forEach((b) => {
+        b.classList.toggle("active", (b.dataset.cover || "") === initCover);
+      });
+    };
+    modalEl?.addEventListener("hidden.bs.modal", resetCoverModalState);
 
     document.querySelectorAll("#coverPickerGrid .forum-cover-pick").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2339,21 +2680,24 @@
       previewEl.style.backgroundPosition = `center ${y}%`;
     });
 
-    saveBtn?.addEventListener("click", async () => {
+    saveBtn?.addEventListener("click", () => {
       const cover = selectedInput?.value || "";
       const posY = Number(posSlider?.value || 50);
-      try {
-        await apiFetch("/api/v1/profile/cover", "PUT", {
-          cover,
-          cover_pos_y: posY,
-        });
-        flashTip("个人主页封面已更新", "success");
-        window.location.reload();
-      } catch {}
+      withPending(saveBtn, async () => {
+        try {
+          await apiFetch("/api/v1/profile/cover", "PUT", {
+            cover,
+            cover_pos_y: posY,
+          });
+          if (saveBtn) saveBtn.dataset.keepDisabled = "1";
+          flashTip("个人主页封面已更新", "success");
+          window.location.reload();
+        } catch {}
+      });
     });
 
     uploadBtn?.addEventListener("click", () => {
-      if (!uploadInput) return;
+      if (!uploadInput || uploadBtn.disabled) return;
       uploadInput.value = "";
       uploadInput.click();
     });
@@ -2361,6 +2705,10 @@
     uploadInput?.addEventListener("change", async () => {
       const file = uploadInput.files?.[0];
       if (!file) return;
+      if (!ALLOWED_EDITOR_IMAGE_TYPES.has(file.type)) {
+        showToast("仅支持 JPG / PNG / GIF / WebP 格式图片", "warning");
+        return;
+      }
       const maxCoverMB = Number(document.body.dataset.maxCoverMb || 5);
       if (file.size > maxCoverMB * 1024 * 1024) {
         showToast(`封面图片不能超过 ${maxCoverMB}MB`, "warning");
@@ -2380,47 +2728,58 @@
       formData.append("file", file);
       formData.append("cover_pos_y", String(Number(posSlider?.value || 50)));
       showToast("正在上传自定义封面...", "info");
-      try {
-        const resp = await fetch("/api/v1/profile/cover/upload", {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrfToken },
-          body: formData,
-        });
-        const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
-        if (!resp.ok || json.code !== 0) {
-          showToast(json.message || "封面上传失败", "error");
-          return;
+      if (saveBtn) saveBtn.disabled = true;
+      let reloaded = false;
+      await withPending(uploadBtn, async () => {
+        try {
+          const resp = await fetch("/api/v1/profile/cover/upload", {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrfToken },
+            body: formData,
+          });
+          const json = await resp.json().catch(() => ({ code: resp.status, message: "上传失败" }));
+          if (!resp.ok || json.code !== 0) {
+            showToast(json.message || "封面上传失败", "error");
+            return;
+          }
+          reloaded = true;
+          if (uploadBtn) uploadBtn.dataset.keepDisabled = "1";
+          flashTip(
+            json.data?.coins_spent > 0
+              ? `自定义封面更换成功！已消耗 ${json.data.coins_spent} 酷币`
+              : "自定义封面更换成功！",
+            "success"
+          );
+          window.location.reload();
+        } catch {
+          showToast("封面上传失败，请稍后重试", "error");
+        } finally {
+          if (!reloaded && saveBtn) saveBtn.disabled = false;
         }
-        flashTip(
-          json.data?.coins_spent > 0
-            ? `自定义封面更换成功！已消耗 ${json.data.coins_spent} 酷币`
-            : "自定义封面更换成功！",
-          "success"
-        );
-        window.location.reload();
-      } catch {
-        showToast("封面上传失败，请稍后重试", "error");
-      }
+      });
     });
   })();
 
   // 佩戴社区成就与置顶主页代表作
-  document.addEventListener("click", async (e) => {
+  document.addEventListener("click", (e) => {
     const achCard = e.target.closest(".js-equip-achievement");
     if (achCard) {
       const code = achCard.dataset.code || "";
-      try {
-        await apiFetch("/api/v1/profile/achievement/equip", "POST", { code });
-        flashTip(code ? "已佩戴该社区成就" : "已取消佩戴成就", "success");
-        if (achCard.closest("#settingsAchGrid") && window.location.pathname === "/settings") {
-          window.location.hash = "#growth";
-        }
-        window.location.reload();
-      } catch {}
+      withPending(achCard, async () => {
+        try {
+          await apiFetch("/api/v1/profile/achievement/equip", "POST", { code });
+          achCard.dataset.keepDisabled = "1";
+          flashTip(code ? "已佩戴该社区成就" : "已取消佩戴成就", "success");
+          if (window.location.pathname === "/settings") {
+            window.location.hash = "#tab-honor";
+          }
+          window.location.reload();
+        } catch {}
+      });
       return;
     }
 
-    const lockedAch = e.target.closest(".forum-ach-tile.locked");
+    const lockedAch = e.target.closest(".js-own-ach-grid .forum-ach-tile.locked");
     if (lockedAch) {
       showToast("尚未解锁该成就，达成解锁条件后即可点击佩戴", "warning");
       return;
@@ -2429,11 +2788,14 @@
     const pinBtn = e.target.closest(".js-pin-profile-thread");
     if (pinBtn) {
       const tid = Number(pinBtn.dataset.threadId || 0);
-      try {
-        await apiFetch("/api/v1/profile/pin-thread", "PUT", { thread_id: tid > 0 ? tid : null });
-        flashTip(tid > 0 ? "已置顶为主页代表作" : "已取消代表作置顶", "success");
-        window.location.reload();
-      } catch {}
+      withPending(pinBtn, async () => {
+        try {
+          await apiFetch("/api/v1/profile/pin-thread", "PUT", { thread_id: tid > 0 ? tid : null });
+          pinBtn.dataset.keepDisabled = "1";
+          flashTip(tid > 0 ? "已置顶为主页代表作" : "已取消代表作置顶", "success");
+          window.location.reload();
+        } catch {}
+      });
     }
   });
 
@@ -2727,6 +3089,7 @@
     if (!searchInput) return;
     document.addEventListener("keydown", (e) => {
       if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (document.querySelector(".modal.show")) return;
         const tag = (document.activeElement && document.activeElement.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable)) {
           return;
@@ -2899,14 +3262,16 @@
     const readAllBtn = document.getElementById("headerNotifReadAll");
     if (!dropdown || !listEl) return;
 
-    let loaded = false;
+    let hasLoadedOnce = false;
     let recentRequest = null;
 
     const loadRecent = async () => {
-      if (loaded || recentRequest) return;
+      if (recentRequest) return;
       const request = new AbortController();
       recentRequest = request;
-      listEl.innerHTML = '<div class="text-center py-4 small text-muted">加载中...</div>';
+      if (!hasLoadedOnce) {
+        listEl.innerHTML = '<div class="text-center py-4 small text-muted">加载中...</div>';
+      }
       try {
         const res = await fetch("/api/v1/notifications/recent", {
           credentials: "same-origin",
@@ -2932,9 +3297,9 @@
             </a>
           `).join("");
         }
-        loaded = true;
+        hasLoadedOnce = true;
       } catch (_) {
-        if (recentRequest === request) {
+        if (recentRequest === request && !hasLoadedOnce) {
           listEl.innerHTML = '<div class="text-center py-4 small text-muted">加载失败，请重新打开通知重试</div>';
         }
       } finally {
@@ -2952,8 +3317,10 @@
         recentRequest?.abort();
         recentRequest = null;
         listEl.querySelectorAll(".forum-notif-menu-item").forEach((el) => el.classList.add("is-read"));
-        document.getElementById("headerUnreadDot")?.remove();
-        if (!loaded) loadRecent();
+        document.querySelectorAll(".forum-notify-item.unread").forEach((el) => el.classList.remove("unread"));
+        document.querySelectorAll(".js-unread-badge, .js-mark-one-read").forEach((el) => el.remove());
+        syncUnreadBadges(0);
+        if (!hasLoadedOnce) loadRecent();
       } catch (_) {
       } finally {
         readAllBtn.disabled = false;

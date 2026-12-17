@@ -14,22 +14,25 @@
             <li class="nav-item"><button class="nav-link" type="button" data-mode="register">注册新会员</button></li>
           </ul>
         </div>
-        <div class="p-4">
+        <div class="p-3 p-sm-4">
           <form id="pageLoginForm" data-redirect="{{ .Redirect }}">
             <div class="mb-3">
               <label for="loginAccount" class="form-label small fw-medium mb-1">用户名或邮箱</label>
-              <input type="text" id="loginAccount" class="form-control" required>
+              <input type="text" id="loginAccount" class="form-control" autocomplete="username" required>
             </div>
             <div class="mb-3">
               <label for="loginPassword" class="form-label small fw-medium mb-1">密码</label>
-              <input type="password" id="loginPassword" class="form-control" required>
+              <div class="input-group">
+                <input type="password" id="loginPassword" class="form-control" autocomplete="current-password" required>
+                <button type="button" class="btn forum-btn-ghost js-toggle-pwd" data-target="loginPassword" aria-label="显示密码"><i class="bi bi-eye"></i></button>
+              </div>
             </div>
             <div class="mb-3 {{ if not .LoginCaptchaRequired }}d-none{{ end }}" id="loginCaptchaBlock">
               <label for="loginCaptchaInput" id="loginCaptchaLabel" class="form-label small fw-medium mb-1">人机验证码</label>
               <div class="d-flex align-items-center gap-2">
                 <input type="hidden" id="loginCaptchaId">
-                <input type="text" id="loginCaptchaInput" class="form-control" autocomplete="off" placeholder="请输入验证码" {{ if .LoginCaptchaRequired }}required{{ end }}>
-                <img id="loginCaptchaImg" src="" alt="验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="login" title="点击刷新验证码">
+                <input type="text" id="loginCaptchaInput" class="form-control min-w-0" autocomplete="off" placeholder="请输入验证码" {{ if .LoginCaptchaRequired }}required{{ end }}>
+                <img id="loginCaptchaImg" alt="点击刷新验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="login" title="点击刷新验证码">
               </div>
             </div>
             <button type="submit" class="btn forum-btn-primary w-100">立即登录</button>
@@ -44,22 +47,25 @@
             <fieldset {{ if not .SiteConfig.AllowRegister }}disabled{{ end }}>
             <div class="mb-3">
               <label for="regName" class="form-label small fw-medium mb-1">社区昵称（2~16字）</label>
-              <input type="text" id="regName" class="form-control" minlength="2" maxlength="16" required>
+              <input type="text" id="regName" class="form-control" autocomplete="username" minlength="2" maxlength="16" required>
             </div>
             <div class="mb-3">
               <label for="regEmail" class="form-label small fw-medium mb-1">电子邮箱</label>
-              <input type="email" id="regEmail" class="form-control" required>
+              <input type="email" id="regEmail" class="form-control" autocomplete="email" required>
             </div>
             <div class="mb-3">
               <label for="regPwd" class="form-label small fw-medium mb-1">设置密码（至少 6 位）</label>
-              <input type="password" id="regPwd" class="form-control" minlength="6" required>
+              <div class="input-group">
+                <input type="password" id="regPwd" class="form-control" autocomplete="new-password" minlength="6" required>
+                <button type="button" class="btn forum-btn-ghost js-toggle-pwd" data-target="regPwd" aria-label="显示密码"><i class="bi bi-eye"></i></button>
+              </div>
             </div>
             <div class="mb-3" id="regCaptchaBlock">
               <label for="regCaptchaInput" id="regCaptchaLabel" class="form-label small fw-medium mb-1">人机验证码</label>
               <div class="d-flex align-items-center gap-2">
                 <input type="hidden" id="regCaptchaId">
-                <input type="text" id="regCaptchaInput" class="form-control" autocomplete="off" placeholder="请输入验证码" required>
-                <img id="regCaptchaImg" src="" alt="验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="reg" title="点击刷新验证码">
+                <input type="text" id="regCaptchaInput" class="form-control min-w-0" autocomplete="off" placeholder="请输入验证码" required>
+                <img id="regCaptchaImg" alt="点击刷新验证码" class="forum-captcha-img js-refresh-captcha" data-prefix="reg" title="点击刷新验证码">
               </div>
             </div>
             <button type="submit" class="btn forum-btn-primary w-100">{{ if gt .SiteConfig.RegisterCoins 0 }}注册并赠送 {{ .SiteConfig.RegisterCoins }} 酷币{{ else }}立即注册{{ end }}</button>

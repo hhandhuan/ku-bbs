@@ -5,15 +5,25 @@
   <div class="d-flex flex-wrap align-items-center gap-2">
     <nav aria-label="{{ if .AriaLabel }}{{ .AriaLabel }}{{ else }}分页导航{{ end }}">
       <ul class="pagination pagination-sm forum-pagination mb-0">
-        <li class="page-item {{ if le .Page 1 }}disabled{{ end }}"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ sub .Page 1 }}">上一页</a></li>
+        {{ if le .Page 1 }}
+        <li class="page-item disabled"><span class="page-link" aria-disabled="true">上一页</span></li>
+        {{ else }}
+        <li class="page-item"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ sub .Page 1 }}">上一页</a></li>
+        {{ end }}
         {{ range pageNumbers .Page .TotalPages }}
           {{ if eq . 0 }}
           <li class="page-item disabled"><span class="page-link">…</span></li>
+          {{ else if eq . $.Page }}
+          <li class="page-item active" aria-current="page"><span class="page-link forum-num">{{ . }}</span></li>
           {{ else }}
-          <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link forum-num" href="{{ $.BaseURL }}?{{ $.QueryPrefix }}page={{ . }}">{{ . }}</a></li>
+          <li class="page-item"><a class="page-link forum-num" href="{{ $.BaseURL }}?{{ $.QueryPrefix }}page={{ . }}">{{ . }}</a></li>
           {{ end }}
         {{ end }}
-        <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ add .Page 1 }}">下一页</a></li>
+        {{ if ge .Page .TotalPages }}
+        <li class="page-item disabled"><span class="page-link" aria-disabled="true">下一页</span></li>
+        {{ else }}
+        <li class="page-item"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ add .Page 1 }}">下一页</a></li>
+        {{ end }}
       </ul>
     </nav>
     {{ if gt .TotalPages 7 }}

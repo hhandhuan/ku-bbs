@@ -3,7 +3,7 @@
 <html lang="zh-CN" data-bs-theme="{{ .Theme }}" data-palette="{{ if .SiteConfig.ThemePalette }}{{ .SiteConfig.ThemePalette }}{{ else }}warm-teal{{ end }}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="csrf-token" content="{{ .CSRFToken }}">
   {{ if .SiteConfig.SiteDescription }}<meta name="description" content="{{ .SiteConfig.SiteDescription }}">{{ end }}
   {{ if .SiteConfig.SiteKeywords }}<meta name="keywords" content="{{ .SiteConfig.SiteKeywords }}">{{ end }}
