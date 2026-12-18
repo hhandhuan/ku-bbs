@@ -1,106 +1,133 @@
 {{ define "content" }}
-<div class="container forum-container py-3 py-md-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h5 fw-bold mb-0">账号设置</h1>
-    <a href="/profile" class="btn btn-sm forum-btn-ghost">
-      <i class="bi bi-arrow-left me-1"></i>查看公开主页
-    </a>
-  </div>
+<div class="container forum-container py-3 py-md-4 forum-settings-page">
+  <!-- 顶部身份档案抬头卡 -->
+  <section class="forum-card forum-settings-hero overflow-hidden mb-3 mb-lg-4">
+    <div class="forum-settings-cover" style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;">
+      <div class="forum-settings-cover-scrim"></div>
+      <div class="forum-settings-cover-actions">
+        <button type="button" class="btn btn-sm forum-settings-cover-btn" data-bs-toggle="modal" data-bs-target="#profileCoverModal">
+          <i class="bi bi-image me-1" aria-hidden="true"></i>更换封面
+        </button>
+        <a href="/profile" class="btn btn-sm forum-settings-cover-btn">
+          <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>公开主页
+        </a>
+      </div>
+    </div>
 
+    <div class="forum-settings-hero-body">
+      <div class="forum-settings-hero-identity">
+        <div class="forum-settings-avatar-wrap">
+          <img id="settingsPreviewAvatar" src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-settings-avatar">
+        </div>
+        <div class="forum-settings-hero-info min-w-0">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h1 class="forum-settings-hero-name mb-0">{{ .ProfileUser.Username }}</h1>
+            {{ template "level_badge_compact.html" .ProfileUser }}
+            <span class="forum-settings-member-no font-monospace">NO.{{ .ProfileUser.ID }}</span>
+          </div>
+          <p id="settingsPreviewBio" class="forum-settings-hero-bio text-break mb-0">{{ if .ProfileUser.Bio }}{{ .ProfileUser.Bio }}{{ else }}暂未填写个人简介{{ end }}</p>
+          <div id="settingsPreviewSig" class="forum-settings-hero-sig text-break">{{ if .ProfileUser.Signature }}—— {{ .ProfileUser.Signature }}{{ else }}—— 暂未设置帖尾签名{{ end }}</div>
+        </div>
+      </div>
+
+      <div class="forum-settings-hero-stats" aria-label="账号概览">
+        <div class="forum-settings-stat">
+          <span class="forum-settings-stat-val forum-num">{{ .ProfileUser.Reputation }}</span>
+          <span class="forum-settings-stat-lbl">社区威望</span>
+        </div>
+        <a href="/coins" class="forum-settings-stat is-link">
+          <span class="forum-settings-stat-val forum-num text-warning">{{ .ProfileUser.Coins }}</span>
+          <span class="forum-settings-stat-lbl">可用酷币 <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        </a>
+        <div class="forum-settings-stat">
+          <span class="forum-settings-stat-val forum-num">{{ formatDate .ProfileUser.CreatedAt }}</span>
+          <span class="forum-settings-stat-lbl">加入日期</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主体双栏工作台 -->
   <div class="row g-3 g-lg-4 align-items-start">
-    <!-- 左侧：个人基础名片 -->
-    <aside class="col-lg-4 forum-settings-aside">
-      <section class="forum-card overflow-hidden">
-        <div class="forum-settings-cover" style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;">
-          <div class="forum-settings-cover-scrim"></div>
-          <button type="button" class="btn btn-sm forum-settings-cover-btn" data-bs-toggle="modal" data-bs-target="#profileCoverModal">
-            <i class="bi bi-image me-1"></i>更换封面
+    <!-- 左侧：分段导航与账号摘要 -->
+    <aside class="col-lg-3 forum-settings-aside">
+      <nav class="forum-card forum-settings-nav-card" aria-label="设置分栏">
+        <div class="forum-settings-nav-list" id="userSettingsTabs" role="tablist">
+          <button type="button" class="forum-settings-nav-btn active js-settings-tab-btn" data-tab="profile" role="tab" aria-selected="true">
+            <span class="forum-settings-nav-ico"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+            <span class="forum-settings-nav-text">
+              <span class="forum-settings-nav-title">基本资料</span>
+              <span class="forum-settings-nav-sub">简介与帖尾签名</span>
+            </span>
+          </button>
+          <button type="button" class="forum-settings-nav-btn js-settings-tab-btn" data-tab="appearance" role="tab" aria-selected="false">
+            <span class="forum-settings-nav-ico"><i class="bi bi-palette2" aria-hidden="true"></i></span>
+            <span class="forum-settings-nav-text">
+              <span class="forum-settings-nav-title">头像与封面</span>
+              <span class="forum-settings-nav-sub">个人形象自定义</span>
+            </span>
+          </button>
+          <button type="button" class="forum-settings-nav-btn js-settings-tab-btn" data-tab="honor" role="tab" aria-selected="false">
+            <span class="forum-settings-nav-ico"><i class="bi bi-award" aria-hidden="true"></i></span>
+            <span class="forum-settings-nav-text">
+              <span class="forum-settings-nav-title">等级与成就</span>
+              <span class="forum-settings-nav-sub">成长进度与佩戴</span>
+            </span>
+          </button>
+          <button type="button" class="forum-settings-nav-btn js-settings-tab-btn" data-tab="security" role="tab" aria-selected="false">
+            <span class="forum-settings-nav-ico"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+            <span class="forum-settings-nav-text">
+              <span class="forum-settings-nav-title">登录密码</span>
+              <span class="forum-settings-nav-sub">账号安全管理</span>
+            </span>
           </button>
         </div>
+      </nav>
 
-        <div class="px-3 pb-3 pt-0">
-          <div class="forum-settings-avatar-wrap">
-            <img id="settingsPreviewAvatar" src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-settings-avatar">
-            <span class="forum-settings-member-no font-monospace">No.{{ .ProfileUser.ID }}</span>
-          </div>
-
-          <div class="mt-2">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="fw-bold fs-6">{{ .ProfileUser.Username }}</span>
-              {{ template "level_badge_compact.html" .ProfileUser }}
-            </div>
-            <p id="settingsPreviewBio" class="small text-secondary mb-1 mt-1 text-break">{{ if .ProfileUser.Bio }}{{ .ProfileUser.Bio }}{{ else }}暂未填写个人简介{{ end }}</p>
-            <div id="settingsPreviewSig" class="text-muted text-break" style="font-size:12px;">{{ if .ProfileUser.Signature }}—— {{ .ProfileUser.Signature }}{{ else }}—— 暂未设置帖尾签名{{ end }}</div>
-          </div>
-
-          <div class="forum-settings-meta mt-3">
-            <div class="forum-settings-meta-row">
-              <span class="text-muted">绑定邮箱</span>
-              <span class="text-truncate ms-2 fw-medium" title="{{ .ProfileUser.Email }}">{{ .ProfileUser.Email }}</span>
-            </div>
-            <div class="forum-settings-meta-row">
-              <span class="text-muted">注册时间</span>
-              <span class="fw-medium forum-num">{{ formatDate .ProfileUser.CreatedAt }}</span>
-            </div>
-            <div class="forum-settings-meta-row">
-              <span class="text-muted">可用酷币</span>
-              <a href="/coins" class="fw-semibold text-warning text-decoration-none forum-num">{{ .ProfileUser.Coins }} <i class="bi bi-chevron-right small"></i></a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <div class="forum-card forum-settings-account-card d-none d-lg-block mt-3">
+        <div class="forum-settings-account-lbl">绑定邮箱</div>
+        <div class="forum-settings-account-val text-truncate" title="{{ .ProfileUser.Email }}">{{ .ProfileUser.Email }}</div>
+      </div>
     </aside>
 
-    <!-- 右侧：设置分栏卡片 -->
-    <div class="col-lg-8">
-      <section class="forum-card overflow-hidden">
-        <div class="forum-tabs-bar px-2 px-md-3">
-          <ul class="nav forum-tabs" id="userSettingsTabs" role="tablist">
-            <li class="nav-item">
-              <button type="button" class="nav-link active js-settings-tab-btn" data-tab="profile" role="tab" aria-selected="true">基本资料</button>
-            </li>
-            <li class="nav-item">
-              <button type="button" class="nav-link js-settings-tab-btn" data-tab="appearance" role="tab" aria-selected="false">头像与封面</button>
-            </li>
-            <li class="nav-item">
-              <button type="button" class="nav-link js-settings-tab-btn" data-tab="honor" role="tab" aria-selected="false">等级与成就</button>
-            </li>
-            <li class="nav-item">
-              <button type="button" class="nav-link js-settings-tab-btn" data-tab="security" role="tab" aria-selected="false">登录密码</button>
-            </li>
-          </ul>
-        </div>
-
+    <!-- 右侧：设置画布 -->
+    <div class="col-lg-9">
+      <section class="forum-card forum-settings-panel overflow-hidden">
         <input type="hidden" id="setAvatar" value="{{ .ProfileUser.AvatarURL }}">
 
         <!-- 分栏 1：基本资料 -->
-        <div class="p-3 p-md-4 js-settings-pane" data-pane="profile">
+        <div class="forum-settings-pane js-settings-pane" data-pane="profile">
+          <header class="forum-settings-pane-head">
+            <h2 class="forum-settings-pane-title">基本资料</h2>
+            <p class="forum-settings-pane-desc">完善你的个人简介与帖尾签名，修改后将实时同步至上方名片预览。</p>
+          </header>
+
           <form id="profileSettingsForm">
-            <div class="row g-3 mb-3 pb-3 border-bottom">
-              <div class="col-sm-6">
-                <label class="form-label small text-muted mb-1">用户名</label>
-                <input type="text" class="form-control form-control-sm" value="{{ .ProfileUser.Username }}" disabled readonly>
+            <div class="forum-settings-readonly-grid mb-4">
+              <div class="forum-settings-readonly-cell">
+                <span class="forum-settings-readonly-lbl">用户名 <i class="bi bi-lock" aria-hidden="true"></i></span>
+                <span class="forum-settings-readonly-val">{{ .ProfileUser.Username }}</span>
               </div>
-              <div class="col-sm-6">
-                <label class="form-label small text-muted mb-1">绑定邮箱</label>
-                <input type="text" class="form-control form-control-sm" value="{{ .ProfileUser.Email }}" disabled readonly>
+              <div class="forum-settings-readonly-cell">
+                <span class="forum-settings-readonly-lbl">绑定邮箱 <i class="bi bi-lock" aria-hidden="true"></i></span>
+                <span class="forum-settings-readonly-val text-truncate" title="{{ .ProfileUser.Email }}">{{ .ProfileUser.Email }}</span>
               </div>
             </div>
 
-            <div class="mb-3">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <label for="setBio" class="form-label small fw-medium mb-0">个人简介</label>
-                <span id="bioCharCount" class="text-muted forum-num" style="font-size:11px;">0 / 255</span>
+            <div class="forum-settings-field mb-4">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label for="setBio" class="forum-settings-label mb-0">个人简介</label>
+                <span id="bioCharCount" class="forum-settings-counter forum-num">0 / 255</span>
               </div>
-              <textarea id="setBio" class="form-control form-control-sm" rows="3" maxlength="255" placeholder="选填，简短介绍你自己">{{ .ProfileUser.Bio }}</textarea>
+              <textarea id="setBio" class="form-control forum-settings-input" rows="3" maxlength="255" placeholder="选填，用一两句话介绍你的兴趣、方向或正在做的事">{{ .ProfileUser.Bio }}</textarea>
             </div>
 
-            <div class="mb-3">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <label for="setSig" class="form-label small fw-medium mb-0">帖子签名</label>
-                <span id="sigCharCount" class="text-muted forum-num" style="font-size:11px;">0 / 255</span>
+            <div class="forum-settings-field mb-4">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label for="setSig" class="forum-settings-label mb-0">帖子签名</label>
+                <span id="sigCharCount" class="forum-settings-counter forum-num">0 / 255</span>
               </div>
-              <input type="text" id="setSig" class="form-control form-control-sm" maxlength="255" value="{{ .ProfileUser.Signature }}" placeholder="选填，展示在主题正文底部">
+              <input type="text" id="setSig" class="form-control forum-settings-input" maxlength="255" value="{{ .ProfileUser.Signature }}" placeholder="选填，展示在主题正文底部">
             </div>
 
             <div class="forum-settings-sec-foot justify-content-end">
@@ -110,61 +137,72 @@
         </div>
 
         <!-- 分栏 2：头像与封面 -->
-        <div class="p-3 p-md-4 d-none js-settings-pane" data-pane="appearance">
+        <div class="forum-settings-pane d-none js-settings-pane" data-pane="appearance">
+          <header class="forum-settings-pane-head">
+            <h2 class="forum-settings-pane-title">头像与封面</h2>
+            <p class="forum-settings-pane-desc">自由更换主页封面与头像，也可以从下方免费内置头像库中选择。</p>
+          </header>
+
           <div class="row g-3 mb-4">
             <div class="col-md-6">
-              <div class="forum-settings-action-tile h-100">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                  <div class="forum-cover-mini-thumb" style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;"></div>
-                  <div class="min-w-0">
-                    <div class="small fw-semibold">主页封面</div>
-                    <div class="text-muted" style="font-size:12px;">
-                      内置免费 · 自定义上传
-                      {{ if eq .CoverEffectiveCost 0 }}
-                        <span class="text-success">免费</span>
-                      {{ else if lt .CoverEffectiveCost .SiteConfig.CoverUploadCoins }}
-                        <strong class="text-warning">{{ .CoverEffectiveCost }} 币</strong> <span class="text-decoration-line-through">{{ .SiteConfig.CoverUploadCoins }}</span>
-                      {{ else }}
-                        <strong class="text-warning">{{ .CoverEffectiveCost }} 币</strong>
-                      {{ end }}
-                    </div>
-                  </div>
+              <div class="forum-settings-media-card h-100">
+                <div class="forum-settings-media-preview" style="background-image:url('{{ .ProfileUser.CoverURL }}');background-position:center {{ .ProfileUser.SafeCoverPosY }}%;">
+                  <span class="forum-settings-media-badge">
+                    {{ if eq .CoverEffectiveCost 0 }}
+                      免费上传
+                    {{ else if lt .CoverEffectiveCost .SiteConfig.CoverUploadCoins }}
+                      {{ .CoverEffectiveCost }} 币 <span class="text-decoration-line-through opacity-75">{{ .SiteConfig.CoverUploadCoins }}</span>
+                    {{ else }}
+                      自定义 {{ .CoverEffectiveCost }} 币
+                    {{ end }}
+                  </span>
                 </div>
-                <button type="button" class="btn btn-sm forum-btn-ghost w-100 mt-auto" data-bs-toggle="modal" data-bs-target="#profileCoverModal">更换封面</button>
+                <div class="forum-settings-media-body">
+                  <div>
+                    <div class="forum-settings-media-title">主页封面</div>
+                    <div class="forum-settings-media-hint">支持内置精选免费切换或上传自定义横图</div>
+                  </div>
+                  <button type="button" class="btn btn-sm forum-btn-ghost flex-shrink-0" data-bs-toggle="modal" data-bs-target="#profileCoverModal">更换封面</button>
+                </div>
               </div>
             </div>
 
             <div class="col-md-6">
-              <div class="forum-settings-action-tile h-100">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                  <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-avatar forum-avatar-img">
-                  <div class="min-w-0">
-                    <div class="small fw-semibold">自定义头像</div>
-                    <div class="text-muted" style="font-size:12px;">
-                      ≤{{ if .UploadConfig.MaxAvatarMB }}{{ .UploadConfig.MaxAvatarMB }}MB{{ else }}2MB{{ end }} ·
-                      {{ if eq .AvatarEffectiveCost 0 }}
-                        <span class="text-success">免费</span>
-                      {{ else if lt .AvatarEffectiveCost .SiteConfig.AvatarUploadCoins }}
-                        <strong class="text-warning">{{ .AvatarEffectiveCost }} 币</strong> <span class="text-decoration-line-through">{{ .SiteConfig.AvatarUploadCoins }}</span>
-                      {{ else }}
-                        <strong class="text-warning">{{ .AvatarEffectiveCost }} 币</strong>
-                      {{ end }}
-                    </div>
-                  </div>
+              <div class="forum-settings-media-card h-100">
+                <div class="forum-settings-media-preview is-avatar">
+                  <img src="{{ .ProfileUser.AvatarURL }}" alt="{{ .ProfileUser.Username }}" class="forum-settings-media-avatar">
+                  <span class="forum-settings-media-badge">
+                    {{ if eq .AvatarEffectiveCost 0 }}
+                      免费上传
+                    {{ else if lt .AvatarEffectiveCost .SiteConfig.AvatarUploadCoins }}
+                      {{ .AvatarEffectiveCost }} 币 <span class="text-decoration-line-through opacity-75">{{ .SiteConfig.AvatarUploadCoins }}</span>
+                    {{ else }}
+                      上传 {{ .AvatarEffectiveCost }} 币
+                    {{ end }}
+                  </span>
                 </div>
-                <input type="file" id="customAvatarFileInput" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp">
-                <button type="button" id="btnUploadCustomAvatar" data-cost="{{ .AvatarEffectiveCost }}" class="btn btn-sm forum-btn-ghost w-100 mt-auto">上传图片</button>
+                <div class="forum-settings-media-body">
+                  <div>
+                    <div class="forum-settings-media-title">自定义头像</div>
+                    <div class="forum-settings-media-hint">支持 JPG / PNG / GIF / WebP，≤{{ if .UploadConfig.MaxAvatarMB }}{{ .UploadConfig.MaxAvatarMB }}MB{{ else }}2MB{{ end }}</div>
+                  </div>
+                  <input type="file" id="customAvatarFileInput" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp">
+                  <button type="button" id="btnUploadCustomAvatar" data-cost="{{ .AvatarEffectiveCost }}" class="btn btn-sm forum-btn-ghost flex-shrink-0">上传图片</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <div>
-            <label class="form-label small fw-semibold mb-2">默认头像（免费）</label>
+          <div class="forum-settings-gallery-wrap">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="forum-settings-label mb-0">内置头像库</span>
+              <span class="forum-settings-counter">全部免费 · 点击预览</span>
+            </div>
             <div class="row g-2" id="avatarPickerGrid">
               {{ range .DefaultAvatars }}
               <div class="col-4 col-sm-3">
                 <button type="button" class="forum-avatar-pick w-100 {{ if eq .Path $.ProfileUser.AvatarURL }}active{{ end }}" data-avatar="{{ .Path }}">
-                  <span class="forum-avatar-pick-check"><i class="bi bi-check-circle-fill"></i></span>
+                  <span class="forum-avatar-pick-check"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
                   <img src="{{ .Path }}" alt="{{ .Label }}" class="forum-avatar forum-avatar-img mx-auto mb-1">
                   <span class="d-block text-muted text-truncate" style="font-size:11px;">{{ .Label }}</span>
                 </button>
@@ -173,25 +211,31 @@
             </div>
           </div>
 
-          <div class="forum-settings-sec-foot mt-3 justify-content-end">
+          <div class="forum-settings-sec-foot mt-4 justify-content-end">
             <button type="button" id="btnSavePresetAvatar" class="btn btn-sm forum-btn-primary px-4">保存所选头像</button>
           </div>
         </div>
 
         <!-- 分栏 3：等级与成就 -->
-        <div class="p-3 p-md-4 d-none js-settings-pane" data-pane="honor">
-          <div class="p-3 rounded border mb-3" style="background:var(--f-surface-subtle);">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <div class="d-flex align-items-center gap-2">
+        <div class="forum-settings-pane d-none js-settings-pane" data-pane="honor">
+          <header class="forum-settings-pane-head">
+            <h2 class="forum-settings-pane-title">等级与成就</h2>
+            <p class="forum-settings-pane-desc">查看当前社区成长等级与权益，点击已解锁的成就勋章即可佩戴展示。</p>
+          </header>
+
+          <div class="forum-settings-level-card mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
                 {{ template "level_badge.html" .ProfileUser }}
-                <span class="small text-muted">{{ .LevelProgress.Current.PerkSummary }}</span>
+                <span class="small text-secondary">{{ .LevelProgress.Current.PerkSummary }}</span>
               </div>
-              <div class="small forum-num">
-                威望 <strong>{{ .ProfileUser.Reputation }}</strong>
+              <div class="forum-settings-level-rep forum-num">
+                <span class="text-muted small">当前威望</span>
+                <strong>{{ .ProfileUser.Reputation }}</strong>
                 {{ if .LevelProgress.IsMax }}
-                <span class="text-muted ms-1">· 已满级</span>
+                <span class="forum-settings-level-next">已满级</span>
                 {{ else if .LevelProgress.Next }}
-                <span class="text-muted ms-1">· 距 LV{{ .LevelProgress.Next.Level }} 差 {{ .LevelProgress.NeedRep }}</span>
+                <span class="forum-settings-level-next">距 LV{{ .LevelProgress.Next.Level }} 差 {{ .LevelProgress.NeedRep }}</span>
                 {{ end }}
               </div>
             </div>
@@ -201,19 +245,20 @@
           </div>
 
           <div>
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <div class="d-flex align-items-center gap-2">
-                <span class="small fw-semibold">社区成就（{{ .UnlockedAchievementCount }} / {{ len .Achievements }}）</span>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="forum-settings-label mb-0">社区成就</span>
+                <span class="forum-settings-counter forum-num">{{ .UnlockedAchievementCount }} / {{ len .Achievements }}</span>
                 {{ if .ProfileUser.EquippedAchievementDef }}
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small js-equip-achievement" data-code="">取消佩戴</button>
                 {{ else }}
                 <span class="text-muted" style="font-size:12px;">点击已解锁项即可佩戴</span>
                 {{ end }}
               </div>
-              <div class="btn-group btn-group-sm" id="settingsAchFilterGroup" role="group">
-                <button type="button" class="btn forum-btn-ghost active py-0 px-2 js-settings-ach-filter" data-filter="all" style="height:26px;font-size:12px;">全部</button>
-                <button type="button" class="btn forum-btn-ghost py-0 px-2 js-settings-ach-filter" data-filter="unlocked" style="height:26px;font-size:12px;">已解锁</button>
-                <button type="button" class="btn forum-btn-ghost py-0 px-2 js-settings-ach-filter" data-filter="locked" style="height:26px;font-size:12px;">未解锁</button>
+              <div class="forum-settings-seg" id="settingsAchFilterGroup" role="group" aria-label="筛选成就">
+                <button type="button" class="forum-settings-seg-btn active js-settings-ach-filter" data-filter="all">全部</button>
+                <button type="button" class="forum-settings-seg-btn js-settings-ach-filter" data-filter="unlocked">已解锁</button>
+                <button type="button" class="forum-settings-seg-btn js-settings-ach-filter" data-filter="locked">未解锁</button>
               </div>
             </div>
 
@@ -250,24 +295,40 @@
         </div>
 
         <!-- 分栏 4：登录密码 -->
-        <div class="p-3 p-md-4 d-none js-settings-pane" data-pane="security">
-          <form id="changePasswordForm">
+        <div class="forum-settings-pane d-none js-settings-pane" data-pane="security">
+          <header class="forum-settings-pane-head">
+            <h2 class="forum-settings-pane-title">登录密码</h2>
+            <p class="forum-settings-pane-desc">定期更换高强度密码有助于保护账号安全，建议使用字母、数字与符号组合。</p>
+          </header>
+
+          <form id="changePasswordForm" class="forum-settings-pwd-form">
             <div class="mb-3">
-              <label for="oldPwdInput" class="form-label small fw-medium mb-1">当前密码</label>
-              <input type="password" id="oldPwdInput" class="form-control form-control-sm" autocomplete="current-password" style="max-width:360px;" required>
-            </div>
-            <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                <label for="newPwdInput" class="form-label small fw-medium mb-1">新密码（至少 6 位）</label>
-                <input type="password" id="newPwdInput" class="form-control form-control-sm" autocomplete="new-password" minlength="6" required>
-              </div>
-              <div class="col-md-6">
-                <label for="confirmPwdInput" class="form-label small fw-medium mb-1">确认新密码</label>
-                <input type="password" id="confirmPwdInput" class="form-control form-control-sm" autocomplete="new-password" minlength="6" required>
+              <label for="oldPwdInput" class="forum-settings-label mb-2">当前密码</label>
+              <div class="forum-settings-pwd-wrap">
+                <input type="password" id="oldPwdInput" class="form-control forum-settings-input" autocomplete="current-password" placeholder="请输入当前登录密码" required>
+                <button type="button" class="forum-settings-pwd-eye js-toggle-pwd" data-target="oldPwdInput" aria-label="显示密码"><i class="bi bi-eye" aria-hidden="true"></i></button>
               </div>
             </div>
-            <div class="forum-settings-sec-foot justify-content-end">
-              <button type="submit" class="btn btn-sm forum-btn-primary px-4">修改密码</button>
+
+            <div class="mb-3">
+              <label for="newPwdInput" class="forum-settings-label mb-2">新密码</label>
+              <div class="forum-settings-pwd-wrap">
+                <input type="password" id="newPwdInput" class="form-control forum-settings-input" autocomplete="new-password" minlength="6" placeholder="至少 6 位字符" required>
+                <button type="button" class="forum-settings-pwd-eye js-toggle-pwd" data-target="newPwdInput" aria-label="显示密码"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label for="confirmPwdInput" class="forum-settings-label mb-2">确认新密码</label>
+              <div class="forum-settings-pwd-wrap">
+                <input type="password" id="confirmPwdInput" class="form-control forum-settings-input" autocomplete="new-password" minlength="6" placeholder="再次输入新密码" required>
+                <button type="button" class="forum-settings-pwd-eye js-toggle-pwd" data-target="confirmPwdInput" aria-label="显示密码"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </div>
+            </div>
+
+            <div class="forum-settings-sec-foot justify-content-between">
+              <span class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>修改成功后当前会话保持有效</span>
+              <button type="submit" class="btn btn-sm forum-btn-primary px-4">更新密码</button>
             </div>
           </form>
         </div>

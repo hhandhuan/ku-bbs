@@ -338,7 +338,7 @@
 
                   <div class="forum-reply-actions-secondary">
                     {{ if and $.IsAuthor (ne .UserID $.Thread.UserID) (not $.Thread.BountyPaid) (not $.Thread.AcceptedReplyID) }}
-                    <button type="button" class="forum-reply-btn forum-reply-accept-quick js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}" title="{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳此楼为最佳答案{{ end }}">
+                    <button type="button" class="forum-reply-btn forum-reply-accept-quick js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}" data-bounty="{{ $.Thread.BountyCoins }}" title="{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳此楼为最佳答案{{ end }}">
                       <i class="bi bi-check2-circle" aria-hidden="true"></i>
                       <span>采纳</span>
                     </button>
@@ -353,7 +353,7 @@
                           {{ if $.Thread.IsAcceptedReply .ID }}
                           <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="0"><i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>取消采纳</button></li>
                           {{ else }}
-                          <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳为最佳答案{{ end }}</button></li>
+                          <li><button type="button" class="dropdown-item text-success js-accept-answer" data-thread-id="{{ $.Thread.ID }}" data-reply-id="{{ .ID }}" data-bounty="{{ $.Thread.BountyCoins }}"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ if gt $.Thread.BountyCoins 0 }}采纳并发放 {{ $.Thread.BountyCoins }} 酷币{{ else }}采纳为最佳答案{{ end }}</button></li>
                           {{ end }}
                           <li><hr class="dropdown-divider my-1"></li>
                         {{ end }}

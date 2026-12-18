@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -17,7 +19,7 @@ type CoinService struct {
 	siteSvc *SiteService
 }
 
-// NewCoinService 创建并返回酷币、签到与商城服务实例。
+// NewCoinService 创建并返回酷币与签到服务实例。
 func NewCoinService(db *gorm.DB, rdb *redis.Client, siteSvc *SiteService) *CoinService {
 	return &CoinService{db: db, rdb: rdb, siteSvc: siteSvc}
 }
@@ -27,56 +29,85 @@ func checkinBitmapKeyFor(t time.Time) string {
 	return "kubbs:checkin:" + t.Format("20060102")
 }
 
-// calcCheckinStreak 通过逐日检查 Redis 签到 Bitmap 计算用户的连续签到天数。
-func (s *CoinService) calcCheckinStreak(ctx context.Context, userID uint64, includeToday bool) int {
-	if userID == 0 {
-		return 0
+// 连签天数按日期滚动保存，历史 Bitmap 到期不影响后续累计。
+// 上线过渡期没有累计值时，用仍保留的 Bitmap 补算。
+func (s *CoinService) checkinStreak(ctx context.Context, userID uint64, day time.Time) (int, error) {
+	key := checkinBitmapKeyFor(day)
+	n, err := s.rdb.HGet(ctx, key+":streak", strconv.FormatUint(userID, 10)).Int()
+	if !errors.Is(err, redis.Nil) {
+		return n, err
 	}
-	streak := 0
-	now := time.Now()
-	startOffset := 0
-	if !includeToday {
-		startOffset = 1
-	}
-	for d := startOffset; d < 365; d++ {
-		key := checkinBitmapKeyFor(now.AddDate(0, 0, -d))
-		bit, err := s.rdb.GetBit(ctx, key, int64(userID)).Result()
-		if err != nil || bit == 0 {
+	for d := 0; d <= int(CheckinBitmapRetention/(24*time.Hour)); d++ {
+		bit, err := s.rdb.GetBit(ctx, checkinBitmapKeyFor(day.AddDate(0, 0, -d)), int64(userID)).Result()
+		if err != nil {
+			return 0, err
+		}
+		if bit == 0 {
 			break
 		}
-		streak++
+		n++
 	}
-	return streak
+	return n, nil
 }
 
 // CheckinStatus 查询用户今日签到状态、全站今日签到总人数以及用户连续签到天数。
 func (s *CoinService) CheckinStatus(ctx context.Context, userID uint64) (bool, int64, int) {
-	key := checkinBitmapKeyFor(time.Now())
+	now := time.Now()
+	key := checkinBitmapKeyFor(now)
 	count, _ := s.rdb.BitCount(ctx, key, nil).Result()
 	if userID == 0 {
 		return false, count, 0
 	}
 	bit, _ := s.rdb.GetBit(ctx, key, int64(userID)).Result()
 	checkedIn := bit == 1
-	streak := s.calcCheckinStreak(ctx, userID, checkedIn)
+	if !checkedIn {
+		now = now.AddDate(0, 0, -1)
+	}
+	streak, err := s.checkinStreak(ctx, userID, now)
+	if err != nil {
+		return checkedIn, count, 0
+	}
 	return checkedIn, count, streak
 }
 
 // CheckIn 处理用户每日签到，通过 Redis Bitmap 防重，在事务中发放酷币、连签奖励与威望。
 func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, int, int, error) {
-	key := checkinBitmapKeyFor(time.Now())
+	now := time.Now()
+	key := checkinBitmapKeyFor(now)
+	previous, err := s.checkinStreak(ctx, userID, now.AddDate(0, 0, -1))
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+	streak := previous + 1
 	prev, err := s.rdb.SetBit(ctx, key, int64(userID), 1).Result()
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
-	// 保留足够长的过期窗口，确保连续签到天数计算准确
-	_ = s.rdb.Expire(ctx, key, CheckinBitmapRetention).Err()
 	if prev == 1 {
 		return 0, 0, 0, 0, fmt.Errorf("%w: 今日已经签到过了", ErrConflict)
 	}
 
+	field := strconv.FormatUint(userID, 10)
+	rollback := func(cause error) error {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		_, err := s.rdb.TxPipelined(cleanup, func(p redis.Pipeliner) error {
+			p.SetBit(cleanup, key, int64(userID), 0)
+			p.HDel(cleanup, key+":streak", field)
+			return nil
+		})
+		return errors.Join(cause, err)
+	}
+	_, err = s.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
+		p.Expire(ctx, key, CheckinBitmapRetention)
+		p.HSet(ctx, key+":streak", field, streak)
+		p.Expire(ctx, key+":streak", 72*time.Hour)
+		return nil
+	})
+	if err != nil {
+		return 0, 0, 0, 0, rollback(err)
+	}
 	cfg := s.siteSvc.GetConfig(ctx)
-	streak := s.calcCheckinStreak(ctx, userID, true)
 	bonus := 0
 	if streak > 0 && streak%7 == 0 && cfg.Streak7Bonus > 0 {
 		bonus = cfg.Streak7Bonus
@@ -84,7 +115,6 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 
 	var balance uint
 	var leveledUp bool
-	now := time.Now()
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var u model.User
 		if err := tx.Select("coins, reputation").First(&u, userID).Error; err != nil {
@@ -116,8 +146,7 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 		return txErr
 	})
 	if err != nil {
-		_ = s.rdb.SetBit(ctx, key, int64(userID), 0).Err()
-		return 0, 0, 0, 0, err
+		return 0, 0, 0, 0, rollback(err)
 	}
 	if leveledUp {
 		invalidateUnreadCache(ctx, s.rdb, userID)
@@ -127,19 +156,22 @@ func (s *CoinService) CheckIn(ctx context.Context, userID uint64) (int64, uint, 
 }
 
 // UnlockThreadContent 校验主题付费隐藏块价格后，在事务中扣除购买者酷币、记录解锁凭据并全额转入作者账户。
-func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID uint64) (uint, uint, error) {
+func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID uint64, confirmedPrice uint) (uint, uint, error) {
 	now := time.Now()
 	var balance, price uint
 	var authorID uint64
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var t model.Thread
-		if err := tx.Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
-			return ErrNotFound
+		t, err := lockVisibleThread(tx, threadID)
+		if err != nil {
+			return err
 		}
 		price = ExtractThreadUnlockPrice(t.ContentMD)
 		if price == 0 {
 			return fmt.Errorf("%w: 该主题不含需酷币解锁的隐藏内容", ErrInvalidInput)
+		}
+		if price != confirmedPrice {
+			return fmt.Errorf("%w: 解锁价格已变更为 %d 酷币，未扣款，请刷新页面后重新确认", ErrConflict, price)
 		}
 		if t.UserID == buyerID {
 			return fmt.Errorf("%w: 作者本人可直接查看，无需重复解锁", ErrInvalidInput)
@@ -164,7 +196,6 @@ func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID
 			return err
 		}
 
-		var err error
 		balance, err = adjustCoinsTx(tx, buyerID, -int(price), "unlock_out", &t.ID, fmt.Sprintf("解锁主题《%s》隐藏内容", t.Title), now)
 		if err != nil {
 			return err
@@ -201,16 +232,15 @@ func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, 
 	var receiverID uint64
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var t model.Thread
-		if err := tx.Where("id = ? AND deleted_at IS NULL", threadID).First(&t).Error; err != nil {
-			return ErrNotFound
+		t, err := lockVisibleThread(tx, threadID)
+		if err != nil {
+			return err
 		}
 		if t.UserID == senderID {
 			return fmt.Errorf("%w: 不能给自己发布的主题打赏", ErrInvalidInput)
 		}
 		receiverID = t.UserID
 
-		var err error
 		balance, err = adjustCoinsTx(tx, senderID, -amount, "tip_out", &t.ID, fmt.Sprintf("打赏主题《%s》", t.Title), now)
 		if err != nil {
 			return err
@@ -254,16 +284,14 @@ func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, am
 	var receiverID uint64
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var r model.Reply
-		if err := tx.Where("id = ? AND deleted_at IS NULL", replyID).First(&r).Error; err != nil {
-			return ErrNotFound
+		r, err := lockVisibleReply(tx, replyID)
+		if err != nil {
+			return err
 		}
 		if r.UserID == senderID {
 			return fmt.Errorf("%w: 不能给自己打赏", ErrInvalidInput)
 		}
 		receiverID = r.UserID
-
-		var err error
 		balance, err = adjustCoinsTx(tx, senderID, -amount, "tip_out", &r.ID, fmt.Sprintf("打赏 #%d 楼回复", r.FloorNum), now)
 		if err != nil {
 			return err

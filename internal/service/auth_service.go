@@ -36,7 +36,7 @@ func NewAuthService(db *gorm.DB, rdb *redis.Client, ttlHours int, siteSvc *SiteS
 	}
 }
 
-// Register 校验注册配置与邀请码，在事务中创建新用户、发放初始酷币并建立登录会话。
+// Register 校验注册配置和用户信息，在事务中创建新用户、发放初始酷币并建立登录会话。
 func (s *AuthService) Register(ctx context.Context, username, email, password string) (*model.User, string, error) {
 	username = strings.TrimSpace(username)
 	email = strings.TrimSpace(strings.ToLower(email))
@@ -213,13 +213,17 @@ func (s *AuthService) UpdateProfile(ctx context.Context, userID uint64, bio, sig
 				break
 			}
 		}
-		if !valid && strings.HasPrefix(avatar, "/static/uploads/") {
-			valid = true
+		if valid {
+			updates["avatar"] = avatar
+		} else {
+			var current model.User
+			if err := s.db.WithContext(ctx).Select("avatar").First(&current, userID).Error; err != nil {
+				return err
+			}
+			if avatar != current.Avatar || !strings.HasPrefix(avatar, "/static/uploads/") {
+				return fmt.Errorf("%w: 自定义头像请通过上传入口更换", ErrInvalidInput)
+			}
 		}
-		if !valid {
-			return fmt.Errorf("%w: 无效的头像地址", ErrInvalidInput)
-		}
-		updates["avatar"] = avatar
 	}
 	return s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", userID).Updates(updates).Error
 }

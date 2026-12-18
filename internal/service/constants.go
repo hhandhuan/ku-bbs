@@ -6,14 +6,14 @@ const (
 	// 各类 Redis 缓存与去重窗口默认有效期（TTL）
 	CaptchaTTL             = 5 * time.Minute     // 图形验证码单次挑战有效期
 	StatsCacheTTL          = 3 * time.Minute     // 社区统计概览缓存时长
-	HotThreadsCacheTTL     = 3 * time.Minute     // 本周热议主题列表缓存时长
+	HotThreadsCacheTTL     = 3 * time.Minute     // 全站热议主题列表缓存时长
 	HotTagsCacheTTL        = 5 * time.Minute     // 热门标签列表缓存时长
 	SiteConfigCacheTTL     = 10 * time.Minute    // 站点运行配置缓存时长
 	FriendLinksCacheTTL    = 10 * time.Minute    // 友情链接列表缓存时长
 	PostTemplatesCacheTTL  = 10 * time.Minute    // 发帖模板列表缓存时长
 	ActiveAdsCacheTTL      = 10 * time.Minute    // 启用广告位缓存时长
 	UserPermsCacheTTL      = 10 * time.Minute    // 用户 RBAC 权限集合缓存时长
-	WeeklyTop3CacheTTL     = 10 * time.Minute    // 本周活跃前 3 名榜单缓存时长
+	WeeklyTop3CacheTTL     = 10 * time.Minute    // 近 7 天活跃前 3 名榜单缓存时长
 	UnreadCountCacheTTL    = time.Hour           // 用户未读通知数缓存时长
 	DailyRepCounterTTL     = 36 * time.Hour      // 每日威望获取上限计数键保留时长
 	CheckinBitmapRetention = 45 * 24 * time.Hour // 签到记录保留时长（用于连续签到计算）

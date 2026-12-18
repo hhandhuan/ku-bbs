@@ -1,12 +1,13 @@
 {{ define "content" }}
-<div class="container forum-container py-5 text-center">
-  <div class="forum-card forum-error-card p-4 p-md-5 mx-auto">
+<div class="container forum-container py-5">
+  <div class="forum-card forum-error-card mx-auto text-center">
+    <span class="forum-error-pill font-monospace">HTTP {{ .StatusCode }}</span>
     <div class="forum-error-code forum-num">{{ .StatusCode }}</div>
-    <h1 class="h5 fw-bold mb-2">{{ .ErrorHeading }}</h1>
-    <p class="text-muted small mb-4 lh-base">{{ .ErrorMessage }}</p>
+    <h1 class="forum-error-title">{{ .ErrorHeading }}</h1>
+    <p class="forum-error-desc">{{ .ErrorMessage }}</p>
     <div class="d-flex justify-content-center gap-2 flex-wrap">
-      <a href="/" class="btn btn-sm forum-btn-primary px-3"><i class="bi bi-house-door me-1"></i>返回社区首页</a>
-      <button type="button" class="btn btn-sm forum-btn-ghost px-3" onclick="if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { history.back(); } else { location.href = '/'; }"><i class="bi bi-arrow-left me-1"></i>返回上一页</button>
+      <a href="/" class="btn btn-sm forum-btn-primary px-4"><i class="bi bi-house-door me-1" aria-hidden="true"></i>返回社区首页</a>
+      <button type="button" class="btn btn-sm forum-btn-ghost px-3" onclick="if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { history.back(); } else { location.href = '/'; }"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>返回上一页</button>
     </div>
   </div>
 </div>

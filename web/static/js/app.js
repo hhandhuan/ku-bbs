@@ -208,13 +208,12 @@
   // 每日签到（含连签天数与满 7 天额外奖励）
   document.getElementById("btnCheckin")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
-    const reward = Number(btn.dataset.reward || 5);
     withPending(btn, async () => {
       try {
         const data = await apiFetch("/api/v1/checkin", "POST");
         btn.dataset.keepDisabled = "1";
         btn.disabled = true;
-        btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+${reward} 酷币)`;
+        btn.innerHTML = `<i class="bi bi-check2-circle text-success me-1"></i> 今日已签到`;
         const hint = document.getElementById("checkinHint");
         if (hint) {
           const streakPart = data.streak ? ` · 连签 <strong class="forum-num">${data.streak}</strong> 天` : "";
@@ -226,9 +225,9 @@
           dots.forEach((dot, idx) => dot.classList.toggle("is-on", idx < activeCount));
         }
         if (data.bonus > 0) {
-          showToast(`连续签到 ${data.streak} 天！获得 +${reward} 酷币及额外连签奖励 +${data.bonus} 酷币`, "success");
+          showToast(`连续签到 ${data.streak} 天！额外奖励 ${data.bonus} 酷币，当前余额 ${data.balance} 酷币`, "success");
         } else {
-          showToast(`签到成功！已连签 ${data.streak || 1} 天，获得 +${reward} 酷币`, "success");
+          showToast(`签到成功！已连签 ${data.streak || 1} 天，当前余额 ${data.balance} 酷币`, "success");
         }
       } catch {}
     });
@@ -372,7 +371,7 @@
     const unlockBtn = e.target.closest(".js-unlock-thread");
     if (unlockBtn) {
       const threadId = unlockBtn.dataset.threadId;
-      const coins = Number(unlockBtn.dataset.coins || 10);
+      const coins = Number(unlockBtn.dataset.coins);
       const ok = await showConfirmModal({
         title: "解锁隐藏内容",
         message: `确认支付 ${coins} 酷币解锁本帖隐藏内容吗？支付的酷币将全额转入作者账户。`,
@@ -382,7 +381,7 @@
       if (!ok) return;
       unlockBtn.disabled = true;
       try {
-        const data = await apiFetch(`/api/v1/threads/${threadId}/unlock`, "POST");
+        const data = await apiFetch(`/api/v1/threads/${threadId}/unlock`, "POST", { price: coins });
         flashTip(`解锁成功！已扣除 ${data.spent} 酷币，剩余 ${data.balance} 酷币`, "success");
         window.location.reload();
       } catch {
@@ -855,18 +854,6 @@
     });
   })();
 
-  document.addEventListener("click", (e) => {
-    const chip = e.target.closest(".js-copy-invite");
-    if (!chip) return;
-    const code = chip.dataset.code || "";
-    if (!code) return;
-    navigator.clipboard?.writeText(code).then(() => {
-      showToast(`邀请码已复制：${code}`, "success");
-    }).catch(() => {
-      showToast("复制失败，请手动复制", "error");
-    });
-  });
-
   // 账号设置页：头像选择、资料保存与实时名片同步
   document.querySelectorAll("#avatarPickerGrid .forum-avatar-pick").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1158,10 +1145,10 @@
     const btn = e.currentTarget;
     withPending(btn, async () => {
       try {
-        await apiFetch("/api/v1/notifications/read-all", "POST");
+        const data = await apiFetch("/api/v1/notifications/read-all", "POST");
         document.querySelectorAll(".forum-notify-item.unread").forEach((item) => item.classList.remove("unread"));
         document.querySelectorAll(".js-unread-badge, .js-mark-one-read").forEach((el) => el.remove());
-        syncUnreadBadges(0);
+        syncUnreadBadges(data.unread_count);
         showToast("所有通知已标记已读", "success");
       } catch {}
     });
@@ -2523,12 +2510,14 @@
     if (acceptBtn) {
       if (acceptBtn.disabled || acceptBtn.dataset.pending === "1") return;
       const replyID = Number(acceptBtn.dataset.replyId || 0);
+      const bounty = Number(acceptBtn.dataset.bounty || 0);
       const ok = await showConfirmModal({
         title: replyID > 0 ? "采纳为最佳答案" : "取消最佳答案",
-        message:
-          replyID > 0
-            ? "确定要将该楼层采纳为最佳答案吗？该楼层将在回复列表中标记为最佳答案，并向答主发放系统奖励。"
-            : "确定要取消当前的最佳答案标记吗？",
+        message: replyID === 0
+          ? "确定要取消当前的最佳答案标记吗？"
+          : bounty > 0
+            ? `确定采纳这条回复吗？采纳后将立即向答主发放 ${bounty} 酷币，无法撤销。`
+            : "确定将这条回复采纳为最佳答案吗？",
         confirmText: replyID > 0 ? "确认采纳" : "确认取消",
         danger: false,
       });
@@ -3313,13 +3302,13 @@
       if (readAllBtn.disabled) return;
       readAllBtn.disabled = true;
       try {
-        await apiFetch("/api/v1/notifications/read-all", "POST");
+        const data = await apiFetch("/api/v1/notifications/read-all", "POST");
         recentRequest?.abort();
         recentRequest = null;
         listEl.querySelectorAll(".forum-notif-menu-item").forEach((el) => el.classList.add("is-read"));
         document.querySelectorAll(".forum-notify-item.unread").forEach((el) => el.classList.remove("unread"));
         document.querySelectorAll(".js-unread-badge, .js-mark-one-read").forEach((el) => el.remove());
-        syncUnreadBadges(0);
+        syncUnreadBadges(data.unread_count);
         if (!hasLoadedOnce) loadRecent();
       } catch (_) {
       } finally {

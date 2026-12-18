@@ -81,6 +81,16 @@ func TestExecuteEditorAndCleanPages(t *testing.T) {
 		mustHave []string
 	}{
 		{
+			name: "notification_pages", tmpl: "front/notifications.html",
+			extra:    map[string]any{"ActiveTab": "system", "UnreadDMCount": 2, "Page": 2, "HasNext": true},
+			mustHave: []string{"tab=system&page=1", "tab=system&page=3"},
+		},
+		{
+			name: "message_history", tmpl: "front/notifications.html",
+			extra:    map[string]any{"ActiveTab": "messages", "UnreadDMCount": 2, "ActivePeer": user, "Conversations": []service.ConversationSummary{{Peer: *user, UnreadCount: 2}}, "Page": 2, "HasNext": true, "History": 2, "HasOlder": true},
+			mustHave: []string{"history=3", "history=1", "返回最新消息并回复", "下一页"},
+		},
+		{
 			name: "new_post_create",
 			tmpl: "front/new_post.html",
 			extra: map[string]any{

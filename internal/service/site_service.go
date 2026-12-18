@@ -612,7 +612,7 @@ func (s *SiteService) SaveSiteSettings(ctx context.Context, operator *model.User
 	return s.saveConfig(ctx, operator, cur, true, ip)
 }
 
-// SaveSecuritySettings 更新注册开关、邀请码策略、人机验证码引擎及敏感词风控配置。
+// SaveSecuritySettings 更新注册开关、人机验证码引擎及敏感词风控配置。
 func (s *SiteService) SaveSecuritySettings(ctx context.Context, operator *model.User, in SecuritySettingsInput, ip string) error {
 	cur := s.GetConfig(ctx)
 	cur.AllowRegister = in.AllowRegister

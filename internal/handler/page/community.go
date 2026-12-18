@@ -37,41 +37,67 @@ func (h *Handler) Notifications(c *gin.Context) {
 	tab := c.DefaultQuery("tab", "all")
 	toUsername := strings.TrimSpace(c.Query("to"))
 
+	pageNumber := func(name string) int {
+		n, err := strconv.Atoi(c.Query(name))
+		if err != nil || n < 1 || n > 1000000 {
+			return 1
+		}
+		return n
+	}
+	page, history := pageNumber("page"), pageNumber("history")
+	failed := func(err error) bool {
+		if err == nil {
+			return false
+		}
+		c.Error(err)
+		h.RenderError(c, http.StatusInternalServerError, "消息加载失败", "请稍后重试")
+		return true
+	}
 	var convs []service.ConversationSummary
 	var activePeer *model.User
 	var messages []model.DirectMessage
-
+	var notifications []service.NotificationView
+	var more, older bool
+	var err error
 	if tab == "messages" {
-		convs = h.socialSvc.ListConversations(ctx, user.ID)
-		if toUsername != "" {
-			if p, err := h.authSvc.GetUserByUsername(ctx, toUsername); err == nil {
-				activePeer = p
-			}
+		convs, more, err = h.socialSvc.ListConversations(ctx, user.ID, page)
+		if failed(err) {
+			return
 		}
-		if activePeer == nil && len(convs) > 0 {
-			p := convs[0].Peer
-			activePeer = &p
+		if toUsername != "" {
+			activePeer, err = h.authSvc.GetUserByUsername(ctx, toUsername)
+			if err != nil {
+				h.RenderError(c, http.StatusNotFound, "用户不存在", "请重新选择会话")
+				return
+			}
+		} else if len(convs) > 0 {
+			activePeer = &convs[0].Peer
 		}
 		if activePeer != nil {
-			messages = h.socialSvc.ListMessagesWithPeer(ctx, user.ID, activePeer.ID)
-			if len(messages) > 0 {
-				h.socialSvc.MarkConversationRead(ctx, user.ID, activePeer.ID, messages[len(messages)-1].ID)
-				convs = h.socialSvc.ListConversations(ctx, user.ID)
+			messages, older, err = h.socialSvc.ListMessagesWithPeer(ctx, user.ID, activePeer.ID, history)
+			if failed(err) || failed(h.socialSvc.MarkConversationRead(ctx, user.ID, activePeer.ID, messages)) {
+				return
 			}
 		}
+		if failed(h.socialSvc.FillConversationUnread(ctx, user.ID, convs)) {
+			return
+		}
+	} else {
+		if tab != "reply" && tab != "system" {
+			tab = "all"
+		}
+		notifications, more, err = h.socialSvc.ListNotifications(ctx, user.ID, tab, page, 50)
+		if failed(err) {
+			return
+		}
 	}
-
 	data := h.BaseData(c, "消息与私信中心", "notifications")
 	data["ActiveTab"] = tab
 	data["UnreadDMCount"] = h.socialSvc.UnreadDMCount(ctx, user.ID)
-
-	if tab == "messages" {
-		data["Conversations"] = convs
-		data["ActivePeer"] = activePeer
-		data["Messages"] = messages
-	} else {
-		data["Notifications"] = h.socialSvc.ListNotifications(ctx, user.ID, tab)
-	}
+	data["Conversations"], data["ActivePeer"], data["Messages"] = convs, activePeer, messages
+	data["Notifications"] = notifications
+	data["Page"], data["HasNext"] = page, more
+	data["History"], data["HasOlder"] = history, older
 	c.HTML(http.StatusOK, "front/notifications.html", data)
 }
 

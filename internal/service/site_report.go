@@ -28,39 +28,35 @@ func (s *SiteService) CreateReport(ctx context.Context, reporterID uint64, targe
 		detail = string([]rune(detail)[:model.MaxReportDetailRunes])
 	}
 
-	// 校验被举报目标是否存在
-	if targetType == "thread" {
-		var cnt int64
-		_ = s.db.WithContext(ctx).Model(&model.Thread{}).Where("id = ? AND deleted_at IS NULL", targetID).Count(&cnt).Error
-		if cnt == 0 {
-			return ErrNotFound
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if targetType == "thread" {
+			if _, err := lockVisibleThread(tx.Select("id"), targetID); err != nil {
+				return err
+			}
+		} else if _, err := lockVisibleReply(tx.Select("replies.id"), targetID); err != nil {
+			return err
 		}
-	} else {
-		var cnt int64
-		_ = s.db.WithContext(ctx).Model(&model.Reply{}).Where("id = ? AND deleted_at IS NULL", targetID).Count(&cnt).Error
-		if cnt == 0 {
-			return ErrNotFound
+		// 防止同一用户对同一目标重复提交待处理举报
+		var dup int64
+		if err := tx.Model(&model.Report{}).
+			Where("reporter_id = ? AND target_type = ? AND target_id = ? AND status = 0", reporterID, targetType, targetID).
+			Count(&dup).Error; err != nil {
+			return err
 		}
-	}
+		if dup > 0 {
+			return fmt.Errorf("%w: 你已举报过该内容，请耐心等待版主处理", ErrConflict)
+		}
 
-	// 防止同一用户对同一目标重复提交待处理举报
-	var dup int64
-	_ = s.db.WithContext(ctx).Model(&model.Report{}).
-		Where("reporter_id = ? AND target_type = ? AND target_id = ? AND status = 0", reporterID, targetType, targetID).
-		Count(&dup).Error
-	if dup > 0 {
-		return fmt.Errorf("%w: 你已举报过该内容，请耐心等待版主处理", ErrConflict)
-	}
-
-	return s.db.WithContext(ctx).Create(&model.Report{
-		ReporterID: reporterID,
-		TargetType: targetType,
-		TargetID:   targetID,
-		Reason:     reason,
-		Detail:     detail,
-		Status:     0,
-		CreatedAt:  time.Now(),
-	}).Error
+		return tx.Create(&model.Report{
+			ReporterID: reporterID,
+			TargetType: targetType,
+			TargetID:   targetID,
+			Reason:     reason,
+			Detail:     detail,
+			Status:     0,
+			CreatedAt:  time.Now(),
+		}).Error
+	})
 }
 
 // PendingReportCount 统计当前待处理的内容举报数量。

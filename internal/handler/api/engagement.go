@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -35,7 +36,14 @@ func (h *Handler) UnlockThreadContent(c *gin.Context) {
 		handler.JSONErr(c, service.ErrInvalidInput)
 		return
 	}
-	balance, spent, err := h.coinSvc.UnlockThreadContent(c.Request.Context(), user.ID, id)
+	var req struct {
+		Price uint `json:"price" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, fmt.Errorf("%w: 请刷新页面后重新确认解锁价格", service.ErrInvalidInput))
+		return
+	}
+	balance, spent, err := h.coinSvc.UnlockThreadContent(c.Request.Context(), user.ID, id, req.Price)
 	if err != nil {
 		handler.JSONErr(c, err)
 		return
@@ -43,7 +51,7 @@ func (h *Handler) UnlockThreadContent(c *gin.Context) {
 	handler.JSONOk(c, gin.H{"balance": balance, "spent": spent})
 }
 
-// TipThread 处理使用金币打赏主题的 JSON API 请求。
+// TipThread 处理使用酷币打赏主题的 JSON API 请求。
 func (h *Handler) TipThread(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
@@ -88,5 +96,3 @@ func (h *Handler) TipReply(c *gin.Context) {
 	}
 	handler.JSONOk(c, gin.H{"tips_total": totalTips, "balance": balance})
 }
-
-

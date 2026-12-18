@@ -1,64 +1,54 @@
 {{ define "content" }}
 <div class="container forum-container py-3 py-md-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h5 fw-bold mb-0">酷币明细</h1>
+    <div>
+      <h1 class="h5 fw-bold mb-0">酷币账本</h1>
+    </div>
     <div class="d-flex align-items-center gap-2">
-      <a href="/profile" class="btn btn-sm forum-btn-ghost">返回主页</a>
+      <a href="/profile" class="btn btn-sm forum-btn-ghost"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>返回主页</a>
     </div>
   </div>
 
-  <!-- 酷币资产概览 4 卡片 -->
-  <div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3">
-      <div class="forum-card p-3 h-100 forum-coin-kpi">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small text-muted">当前可用余额</span>
-          <span class="forum-coin-kpi-icon kpi-gold"><i class="bi bi-wallet2"></i></span>
+  <!-- 资产抬头卡：左侧主余额 + 右侧三项明细 -->
+  <section class="forum-card forum-coin-hero overflow-hidden mb-3 mb-lg-4">
+    <div class="forum-coin-hero-grid">
+      <div class="forum-coin-balance-block">
+        <div class="forum-coin-balance-kicker">
+          <i class="bi bi-wallet2" aria-hidden="true"></i> 当前可用余额
         </div>
-        <div class="fs-4 fw-bold font-monospace text-warning">{{ .CurrentUser.Coins }}</div>
-        <div class="text-muted" style="font-size:11.5px;">可用于商城兑换与帖子打赏</div>
+        <div class="forum-coin-balance-val font-monospace">{{ .CurrentUser.Coins }}</div>
+        <div class="forum-coin-balance-hint">可用于主题打赏、悬赏采纳与自定义个人形象</div>
+      </div>
+
+      <div class="forum-coin-metrics">
+        <div class="forum-coin-metric">
+          <span class="forum-coin-metric-lbl">累计获得</span>
+          <span class="forum-coin-metric-val font-monospace forum-coin-plus">+{{ .Summary.TotalIncome }}</span>
+          <span class="forum-coin-metric-sub">本月 <strong class="font-monospace">+{{ .Summary.MonthIncome }}</strong></span>
+        </div>
+        <div class="forum-coin-metric">
+          <span class="forum-coin-metric-lbl">累计消耗</span>
+          <span class="forum-coin-metric-val font-monospace forum-coin-minus">-{{ .Summary.TotalExpense }}</span>
+          <span class="forum-coin-metric-sub">本月 <strong class="font-monospace">-{{ .Summary.MonthExpense }}</strong></span>
+        </div>
+        <div class="forum-coin-metric">
+          <span class="forum-coin-metric-lbl">流水笔数</span>
+          <span class="forum-coin-metric-val font-monospace">{{ .Summary.TotalCount }}</span>
+          <span class="forum-coin-metric-sub">当前筛选 <strong class="font-monospace">{{ .TotalLogs }}</strong> 条</span>
+        </div>
       </div>
     </div>
-    <div class="col-6 col-lg-3">
-      <div class="forum-card p-3 h-100 forum-coin-kpi">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small text-muted">累计获得</span>
-          <span class="forum-coin-kpi-icon kpi-in"><i class="bi bi-arrow-down-left"></i></span>
-        </div>
-        <div class="fs-4 fw-bold font-monospace forum-coin-plus">+{{ .Summary.TotalIncome }}</div>
-        <div class="text-muted" style="font-size:11.5px;">本月获得 <strong class="font-monospace">+{{ .Summary.MonthIncome }}</strong> 酷币</div>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="forum-card p-3 h-100 forum-coin-kpi">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small text-muted">累计消耗</span>
-          <span class="forum-coin-kpi-icon kpi-out"><i class="bi bi-arrow-up-right"></i></span>
-        </div>
-        <div class="fs-4 fw-bold font-monospace forum-coin-minus">-{{ .Summary.TotalExpense }}</div>
-        <div class="text-muted" style="font-size:11.5px;">本月消耗 <strong class="font-monospace">-{{ .Summary.MonthExpense }}</strong> 酷币</div>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="forum-card p-3 h-100 forum-coin-kpi">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small text-muted">流水笔数</span>
-          <span class="forum-coin-kpi-icon kpi-count"><i class="bi bi-receipt"></i></span>
-        </div>
-        <div class="fs-4 fw-bold font-monospace">{{ .Summary.TotalCount }}</div>
-        <div class="text-muted" style="font-size:11.5px;">当前筛选共 <strong class="font-monospace">{{ .TotalLogs }}</strong> 条</div>
-      </div>
-    </div>
-  </div>
+  </section>
 
   <!-- 流水明细卡片 -->
-  <section class="forum-card" id="coinLedger">
-    <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <ul class="nav forum-tabs">
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "all" }}active{{ end }}" href="/coins?flow=all#coinLedger">全部流水</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "income" }}active{{ end }}" href="/coins?flow=income#coinLedger">收入记录</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .Flow "expense" }}active{{ end }}" href="/coins?flow=expense#coinLedger">支出记录</a></li>
-      </ul>
+  <section class="forum-card overflow-hidden" id="coinLedger">
+    <div class="forum-coin-ledger-head">
+      <span class="fw-semibold small">收支明细</span>
+      <div class="forum-settings-seg" role="tablist" aria-label="流水筛选">
+        <a class="forum-settings-seg-btn text-decoration-none {{ if eq .Flow "all" }}active{{ end }}" href="/coins?flow=all#coinLedger">全部流水</a>
+        <a class="forum-settings-seg-btn text-decoration-none {{ if eq .Flow "income" }}active{{ end }}" href="/coins?flow=income#coinLedger">收入记录</a>
+        <a class="forum-settings-seg-btn text-decoration-none {{ if eq .Flow "expense" }}active{{ end }}" href="/coins?flow=expense#coinLedger">支出记录</a>
+      </div>
     </div>
 
     <div>
@@ -66,7 +56,7 @@
       <div class="forum-coin-row">
         <div class="d-flex align-items-center gap-3 min-w-0">
           <span class="forum-coin-dir {{ if ge .Delta 0 }}is-in{{ else }}is-out{{ end }}">
-            <i class="bi {{ if ge .Delta 0 }}bi-arrow-down-left{{ else }}bi-arrow-up-right{{ end }}"></i>
+            <i class="bi {{ if ge .Delta 0 }}bi-arrow-down-left{{ else }}bi-arrow-up-right{{ end }}" aria-hidden="true"></i>
           </span>
           <div class="min-w-0">
             <div class="small fw-medium text-sm-truncate" title="{{ .Reason }}">{{ .Reason }}</div>

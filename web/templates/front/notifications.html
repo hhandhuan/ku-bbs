@@ -27,7 +27,7 @@
         <div class="p-2 border-bottom small fw-semibold text-muted">会话列表</div>
         <div class="forum-dm-list">
         {{ range .Conversations }}
-        <a href="/notifications?tab=messages&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
+        <a href="/notifications?tab=messages&page={{ $.Page }}&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
           <img src="{{ .Peer.AvatarURL }}" alt="{{ .Peer.Username }}" class="forum-mini-avatar forum-avatar-img">
           <div class="min-w-0 flex-grow-1">
             <div class="d-flex justify-content-between align-items-center gap-1">
@@ -44,6 +44,13 @@
         </div>
         {{ end }}
         </div>
+        {{ if or .HasNext (gt .Page 1) }}
+        <nav class="d-flex justify-content-center gap-3 py-2 small" aria-label="会话分页">
+          {{ if gt .Page 1 }}<a href="?tab=messages&page={{ sub .Page 1 }}">上一页</a>{{ end }}
+          <span>第 {{ .Page }} 页</span>
+          {{ if .HasNext }}<a href="?tab=messages&page={{ add .Page 1 }}">下一页</a>{{ end }}
+        </nav>
+        {{ end }}
       </div>
       <div class="col-md-8 d-flex flex-column forum-dm-main">
         {{ if .ActivePeer }}
@@ -51,6 +58,12 @@
           <span class="fw-semibold small">与 {{ .ActivePeer.Username }} 的私信</span>
           <a href="/u/{{ .ActivePeer.Username }}" class="small text-muted">查看主页</a>
         </div>
+        {{ if or .HasOlder (gt .History 1) }}
+        <nav class="d-flex justify-content-center gap-3 py-2 small" aria-label="私信历史">
+          {{ if .HasOlder }}<a href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ add .History 1 }}">更早消息</a>{{ end }}
+          {{ if gt .History 1 }}<a href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ sub .History 1 }}">较新消息</a>{{ end }}
+        </nav>
+        {{ end }}
         <div id="dmMessageList" data-has-peer="1" data-self-name="{{ .CurrentUser.Username }}" class="p-3 flex-grow-1 d-flex flex-column gap-2" style="max-height:340px;overflow-y:auto;">
           {{ range .Messages }}
           <div class="d-flex flex-column {{ if eq .SenderID $.CurrentUser.ID }}align-items-end{{ else }}align-items-start{{ end }}">
@@ -61,10 +74,14 @@
           <div class="text-center text-muted small my-auto js-dm-empty">发一条私信打个招呼吧</div>
           {{ end }}
         </div>
+        {{ if gt .History 1 }}
+        <a class="p-2 text-center small border-top" href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}">返回最新消息并回复</a>
+        {{ else }}
         <form id="dmForm" data-peer="{{ .ActivePeer.Username }}" class="p-2 px-3 border-top d-flex gap-2">
           <input type="text" id="dmInput" class="form-control form-control-sm" placeholder="输入私信内容..." required>
           <button type="submit" class="btn btn-sm forum-btn-primary flex-shrink-0">发送</button>
         </form>
+        {{ end }}
         {{ else }}
         <div class="text-center text-muted small my-auto p-4">选择左侧会话，或在任意坛友主页点击「发私信」开始对话。</div>
         {{ end }}
@@ -98,6 +115,13 @@
       </div>
       {{ else }}
       <div class="text-center py-5 text-muted small">暂无通知</div>
+      {{ end }}
+      {{ if or .HasNext (gt .Page 1) }}
+      <nav class="d-flex justify-content-center gap-3 py-3 small" aria-label="通知分页">
+        {{ if gt .Page 1 }}<a href="?tab={{ .ActiveTab }}&page={{ sub .Page 1 }}">上一页</a>{{ end }}
+        <span>第 {{ .Page }} 页</span>
+        {{ if .HasNext }}<a href="?tab={{ .ActiveTab }}&page={{ add .Page 1 }}">下一页</a>{{ end }}
+      </nav>
       {{ end }}
     {{ end }}
   </section>

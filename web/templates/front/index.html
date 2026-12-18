@@ -44,22 +44,6 @@
           </div>
         </div>
 
-        {{ if .Boards }}
-        <!-- 快捷版块直达条（取代首屏占位的折叠卡片） -->
-        <nav class="forum-sub-nodes" aria-label="快捷版块">
-          <a href="/boards" class="forum-sub-node-chip is-all">全部版块</a>
-          {{ range $i, $b := .Boards }}
-            {{ if lt $i 8 }}
-            <a href="/b/{{ $b.Slug }}" class="forum-sub-node-chip" title="{{ $b.Description }}">
-              <span>{{ $b.Name }}</span>
-              {{ if gt $b.TodayCount 0 }}<span class="forum-sub-node-today forum-num">+{{ $b.TodayCount }}</span>{{ end }}
-            </a>
-            {{ end }}
-          {{ end }}
-          <a href="/boards" class="forum-sub-node-more">共 {{ .TotalBoards }} 个版块 &raquo;</a>
-        </nav>
-        {{ end }}
-
         {{ if or .Query .ActiveTag }}
         <div class="forum-search-banner d-flex justify-content-between align-items-center">
           <span>
@@ -73,29 +57,36 @@
 
         {{ if .Threads }}
           {{ $hasPinned := false }}
-          {{ range .Threads }}{{ if .IsPinned }}{{ $hasPinned = true }}{{ end }}{{ end }}
+          {{ $hasNormal := false }}
+          {{ range .Threads }}
+            {{ if .IsPinned }}{{ $hasPinned = true }}{{ else }}{{ $hasNormal = true }}{{ end }}
+          {{ end }}
 
           {{ if $hasPinned }}
-          <!-- 置顶提要区：与普通讨论区清晰分层 -->
-          <div class="forum-pinned-zone" aria-label="置顶主题">
+          <!-- 置顶导读区 -->
+          <div class="forum-pinned-zone{{ if not $hasNormal }} is-only{{ end }}" aria-label="置顶主题">
             {{ range .Threads }}
               {{ if .IsPinned }}
               <a href="/t/{{ .ID }}" class="forum-pinned-row">
-                <span class="f-badge f-badge-top">置顶</span>
-                {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
-                <span class="forum-pinned-title">{{ .Title }}</span>
-                <span class="forum-pinned-meta forum-num">{{ .RepliesCount }} 回复</span>
+                <span class="forum-pinned-label"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i>置顶</span>
+                <span class="forum-pinned-body">
+                  {{ if .IsDigest }}<span class="f-badge f-badge-digest"><i class="bi bi-star-fill" aria-hidden="true"></i>精华</span>{{ end }}
+                  <span class="forum-pinned-title">{{ .Title }}</span>
+                </span>
+                <span class="forum-pinned-meta forum-num" aria-label="{{ .RepliesCount }} 条回复"><i class="bi bi-chat-dots" aria-hidden="true"></i>{{ .RepliesCount }}</span>
               </a>
               {{ end }}
             {{ end }}
           </div>
           {{ end }}
 
+          {{ if $hasNormal }}
           <div>
             {{ range .Threads }}
               {{ if not .IsPinned }}{{ template "thread_row.html" . }}{{ end }}
             {{ end }}
           </div>
+          {{ end }}
         {{ else }}
         <div class="text-center py-5 text-muted">
           <i class="bi bi-inbox fs-3 d-block mb-2"></i>
@@ -161,11 +152,11 @@
           {{ if .SiteConfig.SiteSince }}<span class="forum-est-tag">{{ .SiteConfig.SiteSince }}</span>{{ end }}
         </div>
         {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3 lh-base">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
-        <button type="button" id="btnCheckin" data-reward="{{ .SiteConfig.CheckinCoins }}" class="btn btn-sm forum-btn-checkin w-100" {{ if .CheckedIn }}disabled{{ end }}>
+        <button type="button" id="btnCheckin" class="btn btn-sm forum-btn-checkin w-100" {{ if .CheckedIn }}disabled{{ end }}>
           {{ if .CheckedIn }}
-            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到 (+{{ .SiteConfig.CheckinCoins }} 酷币)
+            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到
           {{ else }}
-            <i class="bi bi-calendar2-check me-1"></i> 今日签到 · 领 +{{ .SiteConfig.CheckinCoins }} 酷币
+            <i class="bi bi-calendar2-check me-1"></i> 今日签到{{ if gt .SiteConfig.CheckinCoins 0 }} · 基础奖励 {{ .SiteConfig.CheckinCoins }} 酷币{{ end }}
           {{ end }}
         </button>
 
@@ -202,7 +193,7 @@
 
       <div class="forum-card">
         <div class="forum-card-header d-flex justify-content-between align-items-center">
-          <span class="fw-semibold">本周热议</span>
+          <span class="fw-semibold">全站热议</span>
           <a href="/?filter=hot" class="small text-muted">更多</a>
         </div>
         <ul class="forum-hot-list list-unstyled mb-0">

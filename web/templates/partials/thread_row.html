@@ -1,12 +1,12 @@
 {{ define "thread_row.html" }}
-<article class="forum-thread-item">
+<article class="forum-thread-item{{ if .IsDigest }} is-digest{{ end }}">
   <a href="/u/{{ .Author.Username }}" class="flex-shrink-0" title="{{ .Author.Username }}">
     <img src="{{ .Author.AvatarURL }}" alt="{{ .Author.Username }}" class="forum-avatar forum-avatar-img">
   </a>
   <div class="forum-thread-main">
     <div class="forum-thread-title-line">
       {{ if .IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end }}
-      {{ if .IsDigest }}<span class="f-badge f-badge-digest">精华</span>{{ end }}
+      {{ if .IsDigest }}<span class="f-badge f-badge-digest"><i class="bi bi-star-fill" aria-hidden="true"></i>精华</span>{{ end }}
       {{ if .IsLocked }}<span class="f-badge f-badge-hot" title="已锁定"><i class="bi bi-lock-fill me-1"></i>已锁定</span>{{ end }}
       {{ if gt .BountyCoins 0 }}
         {{ if .BountyPaid }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1"></i>已结悬赏 {{ .BountyCoins }}</span>

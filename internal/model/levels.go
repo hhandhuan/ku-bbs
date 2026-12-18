@@ -12,8 +12,8 @@ type UserLevel struct {
 	Name              string    `gorm:"size:32;not null" json:"name"`
 	MinReputation     uint      `gorm:"not null" json:"min_reputation"`
 	Tone              string    `gorm:"size:32;not null" json:"tone"`
-	AvatarDiscount    int       `gorm:"not null;default:100" json:"avatar_discount"`
-	CoverDiscount     int       `gorm:"not null;default:100" json:"cover_discount"`
+	AvatarDiscount    int       `gorm:"not null" json:"avatar_discount"`
+	CoverDiscount     int       `gorm:"not null" json:"cover_discount"`
 	CheckinBonusCoins int       `gorm:"not null;default:0" json:"checkin_bonus_coins"`
 	UpdatedAt         time.Time `gorm:"autoUpdateTime:false;not null" json:"updated_at"`
 }

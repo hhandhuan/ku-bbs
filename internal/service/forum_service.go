@@ -500,7 +500,9 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 				return err
 			}
 		}
-		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, cfg.PostRep, cfg.DailyRepCap, now); up {
+		if up, err := grantReputationTx(ctx, tx, s.rdb, userID, cfg.PostRep, cfg.DailyRepCap, now); err != nil {
+			return err
+		} else if up {
 			mentionedIDs = append(mentionedIDs, userID)
 		}
 
@@ -680,7 +682,9 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 				return err
 			}
 		}
-		if up, _ := grantReputationTx(ctx, tx, s.rdb, userID, cfg.ReplyRep, cfg.DailyRepCap, now); up {
+		if up, err := grantReputationTx(ctx, tx, s.rdb, userID, cfg.ReplyRep, cfg.DailyRepCap, now); err != nil {
+			return err
+		} else if up {
 			mentionedIDs = append(mentionedIDs, userID)
 		}
 
@@ -761,123 +765,104 @@ func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, con
 	return notified
 }
 
-// ToggleLikeThread 在事务内切换用户对主题的点赞状态，同步更新点赞数与作者威望值。
-func (s *ForumService) ToggleLikeThread(ctx context.Context, userID, threadID uint64) (bool, uint, error) {
-	now := time.Now()
-	cfg := s.siteCfg(ctx)
-	likeRep := uint(max(0, cfg.LikeRep))
-	var liked bool
-	var count uint
-
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var existing model.ThreadLike
-		err := tx.Where("user_id = ? AND thread_id = ?", userID, threadID).First(&existing).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if err := tx.Create(&model.ThreadLike{UserID: userID, ThreadID: threadID, CreatedAt: now}).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&model.Thread{}).Where("id = ?", threadID).Updates(map[string]any{
-				"likes_count": gorm.Expr("likes_count + 1"),
-				"updated_at":  now,
-			}).Error; err != nil {
-				return err
-			}
-			liked = true
-		} else if err == nil {
-			if err := tx.Delete(&existing).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&model.Thread{}).Where("id = ? AND likes_count > 0", threadID).Updates(map[string]any{
-				"likes_count": gorm.Expr("likes_count - 1"),
-				"updated_at":  now,
-			}).Error; err != nil {
-				return err
-			}
-			liked = false
-		} else {
-			return err
-		}
-		var t model.Thread
-		_ = tx.Select("likes_count, user_id").First(&t, threadID).Error
-		count = t.LikesCount
-		if t.UserID > 0 && t.UserID != userID && likeRep > 0 {
-			if liked {
-				if up, _ := grantReputationTx(ctx, tx, s.rdb, t.UserID, int(likeRep), cfg.DailyRepCap, now); up {
-					invalidateUnreadCache(ctx, s.rdb, t.UserID)
-				}
-			} else {
-				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= ?", t.UserID, likeRep).
-					UpdateColumn("reputation", gorm.Expr("reputation - ?", likeRep)).Error
-			}
-		}
-		return nil
-	})
-	return liked, count, err
-}
-
-// ToggleLikeReply 在事务内切换用户对回复的点赞状态，同步更新点赞数与回复作者威望值。
-func (s *ForumService) ToggleLikeReply(ctx context.Context, userID, replyID uint64) (bool, uint, error) {
-	now := time.Now()
-	cfg := s.siteCfg(ctx)
-	likeRep := uint(max(0, cfg.LikeRep))
-	var liked bool
-	var count uint
-
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var existing model.ReplyLike
-		err := tx.Where("user_id = ? AND reply_id = ?", userID, replyID).First(&existing).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if err := tx.Create(&model.ReplyLike{UserID: userID, ReplyID: replyID, CreatedAt: now}).Error; err != nil {
-				return err
-			}
-			_ = tx.Model(&model.Reply{}).Where("id = ?", replyID).Updates(map[string]any{
-				"likes_count": gorm.Expr("likes_count + 1"),
-				"updated_at":  now,
-			}).Error
-			liked = true
-		} else if err == nil {
-			_ = tx.Delete(&existing).Error
-			_ = tx.Model(&model.Reply{}).Where("id = ? AND likes_count > 0", replyID).Updates(map[string]any{
-				"likes_count": gorm.Expr("likes_count - 1"),
-				"updated_at":  now,
-			}).Error
-			liked = false
-		} else {
-			return err
-		}
-		var r model.Reply
-		_ = tx.Select("likes_count, user_id").First(&r, replyID).Error
-		count = r.LikesCount
-		if r.UserID > 0 && r.UserID != userID && likeRep > 0 {
-			if liked {
-				if up, _ := grantReputationTx(ctx, tx, s.rdb, r.UserID, int(likeRep), cfg.DailyRepCap, now); up {
-					invalidateUnreadCache(ctx, s.rdb, r.UserID)
-				}
-			} else {
-				_ = tx.Model(&model.User{}).Where("id = ? AND reputation >= ?", r.UserID, likeRep).
-					UpdateColumn("reputation", gorm.Expr("reputation - ?", likeRep)).Error
-			}
-		}
-		return nil
-	})
-	return liked, count, err
-}
-
-// ToggleBookmark 切换用户对指定主题的收藏状态，返回切换后的收藏结果。
-func (s *ForumService) ToggleBookmark(ctx context.Context, userID, threadID uint64) (bool, error) {
-	var existing model.Bookmark
-	err := s.db.WithContext(ctx).Where("user_id = ? AND thread_id = ?", userID, threadID).First(&existing).Error
+// lockVisibleReply 同时锁定回复和所属主题，避免下架后继续互动。
+func lockVisibleReply(tx *gorm.DB, id uint64) (model.Reply, error) {
+	var r model.Reply
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Joins("JOIN threads ON threads.id = replies.thread_id AND threads.deleted_at IS NULL").Where("replies.id = ? AND replies.deleted_at IS NULL", id).First(&r).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return true, s.db.WithContext(ctx).Create(&model.Bookmark{
-			UserID:    userID,
-			ThreadID:  threadID,
-			CreatedAt: time.Now(),
-		}).Error
+		return r, ErrNotFound
 	}
-	if err != nil {
-		return false, err
+	return r, err
+}
+
+func lockVisibleThread(tx *gorm.DB, id uint64) (model.Thread, error) {
+	var t model.Thread
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND deleted_at IS NULL", id).First(&t).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return t, ErrNotFound
 	}
-	return false, s.db.WithContext(ctx).Delete(&existing).Error
+	return t, err
+}
+
+func (s *ForumService) ToggleLikeThread(ctx context.Context, userID, threadID uint64) (bool, uint, error) {
+	return s.toggleLike(ctx, userID, threadID, false)
+}
+
+func (s *ForumService) ToggleLikeReply(ctx context.Context, userID, replyID uint64) (bool, uint, error) {
+	return s.toggleLike(ctx, userID, replyID, true)
+}
+
+// toggleLike 先锁定可见内容，再同步点赞记录和计数。取消点赞不扣回威望。
+func (s *ForumService) toggleLike(ctx context.Context, userID, id uint64, isReply bool) (bool, uint, error) {
+	now := time.Now()
+	cfg := s.siteCfg(ctx)
+	var liked, up bool
+	var count uint
+	var author uint64
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var target, like any
+		if isReply {
+			r, err := lockVisibleReply(tx.Select("replies.id,replies.user_id,replies.likes_count"), id)
+			if err != nil {
+				return err
+			}
+			target, author, count = &r, r.UserID, r.LikesCount
+			like = &model.ReplyLike{UserID: userID, ReplyID: id, CreatedAt: now}
+		} else {
+			t, err := lockVisibleThread(tx.Select("id,user_id,likes_count"), id)
+			if err != nil {
+				return err
+			}
+			target, author, count = &t, t.UserID, t.LikesCount
+			like = &model.ThreadLike{UserID: userID, ThreadID: id, CreatedAt: now}
+		}
+		res := tx.Delete(like)
+		if res.Error != nil {
+			return res.Error
+		}
+		liked = res.RowsAffected == 0
+		if liked {
+			if err := tx.Create(like).Error; err != nil {
+				return err
+			}
+			count++
+		} else if count > 0 {
+			count--
+		}
+		if err := tx.Model(target).Updates(map[string]any{"likes_count": count, "updated_at": now}).Error; err != nil {
+			return err
+		}
+		if liked && author != userID && cfg.LikeRep > 0 {
+			var err error
+			up, err = grantReputationTx(ctx, tx, s.rdb, author, cfg.LikeRep, cfg.DailyRepCap, now, fmt.Sprintf("%t:%d:%d", isReply, id, userID))
+			return err
+		}
+		return nil
+	})
+	if err == nil && up {
+		invalidateUnreadCache(ctx, s.rdb, author)
+	}
+	return liked, count, err
+}
+
+func (s *ForumService) ToggleBookmark(ctx context.Context, userID, threadID uint64) (bool, error) {
+	var added bool
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if _, err := lockVisibleThread(tx.Select("id"), threadID); err != nil {
+			return err
+		}
+		b := model.Bookmark{UserID: userID, ThreadID: threadID, CreatedAt: time.Now()}
+		res := tx.Delete(&b)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected > 0 {
+			return nil
+		}
+		added = true
+		return tx.Create(&b).Error
+	})
+	return added, err
 }
 
 // GetAcceptedReply 根据被采纳回复 ID 查询最佳答案详情并预加载作者及佩戴勋章。
@@ -932,20 +917,21 @@ func (s *ForumService) UpdateOwnReply(ctx context.Context, userID, replyID uint6
 		return nil, err
 	}
 
-	var r model.Reply
-	if err := s.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", replyID).First(&r).Error; err != nil {
-		return nil, ErrNotFound
-	}
-	if r.UserID != userID {
-		return nil, ErrForbidden
-	}
 	now := time.Now()
 	html := s.md.RenderSafeHTML(contentMD)
-	if err := s.db.WithContext(ctx).Model(&model.Reply{}).Where("id = ?", replyID).Updates(map[string]any{
-		"content_md":   contentMD,
-		"content_html": html,
-		"updated_at":   now,
-	}).Error; err != nil {
+	var r model.Reply
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var lockErr error
+		r, lockErr = lockVisibleReply(tx, replyID)
+		if lockErr != nil {
+			return lockErr
+		}
+		if r.UserID != userID {
+			return ErrForbidden
+		}
+		return tx.Model(&r).Updates(map[string]any{"content_md": contentMD, "content_html": html, "updated_at": now}).Error
+	})
+	if err != nil {
 		return nil, err
 	}
 	r.ContentMD = contentMD
@@ -958,9 +944,9 @@ func (s *ForumService) UpdateOwnReply(ctx context.Context, userID, replyID uint6
 func (s *ForumService) DeleteOwnReply(ctx context.Context, userID, replyID uint64) error {
 	now := time.Now()
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var r model.Reply
-		if err := tx.Where("id = ? AND deleted_at IS NULL", replyID).First(&r).Error; err != nil {
-			return ErrNotFound
+		r, err := lockVisibleReply(tx, replyID)
+		if err != nil {
+			return err
 		}
 		if r.UserID != userID {
 			return ErrForbidden
@@ -1033,7 +1019,15 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 				}
 				rewarded = true
 			}
-			notifyContent = fmt.Sprintf("感谢你的热心解答，该回复已置顶高亮展示（首次采纳奖励 +%d 酷币、+%d 威望）。", cfg.AcceptAnswerCoins, cfg.AcceptAnswerRep)
+			notifyContent = "感谢你的热心解答！该回复已标记为最佳答案。"
+			if rewarded {
+				if cfg.AcceptAnswerCoins > 0 {
+					notifyContent += fmt.Sprintf("获得 %d 酷币。", cfg.AcceptAnswerCoins)
+				}
+				if cfg.AcceptAnswerRep > 0 {
+					notifyContent += fmt.Sprintf("获得 %d 威望。", cfg.AcceptAnswerRep)
+				}
+			}
 		}
 
 		if err := tx.Model(&model.Thread{}).Where("id = ?", t.ID).Updates(updates).Error; err != nil {

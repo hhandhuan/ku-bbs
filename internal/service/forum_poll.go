@@ -115,6 +115,9 @@ func (s *ForumService) VotePoll(ctx context.Context, userID, pollID uint64, opti
 			return ErrNotFound
 		}
 		threadID = poll.ThreadID
+		if _, err := lockVisibleThread(tx.Select("id"), threadID); err != nil {
+			return err
+		}
 
 		if poll.ExpiresAt != nil && now.After(*poll.ExpiresAt) {
 			return fmt.Errorf("%w: 该投票已截止", ErrForbidden)

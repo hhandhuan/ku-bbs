@@ -324,10 +324,10 @@ type LeaderboardEntry struct {
 	MetricName string
 }
 
-// weeklyTop3CacheKey 本周活跃榜前 3 名 Redis 缓存键名。
+// weeklyTop3CacheKey 近 7 天活跃榜前 3 名 Redis 缓存键名。
 const weeklyTop3CacheKey = "kubbs:leaderboard:weekly_top3"
 
-// GetWeeklyTopRanks 获取本周活跃榜前三名用户排名映射，优先读取 10 分钟 TTL 的 Redis 缓存。
+// GetWeeklyTopRanks 获取近 7 天活跃榜前三名用户排名映射，优先读取 10 分钟 TTL 的 Redis 缓存。
 func (s *EngagementService) GetWeeklyTopRanks(ctx context.Context) map[uint64]int {
 	if s.rdb != nil {
 		if raw, err := s.rdb.Get(ctx, weeklyTop3CacheKey).Bytes(); err == nil {
@@ -355,7 +355,7 @@ type leaderScoreRow struct {
 	Score  int64
 }
 
-// GetLeaderboard 按指定榜单类型（本周活跃、最佳答案或社区威望）查询社区排行榜数据。
+// GetLeaderboard 按指定榜单类型（近 7 天活跃、最佳答案或社区威望）查询社区排行榜数据。
 func (s *EngagementService) GetLeaderboard(ctx context.Context, tab string, limit int) []LeaderboardEntry {
 	if limit <= 0 || limit > model.MaxListPageSize {
 		limit = model.LeaderboardDefaultLimit
@@ -373,7 +373,7 @@ func (s *EngagementService) GetLeaderboard(ctx context.Context, tab string, limi
 			GROUP BY user_id
 			ORDER BY score DESC
 			LIMIT ?`, since, since, limit).Scan(&rows).Error
-		return s.hydrateLeaderboard(ctx, rows, "本周活跃度")
+		return s.hydrateLeaderboard(ctx, rows, "近 7 天活跃度")
 
 	case "answers":
 		var rows []leaderScoreRow

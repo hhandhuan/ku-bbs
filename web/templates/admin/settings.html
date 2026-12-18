@@ -362,7 +362,7 @@
             <div class="admin-rule-row js-setting-item" data-keywords="连续签到 7天 连签奖励 streak_7_bonus">
               <div>
                 <div class="admin-rule-title">连续签到满 7 天额外奖励</div>
-                <div class="admin-rule-desc">每满 7 的倍数天自动追加发放</div>
+                <div class="admin-rule-desc">每连续签到 7 天发放一次</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgStreakBonus" name="streak_7_bonus" class="form-control forum-num text-end" min="0" max="500" value="{{ .SiteConfig.Streak7Bonus }}" required>
@@ -447,7 +447,7 @@
             <div class="admin-rule-row js-setting-item" data-keywords="获赞威望 点赞威望 like_rep">
               <div>
                 <div class="admin-rule-title">内容获赞威望</div>
-                <div class="admin-rule-desc">他人点赞时增加，取消赞时自动等额扣回</div>
+                <div class="admin-rule-desc">同一用户对同一主题或回复每天首次点赞增加，取消赞不扣回</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">
                 <input type="number" id="cfgLikeRep" name="like_rep" class="form-control forum-num text-end" min="0" max="50" value="{{ .SiteConfig.LikeRep }}" required>
@@ -455,9 +455,9 @@
               </div>
             </div>
 
-            <div class="admin-rule-row js-setting-item" data-keywords="签到威望 补签威望 checkin_rep">
+            <div class="admin-rule-row js-setting-item" data-keywords="签到威望 checkin_rep">
               <div>
-                <div class="admin-rule-title">每日签到 / 补签威望</div>
+                <div class="admin-rule-title">每日签到威望</div>
                 <div class="admin-rule-desc">鼓励每日稳定活跃</div>
               </div>
               <div class="input-group input-group-sm admin-rule-input">

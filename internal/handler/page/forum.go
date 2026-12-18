@@ -59,10 +59,6 @@ func (h *Handler) Home(c *gin.Context) {
 	homeCategories := h.forumSvc.ListHomeCategories(ctx)
 	activeCats := h.forumSvc.ListActiveCategories(ctx)
 	boards, _ := h.forumSvc.ListBoards(ctx, uid)
-	overviewBoards := boards
-	if len(overviewBoards) > model.HomeOverviewBoardsLimit {
-		overviewBoards = overviewBoards[:model.HomeOverviewBoardsLimit]
-	}
 
 	threads, total, _ := h.forumSvc.ListThreads(ctx, req)
 	totalPages := int(math.Ceil(float64(total) / float64(req.PageSize)))
@@ -79,7 +75,6 @@ func (h *Handler) Home(c *gin.Context) {
 	}
 	data := h.BaseData(c, "社区首页", activeNav)
 	data["HomeCategories"] = homeCategories
-	data["Boards"] = overviewBoards
 	data["BoardGroups"] = groupBoardsByCategory(boards, activeCats)
 	data["TotalBoards"] = len(boards)
 	data["Threads"] = threads

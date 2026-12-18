@@ -23,7 +23,7 @@
               {{ template "medal_badge.html" . }}
               {{ end }}
               {{ if and .WeeklyTopRank (gt .WeeklyTopRank 0) }}
-              <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none">本周活跃 #{{ .WeeklyTopRank }}</a>
+              <a href="/leaderboard?tab=weekly" class="forum-crown-pill text-decoration-none">近 7 天活跃 #{{ .WeeklyTopRank }}</a>
               {{ end }}
             </div>
             {{ if .ProfileUser.Bio }}

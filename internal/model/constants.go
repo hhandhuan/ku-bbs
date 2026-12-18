@@ -27,7 +27,6 @@ const (
 	MaxReplyPageSize = 100
 
 	// 页面固定栅格切片条数
-	HomeOverviewBoardsLimit = 6
 	HomeHotThreadsLimit     = 5
 	HomeHotTagsLimit        = 12
 	HomeActiveUsersLimit    = 4

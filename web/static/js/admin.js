@@ -1213,8 +1213,6 @@
     const resetBtn = document.getElementById("btnResetSecuritySettings");
 
     const allowReg = document.getElementById("cfgAllowRegister");
-    const reqInvite = document.getElementById("cfgRequireInvite");
-    const inviteBox = document.getElementById("inviteRuleBox");
     const wordsTa = document.getElementById("cfgSensitiveWords");
     const wordCntEl = document.getElementById("sensitiveWordCount");
     const sandboxInput = document.getElementById("sensitiveSandboxInput");
@@ -1464,9 +1462,6 @@
     };
 
     const syncSecurityUI = () => {
-      if (inviteBox && allowReg) {
-        inviteBox.style.opacity = allowReg.checked ? "1" : "0.55";
-      }
       if (wordCntEl && wordsTa) {
         wordCntEl.textContent = String(parseWords(wordsTa.value).length);
       }
@@ -1617,7 +1612,6 @@
     });
 
     allowReg?.addEventListener("change", syncSecurityUI);
-    reqInvite?.addEventListener("change", syncSecurityUI);
     wordsTa?.addEventListener("input", syncSecurityUI);
     sandboxInput?.addEventListener("input", syncSensitiveSandbox);
     form.querySelectorAll("input[name='sensitive_mode']").forEach((r) => {

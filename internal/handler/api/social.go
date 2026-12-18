@@ -106,17 +106,18 @@ func (h *Handler) ToggleFollowUser(c *gin.Context) {
 func (h *Handler) RecentNotifications(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	ctx := c.Request.Context()
-	items := h.socialSvc.ListNotifications(ctx, user.ID, "all")
-	if len(items) > 6 {
-		items = items[:6]
+	items, _, err := h.socialSvc.ListNotifications(ctx, user.ID, "all", 1, 6)
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
 	}
 	type briefItem struct {
-		ID         uint64 `json:"id"`
-		Title      string `json:"title"`
-		Content    string `json:"content"`
-		Link       string `json:"link"`
-		IsRead     bool   `json:"is_read"`
-		CreatedAt  string `json:"created_at"`
+		ID        uint64 `json:"id"`
+		Title     string `json:"title"`
+		Content   string `json:"content"`
+		Link      string `json:"link"`
+		IsRead    bool   `json:"is_read"`
+		CreatedAt string `json:"created_at"`
 	}
 	out := make([]briefItem, 0, len(items))
 	for _, it := range items {
@@ -139,7 +140,7 @@ func (h *Handler) MarkAllNotificationsRead(c *gin.Context) {
 		handler.JSONErr(c, err)
 		return
 	}
-	handler.JSONOk(c, gin.H{"ok": true})
+	handler.JSONOk(c, gin.H{"ok": true, "unread_count": h.socialSvc.UnreadCount(c.Request.Context(), user.ID)})
 }
 
 // MarkOneNotificationRead 处理将单条通知或站内广播标记为已读的 JSON API 请求。

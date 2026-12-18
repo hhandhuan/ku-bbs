@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -120,82 +119,51 @@ func (s *SocialService) UnreadDMCount(ctx context.Context, userID uint64) int64 
 	return count
 }
 
-// ListNotifications 按分类查询用户的个人通知，并在全部/系统分类下合并全站广播公告按时间倒序返回。
-func (s *SocialService) ListNotifications(ctx context.Context, userID uint64, filter string) []NotificationView {
-	q := s.db.WithContext(ctx).Where("user_id = ?", userID)
+// ListNotifications 合并个人通知与全站广播后统一分页，同一秒内按来源和 ID 稳定排序。
+func (s *SocialService) ListNotifications(ctx context.Context, userID uint64, filter string, page, size int) ([]NotificationView, bool, error) {
+	query := `SELECT id,0 AS is_broadcast,type,title,content,link,is_read,created_at
+ FROM notifications WHERE user_id=?`
+	args := []any{userID}
 	switch filter {
 	case "reply":
-		q = q.Where("type IN ?", []string{"reply", "quote", "mention"})
+		query += " AND type IN ('reply','quote','mention')"
 	case "system":
-		q = q.Where("type IN ?", []string{"like", "tip", "system"})
+		query += " AND type IN ('like','tip','system')"
 	}
-	var personal []model.Notification
-	_ = q.Order("id DESC").Limit(50).Find(&personal).Error
-
-	out := make([]NotificationView, 0, len(personal)+10)
-	for _, n := range personal {
-		hasLink := hasMeaningfulLink(n.Link)
-		actionLink := ""
-		if hasLink {
-			actionLink = fmt.Sprintf("/notifications/%d/go", n.ID)
-		}
-		out = append(out, NotificationView{
-			ID:        n.ID,
-			Type:      n.Type,
-			Title:     strings.TrimPrefix(n.Title, "[系统消息] "),
-			Content:   n.Content,
-			Link:      actionLink,
-			HasLink:   hasLink,
-			IsRead:    n.IsRead,
-			CreatedAt: n.CreatedAt,
-		})
-	}
-
-	// 在“全部”和“系统消息”分栏下合并全站广播的系统公告
 	if filter == "all" || filter == "system" {
-		var userCreated time.Time
-		_ = s.db.WithContext(ctx).Model(&model.User{}).Select("created_at").Where("id = ?", userID).Scan(&userCreated).Error
-
-		var anns []model.SystemAnnouncement
-		_ = s.db.WithContext(ctx).Where("is_active = 1 AND created_at >= ?", userCreated).
-			Order("id DESC").Limit(30).Find(&anns).Error
-
-		if len(anns) > 0 {
-			annIDs := make([]uint64, len(anns))
-			for i, a := range anns {
-				annIDs[i] = a.ID
-			}
-			var reads []model.AnnouncementRead
-			_ = s.db.WithContext(ctx).Where("user_id = ? AND announcement_id IN ?", userID, annIDs).Find(&reads).Error
-			readMap := make(map[uint64]bool, len(reads))
-			for _, r := range reads {
-				readMap[r.AnnouncementID] = true
-			}
-			for _, a := range anns {
-				hasLink := hasMeaningfulLink(a.Link)
-				actionLink := ""
-				if hasLink {
-					actionLink = fmt.Sprintf("/notifications/announcement/%d/go", a.ID)
-				}
-				out = append(out, NotificationView{
-					ID:          a.ID,
-					IsBroadcast: true,
-					Type:        "system",
-					Title:       a.Title,
-					Content:     a.Content,
-					Link:        actionLink,
-					HasLink:     hasLink,
-					IsRead:      readMap[a.ID],
-					CreatedAt:   a.CreatedAt,
-				})
+		query += ` UNION ALL
+ SELECT a.id,1,'system',a.title,a.content,a.link,r.user_id IS NOT NULL,a.created_at
+ FROM system_announcements a
+ LEFT JOIN announcement_reads r ON r.announcement_id=a.id AND r.user_id=?
+ WHERE a.is_active=1 AND a.created_at >= (SELECT created_at FROM users WHERE id=?)`
+		args = append(args, userID, userID)
+	}
+	query += " ORDER BY created_at DESC,is_broadcast DESC,id DESC LIMIT ? OFFSET ?"
+	args = append(args, size+1, (page-1)*size)
+	var out []NotificationView
+	if err := s.db.WithContext(ctx).Raw(query, args...).Scan(&out).Error; err != nil {
+		return nil, false, err
+	}
+	more := len(out) > size
+	if more {
+		out = out[:size]
+	}
+	for i := range out {
+		n := &out[i]
+		if !n.IsBroadcast {
+			n.Title = strings.TrimPrefix(n.Title, "[系统消息] ")
+		}
+		n.HasLink = hasMeaningfulLink(n.Link)
+		n.Link = ""
+		if n.HasLink {
+			if n.IsBroadcast {
+				n.Link = fmt.Sprintf("/notifications/announcement/%d/go", n.ID)
+			} else {
+				n.Link = fmt.Sprintf("/notifications/%d/go", n.ID)
 			}
 		}
 	}
-
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].CreatedAt.After(out[j].CreatedAt)
-	})
-	return out
+	return out, more, nil
 }
 
 // MarkOneReadAndGetLink 将单条个人通知标记为已读、失效未读缓存并返回安全跳转路径。
@@ -258,90 +226,110 @@ func (s *SocialService) MarkOneRead(ctx context.Context, userID, id uint64, isBr
 
 // MarkAllRead 将用户的全部个人通知与有效系统公告标记为已读并失效未读缓存。
 func (s *SocialService) MarkAllRead(ctx context.Context, userID uint64) error {
-	now := time.Now()
-	err := s.db.WithContext(ctx).Model(&model.Notification{}).
-		Where("user_id = ? AND is_read = 0", userID).
-		Update("is_read", true).Error
-
-	var anns []model.SystemAnnouncement
-	_ = s.db.WithContext(ctx).Where("is_active = 1").Select("id").Find(&anns).Error
-	for _, a := range anns {
-		_ = s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AnnouncementRead{
-			UserID:         userID,
-			AnnouncementID: a.ID,
-			ReadAt:         now,
-		}).Error
-	}
-
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.Notification{}).Where("user_id = ? AND is_read = 0", userID).Update("is_read", true).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO announcement_reads (user_id,announcement_id,read_at)
+ SELECT ?,a.id,? FROM system_announcements a
+ WHERE a.is_active=1 AND a.created_at >= (SELECT created_at FROM users WHERE id=?)
+ AND NOT EXISTS (SELECT 1 FROM announcement_reads r WHERE r.user_id=? AND r.announcement_id=a.id)
+ ON DUPLICATE KEY UPDATE read_at=announcement_reads.read_at`, userID, time.Now(), userID, userID).Error
+	})
 	if err == nil {
 		s.InvalidateUserUnread(ctx, userID)
 	}
 	return err
 }
 
-// MarkConversationRead 将指定会话中截至已加载位置的私信标记为已读。
-func (s *SocialService) MarkConversationRead(ctx context.Context, userID, peerID, throughID uint64) {
-	res := s.db.WithContext(ctx).Model(&model.DirectMessage{}).
-		Where("receiver_id = ? AND sender_id = ? AND is_read = 0 AND id <= ?", userID, peerID, throughID).
-		Update("is_read", true)
-	if res.Error == nil && res.RowsAffected > 0 {
+// MarkConversationRead 仅标记当前页展示的私信，保留其他页和新到消息的未读状态。
+func (s *SocialService) MarkConversationRead(ctx context.Context, userID, peerID uint64, messages []model.DirectMessage) error {
+	ids := make([]uint64, 0, len(messages))
+	for _, m := range messages {
+		if m.ReceiverID == userID && !m.IsRead {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	res := s.db.WithContext(ctx).Model(&model.DirectMessage{}).Where("receiver_id=? AND sender_id=? AND is_read=0 AND id IN ?", userID, peerID, ids).Update("is_read", true)
+	if res.Error == nil {
 		s.InvalidateUserUnread(ctx, userID)
 	}
+	return res.Error
 }
 
-// ListConversations 汇总用户最近的私信会话列表，包含对端用户信息、最新消息与未读条数。
-func (s *SocialService) ListConversations(ctx context.Context, userID uint64) []ConversationSummary {
+// ListConversations 先取每个会话的最新消息，再按会话分页。
+func (s *SocialService) ListConversations(ctx context.Context, userID uint64, page int) ([]ConversationSummary, bool, error) {
+	const size = 30
+	db := s.db.WithContext(ctx)
+	latest := db.Model(&model.DirectMessage{}).Select("MAX(id) AS last_id").
+		Where("sender_id=? OR receiver_id=?", userID, userID).Group("conv_key").
+		Order("last_id DESC").Offset((page - 1) * size).Limit(size + 1)
 	var msgs []model.DirectMessage
-	_ = s.db.WithContext(ctx).Preload("Sender").Preload("Receiver").
-		Where("sender_id = ? OR receiver_id = ?", userID, userID).
-		Order("id DESC").Limit(100).Find(&msgs).Error
-
-	type unreadRow struct {
-		SenderID uint64
-		Cnt      int64
+	if err := db.Preload("Sender").Preload("Receiver").
+		Joins("JOIN (?) latest ON latest.last_id=direct_messages.id", latest).
+		Order("direct_messages.id DESC").Find(&msgs).Error; err != nil {
+		return nil, false, err
 	}
-	var unreadRows []unreadRow
-	_ = s.db.WithContext(ctx).Model(&model.DirectMessage{}).
-		Select("sender_id, COUNT(*) AS cnt").
-		Where("receiver_id = ? AND is_read = 0", userID).
-		Group("sender_id").Scan(&unreadRows).Error
-	unreadMap := make(map[uint64]int64, len(unreadRows))
-	for _, r := range unreadRows {
-		unreadMap[r.SenderID] = r.Cnt
+	more := len(msgs) > size
+	if more {
+		msgs = msgs[:size]
 	}
-
-	seen := make(map[string]bool)
-	result := make([]ConversationSummary, 0)
+	result := make([]ConversationSummary, 0, len(msgs))
 	for _, m := range msgs {
-		if seen[m.ConvKey] {
-			continue
-		}
-		seen[m.ConvKey] = true
 		peer := m.Receiver
 		if m.SenderID != userID {
 			peer = m.Sender
 		}
-		result = append(result, ConversationSummary{
-			Peer:        peer,
-			LastContent: m.Content,
-			LastTime:    m.CreatedAt,
-			UnreadCount: unreadMap[peer.ID],
-		})
+		result = append(result, ConversationSummary{Peer: peer, LastContent: m.Content, LastTime: m.CreatedAt})
 	}
-	return result
+	return result, more, nil
 }
 
-// ListMessagesWithPeer 查询最近 100 条私信，按发送顺序返回。
-func (s *SocialService) ListMessagesWithPeer(ctx context.Context, userID, peerID uint64) []model.DirectMessage {
-	convKey := makeConvKey(userID, peerID)
-	var msgs []model.DirectMessage
-	if err := s.db.WithContext(ctx).Preload("Sender").
-		Where("conv_key = ?", convKey).
-		Order("id DESC").Limit(100).Find(&msgs).Error; err != nil {
+// FillConversationUnread 在当前页私信标记后更新侧栏数量。
+func (s *SocialService) FillConversationUnread(ctx context.Context, userID uint64, convs []ConversationSummary) error {
+	if len(convs) == 0 {
 		return nil
 	}
+	peers := make([]uint64, len(convs))
+	for i, c := range convs {
+		peers[i] = c.Peer.ID
+	}
+	var rows []struct {
+		SenderID uint64
+		Cnt      int64
+	}
+	if err := s.db.WithContext(ctx).Model(&model.DirectMessage{}).
+		Select("sender_id,COUNT(*) AS cnt").Where("receiver_id=? AND is_read=0 AND sender_id IN ?", userID, peers).
+		Group("sender_id").Scan(&rows).Error; err != nil {
+		return err
+	}
+	counts := make(map[uint64]int64, len(rows))
+	for _, r := range rows {
+		counts[r.SenderID] = r.Cnt
+	}
+	for i := range convs {
+		convs[i].UnreadCount = counts[convs[i].Peer.ID]
+	}
+	return nil
+}
+
+// ListMessagesWithPeer 从最新消息开始分页，页内按发送时间正序展示。
+func (s *SocialService) ListMessagesWithPeer(ctx context.Context, userID, peerID uint64, page int) ([]model.DirectMessage, bool, error) {
+	const size = 100
+	var msgs []model.DirectMessage
+	if err := s.db.WithContext(ctx).Preload("Sender").Where("conv_key=?", makeConvKey(userID, peerID)).
+		Order("id DESC").Offset((page - 1) * size).Limit(size + 1).Find(&msgs).Error; err != nil {
+		return nil, false, err
+	}
+	more := len(msgs) > size
+	if more {
+		msgs = msgs[:size]
+	}
 	slices.Reverse(msgs)
-	return msgs
+	return msgs, more, nil
 }
 
 // SendMessage 校验发送者发言状态、内容敏感词与目标用户后发送私信，并失效接收方的未读缓存。

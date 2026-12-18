@@ -11,6 +11,20 @@ import (
 	"kubbsv2/internal/model"
 )
 
+// 原子计算剩余额度并计入本次奖励。点赞按用户和内容在当天去重。
+var reserveDailyRep = redis.NewScript(`
+local remaining = tonumber(ARGV[1]) - tonumber(redis.call("GET", KEYS[1]) or "0")
+if remaining <= 0 then return 0 end
+local amount = math.min(remaining, tonumber(ARGV[2]))
+if ARGV[4] ~= "" then
+  if redis.call("SADD", KEYS[2], ARGV[4]) == 0 then return 0 end
+  redis.call("EXPIRE", KEYS[2], ARGV[3])
+end
+redis.call("INCRBY", KEYS[1], amount)
+redis.call("EXPIRE", KEYS[1], ARGV[3])
+return amount
+`)
+
 // grantReputationTx 在事务内为用户增加威望值；dailyCap > 0 时启用每日常规互动上限限制刷分，升级后自动发送系统通知。
 func grantReputationTx(
 	ctx context.Context,
@@ -20,6 +34,7 @@ func grantReputationTx(
 	delta int,
 	dailyCap int,
 	now time.Time,
+	likeID ...string,
 ) (leveledUp bool, err error) {
 	if delta <= 0 || userID == 0 {
 		return false, nil
@@ -28,20 +43,14 @@ func grantReputationTx(
 	actualDelta := delta
 	if dailyCap > 0 && rdb != nil {
 		key := fmt.Sprintf("kubbs:rep:daily:%s:%d", now.Format("20060102"), userID)
-		cur, _ := rdb.Get(ctx, key).Int()
-		if cur >= dailyCap {
-			return false, nil
+		member := ""
+		if len(likeID) > 0 {
+			member = likeID[0]
 		}
-		if cur+actualDelta > dailyCap {
-			actualDelta = dailyCap - cur
+		actualDelta, err = reserveDailyRep.Run(ctx, rdb, []string{key, key + ":likes"}, dailyCap, delta, int(DailyRepCounterTTL/time.Second), member).Int()
+		if err != nil || actualDelta == 0 {
+			return false, err
 		}
-		if actualDelta <= 0 {
-			return false, nil
-		}
-		pipe := rdb.Pipeline()
-		pipe.IncrBy(ctx, key, int64(actualDelta))
-		pipe.Expire(ctx, key, DailyRepCounterTTL)
-		_, _ = pipe.Exec(ctx)
 	}
 
 	var u model.User

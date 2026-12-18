@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"kubbsv2/internal/model"
@@ -79,12 +80,23 @@ func (s *SiteService) SaveLevel(ctx context.Context, operator *model.User, lv mo
 	}
 
 	lv.UpdatedAt = time.Now()
-	if err := s.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "level"}},
-		DoUpdates: clause.AssignmentColumns([]string{
-			"name", "min_reputation", "tone", "avatar_discount", "cover_discount", "checkin_bonus_coins", "updated_at",
-		}),
-	}).Create(&lv).Error; err != nil {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var levels []model.UserLevel
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Order("level ASC").Find(&levels).Error; err != nil {
+			return err
+		}
+		for _, other := range levels {
+			if (other.Level < lv.Level && other.MinReputation >= lv.MinReputation) || (other.Level > lv.Level && other.MinReputation <= lv.MinReputation) {
+				return fmt.Errorf("%w: 威望门槛必须随等级严格递增，请检查 LV%d 的门槛（%d）", ErrInvalidInput, other.Level, other.MinReputation)
+			}
+		}
+		return tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "level"}},
+			DoUpdates: clause.AssignmentColumns([]string{
+				"name", "min_reputation", "tone", "avatar_discount", "cover_discount", "checkin_bonus_coins", "updated_at",
+			}),
+		}).Create(&lv).Error
+	}); err != nil {
 		return err
 	}
 
