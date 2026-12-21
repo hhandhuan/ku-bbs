@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -293,7 +294,7 @@ func (h *Handler) Thread(c *gin.Context) {
 func (h *Handler) NewPost(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/auth?redirect="+c.Request.URL.RequestURI())
+		c.Redirect(http.StatusFound, "/auth?redirect="+url.QueryEscape(c.Request.URL.RequestURI()))
 		return
 	}
 	if user.IsMuted() || user.IsBanned() {
@@ -339,7 +340,7 @@ func (h *Handler) NewPost(c *gin.Context) {
 func (h *Handler) EditPost(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/auth?redirect="+c.Request.URL.RequestURI())
+		c.Redirect(http.StatusFound, "/auth?redirect="+url.QueryEscape(c.Request.URL.RequestURI()))
 		return
 	}
 	if user.IsMuted() || user.IsBanned() {

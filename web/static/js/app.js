@@ -1326,11 +1326,19 @@
     }
   })();
 
+  function sanitizeLocalRedirect(raw) {
+    const val = String(raw || "/").trim();
+    if (!val.startsWith("/") || val.startsWith("//") || val.includes("\\")) {
+      return "/";
+    }
+    return val;
+  }
+
   document.getElementById("pageLoginForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.currentTarget;
     const submitBtn = form.querySelector('button[type="submit"]');
-    const redirect = form.dataset.redirect || "/";
+    const redirect = sanitizeLocalRedirect(form.dataset.redirect);
     const blk = document.getElementById("loginCaptchaBlock");
     withPending(submitBtn, async () => {
       try {
@@ -1357,7 +1365,7 @@
     e.preventDefault();
     const form = e.currentTarget;
     const submitBtn = form.querySelector('button[type="submit"]');
-    const redirect = form.dataset.redirect || "/";
+    const redirect = sanitizeLocalRedirect(form.dataset.redirect);
     const regCoins = Number(form.dataset.regCoins ?? 80);
     withPending(submitBtn, async () => {
       try {

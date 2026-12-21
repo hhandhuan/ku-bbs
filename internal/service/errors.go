@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -22,6 +23,21 @@ var (
 	ErrInsufficientCoins = errors.New("酷币余额不足")
 	ErrInvalidInput      = errors.New("输入参数不合法")
 )
+
+// IsSafeLocalPath 判断路径是否为安全的站内相对路径（拒绝协议相对路径 //、反斜杠 /\ 与控制字符）。
+func IsSafeLocalPath(raw string) bool {
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
+		return false
+	}
+	if strings.ContainsAny(raw, "\\\r\n\t") {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "" && u.Host == ""
+}
 
 // generateToken 生成指定字节长度的加密安全随机十六进制令牌。
 func generateToken(nBytes int) string {

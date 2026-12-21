@@ -1123,7 +1123,6 @@
         b.classList.toggle("active", b.dataset.palette === initialPalette);
       });
       syncAdminBrandPreview();
-      syncMemberPreview();
       syncDirtyState();
       showToast("已恢复为上次保存的配置", "info");
     });
@@ -1887,8 +1886,9 @@
 
     document.querySelectorAll(".js-delete-achievement").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const ok = await showConfirmModal(`确定删除荣誉成就「${btn.dataset.name || ""}」吗？`, {
+        const ok = await showConfirmModal({
           title: "删除荣誉成就",
+          message: `确定删除荣誉成就「${btn.dataset.name || ""}」吗？`,
           confirmText: "确认删除",
           danger: true,
         });
@@ -1967,7 +1967,7 @@
           showToast("自定义成就图标已上传", "success");
         }
       } catch (err) {
-        showToast(err.message || "上传失败", "danger");
+        showToast(err.message || "上传失败", "error");
       } finally {
         uploadBtn.disabled = false;
         uploadBtn.textContent = origTxt;

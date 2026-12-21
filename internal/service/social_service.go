@@ -43,7 +43,7 @@ type NotificationView struct {
 // hasMeaningfulLink 判断通知跳转链接是否为有效的站内相对路径。
 func hasMeaningfulLink(link string) bool {
 	link = strings.TrimSpace(link)
-	return link != "" && link != "/" && strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//")
+	return link != "" && link != "/" && IsSafeLocalPath(link)
 }
 
 // NewSocialService 创建站内通知、私信与广告位服务实例。

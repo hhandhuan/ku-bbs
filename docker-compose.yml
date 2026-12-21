@@ -4,17 +4,17 @@ services:
     container_name: kubbs-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-change_me_mysql_password}"
       MYSQL_DATABASE: kubbs
       TZ: Asia/Shanghai
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123456"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -24,12 +24,15 @@ services:
     image: redis:7-alpine
     container_name: kubbs-redis
     restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-change_me_redis_password}"
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -49,8 +52,9 @@ services:
       - uploads_data:/app/web/static/uploads
     environment:
       KUBBS_SERVER_MODE: release
-      KUBBS_MYSQL_DSN: "root:root123456@tcp(mysql:3306)/kubbs?charset=utf8mb4&parseTime=true&loc=Local"
+      KUBBS_MYSQL_DSN: "root:${MYSQL_ROOT_PASSWORD:-change_me_mysql_password}@tcp(mysql:3306)/kubbs?charset=utf8mb4&parseTime=true&loc=Local"
       KUBBS_REDIS_ADDR: "redis:6379"
+      KUBBS_REDIS_PASSWORD: "${REDIS_PASSWORD:-change_me_redis_password}"
 
 volumes:
   mysql_data:

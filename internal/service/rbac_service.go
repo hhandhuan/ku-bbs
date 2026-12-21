@@ -61,13 +61,15 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 	}
 
 	cacheKey := fmt.Sprintf("kubbs:perm:%d", user.ID)
-	if raw, err := s.rdb.Get(ctx, cacheKey).Bytes(); err == nil {
-		var codes []string
-		if json.Unmarshal(raw, &codes) == nil {
-			for _, c := range codes {
-				perms[c] = true
+	if s.rdb != nil {
+		if raw, err := s.rdb.Get(ctx, cacheKey).Bytes(); err == nil {
+			var codes []string
+			if json.Unmarshal(raw, &codes) == nil {
+				for _, c := range codes {
+					perms[c] = true
+				}
+				return perms
 			}
-			return perms
 		}
 	}
 
@@ -78,8 +80,10 @@ func (s *RBACService) GetUserPermissions(ctx context.Context, user *model.User) 
 	for _, c := range codes {
 		perms[c] = true
 	}
-	if data, err := json.Marshal(codes); err == nil {
-		_ = s.rdb.Set(ctx, cacheKey, data, UserPermsCacheTTL).Err()
+	if s.rdb != nil {
+		if data, err := json.Marshal(codes); err == nil {
+			_ = s.rdb.Set(ctx, cacheKey, data, UserPermsCacheTTL).Err()
+		}
 	}
 	return perms
 }
@@ -109,6 +113,9 @@ func (s *RBACService) HasPermission(ctx context.Context, user *model.User, permC
 
 // InvalidateUserPerms 清除指定用户在 Redis 中的权限缓存。
 func (s *RBACService) InvalidateUserPerms(ctx context.Context, userID uint64) {
+	if s.rdb == nil {
+		return
+	}
 	_ = s.rdb.Del(ctx, fmt.Sprintf("kubbs:perm:%d", userID)).Err()
 }
 
@@ -140,15 +147,70 @@ func (s *RBACService) GetUserRoleMap(ctx context.Context, userIDs []uint64) map[
 	return res
 }
 
+// dedupUint64 对无符号整数切片去重并保持原有顺序。
+func dedupUint64(ids []uint64) []uint64 {
+	if len(ids) <= 1 {
+		return ids
+	}
+	seen := make(map[uint64]struct{}, len(ids))
+	out := make([]uint64, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
+func hasAllPermCodes(held map[string]bool, codes []string) bool {
+	for _, code := range codes {
+		if !held[code] {
+			return false
+		}
+	}
+	return true
+}
+
 // UpdateRolePermissions 在事务内重置角色的权限节点，失效受影响用户的权限缓存并记录审计日志。
 func (s *RBACService) UpdateRolePermissions(ctx context.Context, operator *model.User, roleID uint64, permIDs []uint64, ip string) error {
+	if !s.HasPermission(ctx, operator, PermAdminRBACManage) {
+		return ErrForbidden
+	}
+	permIDs = dedupUint64(permIDs)
 	now := time.Now()
 	var role model.Role
 	if err := s.db.WithContext(ctx).First(&role, roleID).Error; err != nil {
 		return ErrNotFound
 	}
-	if role.Code == superAdminRoleCode && (operator == nil || !operator.IsAdmin) {
+	if role.Code == superAdminRoleCode && !operator.IsAdmin {
 		return fmt.Errorf("%w: 仅超级管理员可修改超级管理员角色", ErrForbidden)
+	}
+
+	if !operator.IsAdmin {
+		operatorPerms := s.GetUserPermissions(ctx, operator)
+		var existingCodes []string
+		if err := s.db.WithContext(ctx).Table("permissions p").
+			Joins("JOIN role_permissions rp ON rp.permission_id = p.id").
+			Where("rp.role_id = ?", roleID).
+			Pluck("p.code", &existingCodes).Error; err != nil {
+			return err
+		}
+		if !hasAllPermCodes(operatorPerms, existingCodes) {
+			return fmt.Errorf("%w: 无权修改包含更高权限的角色", ErrForbidden)
+		}
+		if len(permIDs) > 0 {
+			var targetCodes []string
+			if err := s.db.WithContext(ctx).Model(&model.Permission{}).
+				Where("id IN ?", permIDs).
+				Pluck("code", &targetCodes).Error; err != nil {
+				return err
+			}
+			if !hasAllPermCodes(operatorPerms, targetCodes) {
+				return fmt.Errorf("%w: 不能授予超出自身范围的权限节点", ErrForbidden)
+			}
+		}
 	}
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -187,6 +249,10 @@ func (s *RBACService) SetUserRoles(ctx context.Context, operator *model.User, ta
 	if !s.HasPermission(ctx, operator, PermAdminRBACManage) {
 		return ErrForbidden
 	}
+	if !operator.IsAdmin && targetUserID == operator.ID {
+		return fmt.Errorf("%w: 不能修改自己的角色分配", ErrForbidden)
+	}
+	roleIDs = dedupUint64(roleIDs)
 	now := time.Now()
 	var target model.User
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -205,6 +271,27 @@ func (s *RBACService) SetUserRoles(ctx context.Context, operator *model.User, ta
 			}
 			if target.IsAdmin || protectedRoles > 0 {
 				return fmt.Errorf("%w: 仅超级管理员可分配或修改超级管理员角色", ErrForbidden)
+			}
+			operatorPerms := s.GetUserPermissions(ctx, operator)
+			targetCurrentCodes, err := loadUserPermissionCodes(tx, targetUserID)
+			if err != nil {
+				return err
+			}
+			if !hasAllPermCodes(operatorPerms, targetCurrentCodes) {
+				return fmt.Errorf("%w: 无权修改更高权限成员的角色", ErrForbidden)
+			}
+			if len(roleIDs) > 0 {
+				var assignCodes []string
+				if err := tx.Table("permissions p").
+					Joins("JOIN role_permissions rp ON rp.permission_id = p.id").
+					Where("rp.role_id IN ?", roleIDs).
+					Distinct("p.code").
+					Pluck("p.code", &assignCodes).Error; err != nil {
+					return err
+				}
+				if !hasAllPermCodes(operatorPerms, assignCodes) {
+					return fmt.Errorf("%w: 不能分配超出自身权限范围的角色", ErrForbidden)
+				}
 			}
 		}
 		if err := tx.Where("user_id = ?", targetUserID).Delete(&model.UserRole{}).Error; err != nil {

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,7 +20,20 @@ import (
 	"kubbsv2/internal/service"
 )
 
-var dangerousSVGRe = regexp.MustCompile(`(?i)<(script|foreignobject|iframe|object|embed|meta|link)\b|javascript:|vbscript:|data:text/html|on[a-z]+\s*=|&#x?[0-9a-f]+;`)
+var (
+	dangerousSVGAttrValRe = regexp.MustCompile(`(?i)javascript:|vbscript:|data:|expression\s*\(|@import|url\s*\(\s*['"]?\s*(?:https?:|//)`)
+	safeSVGFragmentRe     = regexp.MustCompile(`^#[A-Za-z0-9_-]+$`)
+	allowedSVGElements    = map[string]bool{
+		"svg": true, "g": true, "defs": true, "title": true, "desc": true, "symbol": true,
+		"path": true, "circle": true, "ellipse": true, "rect": true, "line": true,
+		"polyline": true, "polygon": true, "text": true, "tspan": true,
+		"lineargradient": true, "radialgradient": true, "stop": true,
+		"clippath": true, "mask": true, "pattern": true, "filter": true,
+		"fegaussianblur": true, "feoffset": true, "feblend": true, "fecolormatrix": true,
+		"fedropshadow": true, "femerge": true, "femergenode": true, "feflood": true,
+		"fecomposite": true, "metadata": true,
+	}
+)
 
 type ImageUploadSpec struct {
 	UploadDir     string
@@ -122,10 +137,10 @@ func detectImageExt(data []byte, origFilename string, spec ImageUploadSpec) (str
 	origExt := strings.ToLower(filepath.Ext(origFilename))
 	if spec.AllowSVG {
 		trimmed := bytes.TrimSpace(data)
-		if (origExt == ".svg" || bytes.Contains(trimmed[:min(len(trimmed), 256)], []byte("<svg"))) &&
-			bytes.Contains(trimmed, []byte("<svg")) {
-			if dangerousSVGRe.Match(trimmed) {
-				return "", fmt.Errorf("%w: SVG 文件包含不安全的脚本内容", service.ErrInvalidInput)
+		headLower := bytes.ToLower(trimmed[:min(len(trimmed), 256)])
+		if origExt == ".svg" || bytes.Contains(headLower, []byte("<svg")) {
+			if err := validateSafeSVG(trimmed); err != nil {
+				return "", err
 			}
 			return ".svg", nil
 		}
@@ -135,4 +150,63 @@ func detectImageExt(data []byte, origFilename string, spec ImageUploadSpec) (str
 	}
 
 	return "", fmt.Errorf("%w: %s", service.ErrInvalidInput, spec.TypeErrMsg)
+}
+
+// validateSafeSVG 使用严格 XML 解析与元素/属性白名单校验 SVG，阻断脚本、动画、外部引用与实体注入。
+func validateSafeSVG(data []byte) error {
+	if len(data) == 0 {
+		return fmt.Errorf("%w: SVG 文件内容为空", service.ErrInvalidInput)
+	}
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec.Strict = true
+	dec.Entity = map[string]string{}
+
+	hasRoot := false
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("%w: SVG 文件格式不合法或包含不安全实体", service.ErrInvalidInput)
+		}
+		switch t := tok.(type) {
+		case xml.Directive:
+			return fmt.Errorf("%w: SVG 文件禁止包含 DOCTYPE 或实体声明", service.ErrInvalidInput)
+		case xml.ProcInst:
+			if !strings.EqualFold(t.Target, "xml") {
+				return fmt.Errorf("%w: SVG 文件包含不安全的处理指令", service.ErrInvalidInput)
+			}
+		case xml.StartElement:
+			tag := strings.ToLower(t.Name.Local)
+			if !hasRoot {
+				if tag != "svg" {
+					return fmt.Errorf("%w: SVG 文件根节点必须为 svg", service.ErrInvalidInput)
+				}
+				hasRoot = true
+			}
+			if !allowedSVGElements[tag] {
+				return fmt.Errorf("%w: SVG 文件包含不允许的元素 <%s>", service.ErrInvalidInput, tag)
+			}
+			for _, attr := range t.Attr {
+				name := strings.ToLower(attr.Name.Local)
+				val := strings.TrimSpace(attr.Value)
+				if strings.HasPrefix(name, "on") {
+					return fmt.Errorf("%w: SVG 文件禁止包含事件处理器属性", service.ErrInvalidInput)
+				}
+				if name == "href" || name == "src" || name == "action" || name == "formaction" {
+					if val != "" && !safeSVGFragmentRe.MatchString(val) {
+						return fmt.Errorf("%w: SVG 文件禁止包含外部或脚本链接", service.ErrInvalidInput)
+					}
+				}
+				if dangerousSVGAttrValRe.MatchString(val) {
+					return fmt.Errorf("%w: SVG 文件包含不安全的属性值", service.ErrInvalidInput)
+				}
+			}
+		}
+	}
+	if !hasRoot {
+		return fmt.Errorf("%w: 未检测到有效的 SVG 内容", service.ErrInvalidInput)
+	}
+	return nil
 }

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -97,11 +99,14 @@ func StaticSecurityHeaders(uploadDir string) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		if strings.HasPrefix(c.Request.URL.Path, "/static/uploads/") {
+		cleanPath := path.Clean("/" + c.Request.URL.Path)
+		if cleanPath == "/static/uploads" || strings.HasPrefix(cleanPath, "/static/uploads/") {
 			c.Header("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
 			c.Header("X-Content-Type-Options", "nosniff")
 			if useCustomFS {
-				customHandler.ServeHTTP(c.Writer, c.Request)
+				req := c.Request.Clone(c.Request.Context())
+				req.URL.Path = cleanPath
+				customHandler.ServeHTTP(c.Writer, req)
 				c.Abort()
 				return
 			}
@@ -299,7 +304,7 @@ func RequirePermPage(rbac *service.RBACService, permCode string, onForbidden fun
 	return func(c *gin.Context) {
 		u := CurrentUser(c)
 		if u == nil {
-			c.Redirect(http.StatusFound, "/auth?redirect="+c.Request.URL.RequestURI())
+			c.Redirect(http.StatusFound, "/auth?redirect="+url.QueryEscape(c.Request.URL.RequestURI()))
 			c.Abort()
 			return
 		}

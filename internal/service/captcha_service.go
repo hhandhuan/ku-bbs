@@ -180,6 +180,9 @@ func (s *CaptchaService) GenerateForScene(ctx context.Context, scene, clientThem
 		return nil, err
 	}
 
+	if s.rdb == nil {
+		return nil, fmt.Errorf("captcha redis client is not initialized")
+	}
 	id := generateToken(16)
 	if err := s.rdb.Set(ctx, "kubbs:captcha:"+id, strings.ToUpper(spec.answer), CaptchaTTL).Err(); err != nil {
 		return nil, err
@@ -201,6 +204,9 @@ func (s *CaptchaService) Verify(ctx context.Context, id, answer string) error {
 	answer = strings.TrimSpace(answer)
 	if id == "" || answer == "" {
 		return fmt.Errorf("%w: 请先输入验证码完成人机校验", ErrInvalidInput)
+	}
+	if s.rdb == nil {
+		return fmt.Errorf("captcha redis client is not initialized")
 	}
 	key := "kubbs:captcha:" + id
 	expected, err := s.rdb.GetDel(ctx, key).Result()

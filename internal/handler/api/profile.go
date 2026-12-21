@@ -45,9 +45,13 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		handler.JSONErr(c, service.ErrInvalidInput)
 		return
 	}
-	if err := h.authSvc.ChangePassword(c.Request.Context(), user.ID, req.OldPassword, req.NewPassword); err != nil {
+	newSID, err := h.authSvc.ChangePassword(c.Request.Context(), user.ID, req.OldPassword, req.NewPassword)
+	if err != nil {
 		handler.JSONErr(c, err)
 		return
+	}
+	if newSID != "" {
+		h.setSessionCookie(c, newSID)
 	}
 	handler.JSONOk(c, gin.H{"ok": true})
 }
@@ -126,6 +130,11 @@ func (h *Handler) UploadCustomCover(c *gin.Context) {
 		if parsed, parseErr := strconv.Atoi(rawPos); parseErr == nil {
 			posY = parsed
 		}
+	}
+	if posY < 0 {
+		posY = 0
+	} else if posY > 100 {
+		posY = 100
 	}
 
 	spent, balance, err := h.siteSvc.SubmitCustomCover(c.Request.Context(), user.ID, uploaded.URL, posY)

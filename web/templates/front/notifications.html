@@ -1,126 +1,194 @@
 {{ define "content" }}
 <div class="container forum-container py-3 py-md-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h5 fw-bold mb-0">消息与私信中心</h1>
+  <div class="forum-inbox-header d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h5 fw-bold mb-1">消息中心</h1>
+      <p class="text-muted mb-0" style="font-size:12.5px;">集中查看互动提醒、系统公告与坛友私信</p>
+    </div>
     {{ if ne .ActiveTab "messages" }}
-    <button type="button" id="btnMarkAllRead" class="btn btn-sm forum-btn-ghost"><i class="bi bi-check2-all me-1"></i>全部标记已读</button>
+    <button type="button" id="btnMarkAllRead" class="forum-inbox-ghost-btn">
+      <i class="bi bi-check2-all" aria-hidden="true"></i>
+      <span>全部标为已读</span>
+    </button>
     {{ end }}
   </div>
 
-  <section class="forum-card">
-    <div class="forum-tabs-bar">
+  <section class="forum-card forum-inbox-shell">
+    <div class="forum-tabs-bar forum-inbox-tabs-bar">
       <ul class="nav forum-tabs">
-        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "all" }}active{{ end }}" href="/notifications?tab=all">全部通知</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "reply" }}active{{ end }}" href="/notifications?tab=reply">回复与提及</a></li>
-        <li class="nav-item"><a class="nav-link {{ if eq .ActiveTab "system" }}active{{ end }}" href="/notifications?tab=system">打赏与系统</a></li>
+        <li class="nav-item">
+          <a class="nav-link {{ if eq .ActiveTab "all" }}active{{ end }}" href="/notifications?tab=all">
+            <i class="bi bi-bell me-1" aria-hidden="true"></i>全部通知
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ if eq .ActiveTab "reply" }}active{{ end }}" href="/notifications?tab=reply">
+            <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>回复与提及
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ if eq .ActiveTab "system" }}active{{ end }}" href="/notifications?tab=system">
+            <i class="bi bi-stars me-1" aria-hidden="true"></i>打赏与系统
+          </a>
+        </li>
         <li class="nav-item">
           <a class="nav-link {{ if eq .ActiveTab "messages" }}active{{ end }}" href="/notifications?tab=messages">
-            站内私信{{ if gt .UnreadDMCount 0 }} <span class="badge rounded-pill text-bg-danger ms-1">{{ .UnreadDMCount }}</span>{{ end }}
+            <i class="bi bi-envelope me-1" aria-hidden="true"></i>站内私信
+            {{- if gt .UnreadDMCount 0 }}<span class="forum-inbox-tab-badge ms-1">{{ .UnreadDMCount }}</span>{{ end -}}
           </a>
         </li>
       </ul>
     </div>
 
     {{ if eq .ActiveTab "messages" }}
-    <div class="row g-0" style="min-height:420px;">
-      <div class="col-md-4 forum-dm-sidebar">
-        <div class="p-2 border-bottom small fw-semibold text-muted">会话列表</div>
-        <div class="forum-dm-list">
-        {{ range .Conversations }}
-        <a href="/notifications?tab=messages&page={{ $.Page }}&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
-          <img src="{{ .Peer.AvatarURL }}" alt="{{ .Peer.Username }}" class="forum-mini-avatar forum-avatar-img">
-          <div class="min-w-0 flex-grow-1">
-            <div class="d-flex justify-content-between align-items-center gap-1">
-              <span class="small fw-semibold text-truncate">{{ .Peer.Username }}</span>
-              {{ if gt .UnreadCount 0 }}<span class="badge rounded-pill text-bg-danger">{{ .UnreadCount }}</span>{{ end }}
-            </div>
-            <div class="small text-muted text-truncate">{{ .LastContent }}</div>
-          </div>
-        </a>
-        {{ else }}
-        <div class="p-4 text-center text-muted">
-          <i class="bi bi-chat-dots fs-3 d-block mb-1 opacity-50"></i>
-          <div class="small">暂无历史会话</div>
+    <div class="row g-0 forum-dm-layout">
+      <div class="col-md-4 forum-dm-sidebar d-flex flex-column">
+        <div class="forum-dm-sidebar-head">
+          <span>最近会话</span>
+          <span class="forum-num text-muted">{{ len .Conversations }}</span>
         </div>
-        {{ end }}
+        <div class="forum-dm-list flex-grow-1">
+          {{ range .Conversations }}
+          <a href="/notifications?tab=messages&page={{ $.Page }}&to={{ .Peer.Username }}" class="forum-dm-peer d-flex align-items-center gap-2 {{ if and $.ActivePeer (eq $.ActivePeer.ID .Peer.ID) }}active{{ end }}">
+            <img src="{{ .Peer.AvatarURL }}" alt="{{ .Peer.Username }}" class="forum-dm-peer-avatar forum-avatar-img">
+            <div class="min-w-0 flex-grow-1">
+              <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="forum-dm-peer-name text-truncate">{{ .Peer.Username }}</span>
+                {{ if gt .UnreadCount 0 }}<span class="forum-dm-unread-pill">{{ .UnreadCount }}</span>{{ end }}
+              </div>
+              <div class="forum-dm-peer-preview text-truncate">{{ .LastContent }}</div>
+            </div>
+          </a>
+          {{ else }}
+          <div class="forum-inbox-empty py-5">
+            <div class="forum-inbox-empty-icon"><i class="bi bi-chat-dots" aria-hidden="true"></i></div>
+            <div class="forum-inbox-empty-title">暂无历史会话</div>
+            <div class="forum-inbox-empty-desc">在坛友主页点击「发私信」即可开启对话</div>
+          </div>
+          {{ end }}
         </div>
         {{ if or .HasNext (gt .Page 1) }}
-        <nav class="d-flex justify-content-center gap-3 py-2 small" aria-label="会话分页">
-          {{ if gt .Page 1 }}<a href="?tab=messages&page={{ sub .Page 1 }}">上一页</a>{{ end }}
-          <span>第 {{ .Page }} 页</span>
-          {{ if .HasNext }}<a href="?tab=messages&page={{ add .Page 1 }}">下一页</a>{{ end }}
+        <nav class="forum-inbox-pager border-top" aria-label="会话分页">
+          {{ if gt .Page 1 }}<a class="forum-inbox-pager-link" href="?tab=messages&page={{ sub .Page 1 }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>上一页</a>{{ else }}<span class="forum-inbox-pager-link is-disabled">上一页</span>{{ end }}
+          <span class="forum-inbox-pager-cur forum-num">第 {{ .Page }} 页</span>
+          {{ if .HasNext }}<a class="forum-inbox-pager-link" href="?tab=messages&page={{ add .Page 1 }}">下一页<i class="bi bi-chevron-right" aria-hidden="true"></i></a>{{ else }}<span class="forum-inbox-pager-link is-disabled">下一页</span>{{ end }}
         </nav>
         {{ end }}
       </div>
+
       <div class="col-md-8 d-flex flex-column forum-dm-main">
         {{ if .ActivePeer }}
-        <div class="p-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-semibold small">与 {{ .ActivePeer.Username }} 的私信</span>
-          <a href="/u/{{ .ActivePeer.Username }}" class="small text-muted">查看主页</a>
-        </div>
+        <header class="forum-dm-chat-head">
+          <a href="/u/{{ .ActivePeer.Username }}" class="d-inline-flex align-items-center gap-2 text-decoration-none min-w-0">
+            <img src="{{ .ActivePeer.AvatarURL }}" alt="{{ .ActivePeer.Username }}" class="forum-dm-head-avatar forum-avatar-img">
+            <span class="fw-semibold text-body text-truncate" style="font-size:14px;">{{ .ActivePeer.Username }}</span>
+          </a>
+          <a href="/u/{{ .ActivePeer.Username }}" class="forum-inbox-ghost-btn">
+            <span>主页</span>
+            <i class="bi bi-arrow-up-right" style="font-size:11px;" aria-hidden="true"></i>
+          </a>
+        </header>
+
         {{ if or .HasOlder (gt .History 1) }}
-        <nav class="d-flex justify-content-center gap-3 py-2 small" aria-label="私信历史">
-          {{ if .HasOlder }}<a href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ add .History 1 }}">更早消息</a>{{ end }}
-          {{ if gt .History 1 }}<a href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ sub .History 1 }}">较新消息</a>{{ end }}
+        <nav class="forum-dm-history-bar" aria-label="私信历史">
+          {{ if .HasOlder }}<a class="forum-dm-history-pill" href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ add .History 1 }}"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>查看更早消息</a>{{ end }}
+          {{ if gt .History 1 }}<a class="forum-dm-history-pill" href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}&history={{ sub .History 1 }}">返回较新消息<i class="bi bi-chevron-down ms-1" aria-hidden="true"></i></a>{{ end }}
         </nav>
         {{ end }}
-        <div id="dmMessageList" data-has-peer="1" data-self-name="{{ .CurrentUser.Username }}" class="p-3 flex-grow-1 d-flex flex-column gap-2" style="max-height:340px;overflow-y:auto;">
+
+        <div id="dmMessageList" data-has-peer="1" data-self-name="{{ .CurrentUser.Username }}" class="forum-dm-messages flex-grow-1 d-flex flex-column gap-3">
           {{ range .Messages }}
           <div class="d-flex flex-column {{ if eq .SenderID $.CurrentUser.ID }}align-items-end{{ else }}align-items-start{{ end }}">
             <div class="forum-chat-bubble {{ if eq .SenderID $.CurrentUser.ID }}mine{{ else }}other{{ end }}">{{ .Content }}</div>
-            <span class="text-muted mt-1" style="font-size:11px;">{{ .Sender.Username }} · {{ formatTime .CreatedAt }}</span>
+            <span class="forum-chat-meta">{{ .Sender.Username }} · {{ formatTime .CreatedAt }}</span>
           </div>
           {{ else }}
-          <div class="text-center text-muted small my-auto js-dm-empty">发一条私信打个招呼吧</div>
+          <div class="forum-inbox-empty my-auto js-dm-empty">
+            <div class="forum-inbox-empty-icon"><i class="bi bi-send" aria-hidden="true"></i></div>
+            <div class="forum-inbox-empty-title">和 {{ .ActivePeer.Username }} 打个招呼吧</div>
+          </div>
           {{ end }}
         </div>
+
         {{ if gt .History 1 }}
-        <a class="p-2 text-center small border-top" href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}">返回最新消息并回复</a>
+        <div class="forum-dm-composer-bar justify-content-center">
+          <a class="forum-dm-history-pill" href="?tab=messages&page={{ .Page }}&to={{ .ActivePeer.Username }}">
+            <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>返回最新消息并回复
+          </a>
+        </div>
         {{ else }}
-        <form id="dmForm" data-peer="{{ .ActivePeer.Username }}" class="p-2 px-3 border-top d-flex gap-2">
-          <input type="text" id="dmInput" class="form-control form-control-sm" placeholder="输入私信内容..." required>
-          <button type="submit" class="btn btn-sm forum-btn-primary flex-shrink-0">发送</button>
+        <form id="dmForm" data-peer="{{ .ActivePeer.Username }}" class="forum-dm-composer-bar">
+          <input type="text" id="dmInput" class="form-control forum-dm-input" placeholder="给 {{ .ActivePeer.Username }} 发私信…" autocomplete="off" required>
+          <button type="submit" class="btn btn-sm forum-btn-primary forum-dm-send-btn flex-shrink-0">
+            <i class="bi bi-send-fill me-1" aria-hidden="true"></i>发送
+          </button>
         </form>
         {{ end }}
         {{ else }}
-        <div class="text-center text-muted small my-auto p-4">选择左侧会话，或在任意坛友主页点击「发私信」开始对话。</div>
+        <div class="forum-inbox-empty my-auto p-5">
+          <div class="forum-inbox-empty-icon"><i class="bi bi-envelope-paper" aria-hidden="true"></i></div>
+          <div class="forum-inbox-empty-title">未选择会话</div>
+          <div class="forum-inbox-empty-desc">从左侧选择一位坛友，或在任意个人主页点击「发私信」开始对话</div>
+        </div>
         {{ end }}
       </div>
     </div>
     {{ else }}
-      {{ range .Notifications }}
-      <div class="forum-notify-item {{ if not .IsRead }}unread{{ end }} d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-start gap-2 gap-sm-3">
-        <div class="min-w-0 flex-grow-1">
-          <div class="d-flex flex-wrap align-items-center gap-1">
-            {{ if not .IsRead }}<span class="f-badge f-badge-new js-unread-badge">未读</span>{{ end }}
-            {{ if .IsBroadcast }}<span class="f-badge f-badge-top">全站广播</span>
-            {{ else if eq .Type "system" }}<span class="f-badge f-badge-digest">系统消息</span>{{ end }}
+      <div class="forum-notify-list">
+        {{ range .Notifications }}
+        <article class="forum-notify-item {{ if not .IsRead }}unread{{ end }}">
+          <div class="forum-notify-icon {{ if .IsBroadcast }}is-broadcast{{ else if eq .Type "system" }}is-system{{ else if or (eq .Type "tip") (eq .Type "bounty") }}is-coin{{ else if eq .Type "mention" }}is-mention{{ else }}is-reply{{ end }}" aria-hidden="true">
+            {{- if .IsBroadcast }}<i class="bi bi-megaphone"></i>
+            {{- else if eq .Type "system" }}<i class="bi bi-shield-check"></i>
+            {{- else if or (eq .Type "tip") (eq .Type "bounty") }}<i class="bi bi-coin"></i>
+            {{- else if eq .Type "mention" }}<i class="bi bi-at"></i>
+            {{- else if eq .Type "quote" }}<i class="bi bi-quote"></i>
+            {{- else }}<i class="bi bi-chat-dots"></i>{{ end -}}
+          </div>
+
+          <div class="forum-notify-main min-w-0 flex-grow-1">
+            <div class="forum-notify-title-row">
+              {{ if not .IsRead }}<span class="forum-notify-dot js-unread-badge" title="未读" aria-label="未读"></span>{{ end }}
+              {{ if .IsBroadcast }}<span class="forum-notify-kind is-broadcast">全站广播</span>
+              {{ else if eq .Type "system" }}<span class="forum-notify-kind is-system">系统</span>{{ end }}
+              {{ if .HasLink }}
+              <a href="{{ .Link }}" class="forum-notify-title-link text-break">{{ .Title }}</a>
+              {{ else }}
+              <span class="forum-notify-title-text text-break">{{ .Title }}</span>
+              {{ end }}
+            </div>
+            {{ if .Content }}<div class="forum-notify-content mt-2">{{ .Content }}</div>{{ end }}
+            <div class="forum-notify-time">{{ formatTime .CreatedAt }}</div>
+          </div>
+
+          <div class="forum-notify-actions flex-shrink-0">
+            {{ if not .IsRead }}
+            <button type="button" class="forum-notify-act-btn js-mark-one-read" data-id="{{ .ID }}" data-broadcast="{{ if .IsBroadcast }}1{{ else }}0{{ end }}" title="标为已读">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              <span>已读</span>
+            </button>
+            {{ end }}
             {{ if .HasLink }}
-            <a href="{{ .Link }}" class="fw-medium text-break">{{ .Title }}</a>
-            {{ else }}
-            <span class="fw-medium text-break">{{ .Title }}</span>
+            <a href="{{ .Link }}" class="forum-notify-go-link" title="查看详情" aria-label="查看详情">
+              <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+            </a>
             {{ end }}
           </div>
-          {{ if .Content }}<div class="forum-notify-content mt-2">{{ .Content }}</div>{{ end }}
-          <div class="small text-muted mt-1">{{ formatTime .CreatedAt }}</div>
+        </article>
+        {{ else }}
+        <div class="forum-inbox-empty py-5">
+          <div class="forum-inbox-empty-icon"><i class="bi bi-inbox" aria-hidden="true"></i></div>
+          <div class="forum-inbox-empty-title">这里很安静</div>
+          <div class="forum-inbox-empty-desc">暂时没有新的通知消息</div>
         </div>
-        <div class="flex-shrink-0 d-flex align-items-center justify-content-end gap-1">
-          {{ if not .IsRead }}
-          <button type="button" class="btn btn-sm forum-btn-ghost js-mark-one-read" data-id="{{ .ID }}" data-broadcast="{{ if .IsBroadcast }}1{{ else }}0{{ end }}">标为已读</button>
-          {{ end }}
-          {{ if .HasLink }}
-          <a href="{{ .Link }}" class="btn btn-sm forum-btn-ghost">查看</a>
-          {{ end }}
-        </div>
+        {{ end }}
       </div>
-      {{ else }}
-      <div class="text-center py-5 text-muted small">暂无通知</div>
-      {{ end }}
+
       {{ if or .HasNext (gt .Page 1) }}
-      <nav class="d-flex justify-content-center gap-3 py-3 small" aria-label="通知分页">
-        {{ if gt .Page 1 }}<a href="?tab={{ .ActiveTab }}&page={{ sub .Page 1 }}">上一页</a>{{ end }}
-        <span>第 {{ .Page }} 页</span>
-        {{ if .HasNext }}<a href="?tab={{ .ActiveTab }}&page={{ add .Page 1 }}">下一页</a>{{ end }}
+      <nav class="forum-inbox-pager border-top" aria-label="通知分页">
+        {{ if gt .Page 1 }}<a class="forum-inbox-pager-link" href="?tab={{ .ActiveTab }}&page={{ sub .Page 1 }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>上一页</a>{{ else }}<span class="forum-inbox-pager-link is-disabled">上一页</span>{{ end }}
+        <span class="forum-inbox-pager-cur forum-num">第 {{ .Page }} 页</span>
+        {{ if .HasNext }}<a class="forum-inbox-pager-link" href="?tab={{ .ActiveTab }}&page={{ add .Page 1 }}">下一页<i class="bi bi-chevron-right" aria-hidden="true"></i></a>{{ else }}<span class="forum-inbox-pager-link is-disabled">下一页</span>{{ end }}
       </nav>
       {{ end }}
     {{ end }}

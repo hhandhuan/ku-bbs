@@ -106,6 +106,15 @@ func TestStaticSecurityHeaders(t *testing.T) {
 		t.Fatalf("expected nosniff header, got %q", nosniff)
 	}
 
+	wTraversal := httptest.NewRecorder()
+	r.ServeHTTP(wTraversal, httptest.NewRequest(http.MethodGet, "/static/css/../uploads/test.svg", nil))
+	if csp := wTraversal.Header().Get("Content-Security-Policy"); csp == "" {
+		t.Fatal("expected sandbox CSP header on non-canonical /static/css/../uploads/ response")
+	}
+	if nosniff := wTraversal.Header().Get("X-Content-Type-Options"); nosniff != "nosniff" {
+		t.Fatalf("expected nosniff header on non-canonical path, got %q", nosniff)
+	}
+
 	wCSS := httptest.NewRecorder()
 	r.ServeHTTP(wCSS, httptest.NewRequest(http.MethodGet, "/static/css/forum.css", nil))
 	if csp := wCSS.Header().Get("Content-Security-Policy"); csp != "" {

@@ -823,19 +823,27 @@ func (s *AdminService) ListAllAds(ctx context.Context) []model.AdSlot {
 // SaveAd 新增或更新广告位配置并记录审计日志。
 func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint64, slotKey, variant, tag, title, desc, cta, targetURL string, isActive bool, ip string) error {
 	title = strings.TrimSpace(title)
-	if title == "" || strings.TrimSpace(slotKey) == "" {
+	slotKey = strings.TrimSpace(slotKey)
+	if title == "" || slotKey == "" {
 		return fmt.Errorf("%w: 广告位标识与标题不能为空", ErrInvalidInput)
+	}
+	targetURL = strings.TrimSpace(targetURL)
+	if targetURL != "" {
+		isHTTP := strings.HasPrefix(targetURL, "http://") || strings.HasPrefix(targetURL, "https://")
+		if !isHTTP && !IsSafeLocalPath(targetURL) {
+			return fmt.Errorf("%w: 跳转链接仅支持 http(s):// 或站内相对路径", ErrInvalidInput)
+		}
 	}
 	now := time.Now()
 	if id == 0 {
 		ad := model.AdSlot{
-			SlotKey:     strings.TrimSpace(slotKey),
+			SlotKey:     slotKey,
 			Variant:     strings.TrimSpace(variant),
 			Tag:         strings.TrimSpace(tag),
 			Title:       title,
 			Description: strings.TrimSpace(desc),
 			CTAText:     strings.TrimSpace(cta),
-			TargetURL:   strings.TrimSpace(targetURL),
+			TargetURL:   targetURL,
 			IsActive:    isActive,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -852,10 +860,12 @@ func (s *AdminService) SaveAd(ctx context.Context, operator *model.User, id uint
 	}
 
 	if err := s.db.WithContext(ctx).Model(&model.AdSlot{}).Where("id = ?", id).Updates(map[string]any{
+		"variant":     strings.TrimSpace(variant),
+		"tag":         strings.TrimSpace(tag),
 		"title":       title,
 		"description": strings.TrimSpace(desc),
 		"cta_text":    strings.TrimSpace(cta),
-		"target_url":  strings.TrimSpace(targetURL),
+		"target_url":  targetURL,
 		"is_active":   isActive,
 		"updated_at":  now,
 	}).Error; err != nil {
@@ -895,7 +905,7 @@ func (s *AdminService) SendSystemMessage(ctx context.Context, operator *model.Us
 	if link == "/" {
 		link = ""
 	}
-	if link != "" && (!strings.HasPrefix(link, "/") || strings.HasPrefix(link, "//")) {
+	if link != "" && !IsSafeLocalPath(link) {
 		return fmt.Errorf("%w: 跳转链接必须是站内路径（以 / 开头）", ErrInvalidInput)
 	}
 

@@ -265,29 +265,36 @@ func (s *AuthService) UpdateCover(ctx context.Context, userID uint64, cover stri
 	return s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", userID).Updates(updates).Error
 }
 
-// ChangePassword 验证原密码后将用户登录密码更新为新的 bcrypt 哈希值。
-func (s *AuthService) ChangePassword(ctx context.Context, userID uint64, oldPwd, newPwd string) error {
+// ChangePassword 验证原密码后更新登录密码，吊销该用户全部旧会话并签发新会话令牌。
+func (s *AuthService) ChangePassword(ctx context.Context, userID uint64, oldPwd, newPwd string) (string, error) {
 	if len(newPwd) < model.PasswordMinLen {
-		return fmt.Errorf("%w: 新密码长度不能少于 %d 位", ErrInvalidInput, model.PasswordMinLen)
+		return "", fmt.Errorf("%w: 新密码长度不能少于 %d 位", ErrInvalidInput, model.PasswordMinLen)
+	}
+	if len([]byte(newPwd)) > 72 {
+		return "", fmt.Errorf("%w: 新密码长度不能超过 72 字节", ErrInvalidInput)
 	}
 	if oldPwd == newPwd {
-		return fmt.Errorf("%w: 新密码不能与原密码相同", ErrInvalidInput)
+		return "", fmt.Errorf("%w: 新密码不能与原密码相同", ErrInvalidInput)
 	}
 	var user model.User
 	if err := s.db.WithContext(ctx).First(&user, userID).Error; err != nil {
-		return ErrNotFound
+		return "", ErrNotFound
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(oldPwd)); err != nil {
-		return fmt.Errorf("%w: 原密码不正确", ErrInvalidInput)
+		return "", fmt.Errorf("%w: 原密码不正确", ErrInvalidInput)
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(newPwd), bcrypt.DefaultCost)
 	if err != nil {
-		return err
+		return "", err
 	}
-	return s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", userID).Updates(map[string]any{
+	if err := s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", userID).Updates(map[string]any{
 		"password_hash": string(hash),
 		"updated_at":    time.Now(),
-	}).Error
+	}).Error; err != nil {
+		return "", err
+	}
+	revokeUserSessions(ctx, s.rdb, userID)
+	return s.createSession(ctx, userID)
 }
 
 // ToggleFollowUser 切换当前用户对目标用户的关注状态，并返回最新关注状态与粉丝总数。

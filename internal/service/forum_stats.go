@@ -133,10 +133,11 @@ func (s *ForumService) GetHotTags(ctx context.Context, limit int) []HotTag {
 
 	var rows []json.RawMessage
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
-		Where("deleted_at IS NULL AND tags_json IS NOT NULL").
-		Order("id DESC").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.deleted_at IS NULL AND threads.tags_json IS NOT NULL").
+		Order("threads.id DESC").
 		Limit(1000).
-		Pluck("tags_json", &rows).Error
+		Pluck("threads.tags_json", &rows).Error
 
 	counts := make(map[string]int)
 	for _, raw := range rows {
@@ -196,9 +197,10 @@ func (s *ForumService) GetHotThreads(ctx context.Context, limit int) []model.Thr
 	}
 	var list []model.Thread
 	_ = s.db.WithContext(ctx).
-		Select("id, board_id, user_id, title, replies_count, views_count, created_at").
-		Where("deleted_at IS NULL").
-		Order("replies_count DESC, views_count DESC").
+		Select("threads.id, threads.board_id, threads.user_id, threads.title, threads.replies_count, threads.views_count, threads.created_at").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.deleted_at IS NULL").
+		Order("threads.replies_count DESC, threads.views_count DESC").
 		Limit(fetchLimit).
 		Find(&list).Error
 	if s.rdb != nil {

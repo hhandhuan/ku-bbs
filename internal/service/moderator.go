@@ -347,6 +347,21 @@ func (s *ForumService) ModerateThreadFront(ctx context.Context, rbac *RBACServic
 	if operator.IsAdmin || (rbac != nil && rbac.HasPermission(ctx, operator, PermAdminThreadsManage)) {
 		permCode = PermAdminThreadsManage
 	}
+	if action == "move_board" && permCode != PermAdminThreadsManage {
+		slug := strings.TrimSpace(targetBoardSlug)
+		if slug == "" {
+			return "", fmt.Errorf("%w: 请选择要移至的目标版块", ErrInvalidInput)
+		}
+		var destBoard model.Board
+		if err := s.db.WithContext(ctx).Where("slug = ? AND is_hidden = 0", slug).First(&destBoard).Error; err != nil {
+			return "", fmt.Errorf("%w: 目标版块不存在或不可用", ErrNotFound)
+		}
+		if destBoard.ID != t.BoardID && !s.CanModerateBoard(ctx, rbac, operator, destBoard.ID) {
+			if allowed, _, detailErr := destBoard.EvaluatePostAccess(operator, false, time.Now()); !allowed {
+				return "", fmt.Errorf("%w: 无权将主题移入版块「%s」（%s）", ErrForbidden, destBoard.Name, detailErr)
+			}
+		}
+	}
 	return executeThreadModeration(ctx, s.db, s.rdb, s.siteSvc, rbac, operator, &t, permCode, action, targetBoardSlug, ip)
 }
 

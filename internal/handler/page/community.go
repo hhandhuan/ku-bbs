@@ -140,7 +140,7 @@ func (h *Handler) Auth(c *gin.Context) {
 		return
 	}
 	redirect := c.DefaultQuery("redirect", "/")
-	if !strings.HasPrefix(redirect, "/") || strings.HasPrefix(redirect, "//") {
+	if !service.IsSafeLocalPath(redirect) {
 		redirect = "/"
 	}
 	data := h.BaseData(c, "登录与注册", "")

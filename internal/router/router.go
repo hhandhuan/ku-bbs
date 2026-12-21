@@ -70,12 +70,16 @@ func New(deps Deps) *gin.Engine {
 // registerHealthRoute 注册 MySQL 与 Redis 探活健康检查接口。
 func registerHealthRoute(r *gin.Engine, db *gorm.DB, rdb *redis.Client) {
 	r.GET("/healthz", func(c *gin.Context) {
-		sqlDB, _ := db.DB()
-		if err := sqlDB.PingContext(c.Request.Context()); err != nil {
+		if db == nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "mysql_down"})
 			return
 		}
-		if err := rdb.Ping(c.Request.Context()).Err(); err != nil {
+		sqlDB, err := db.DB()
+		if err != nil || sqlDB == nil || sqlDB.PingContext(c.Request.Context()) != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "mysql_down"})
+			return
+		}
+		if rdb == nil || rdb.Ping(c.Request.Context()).Err() != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "redis_down"})
 			return
 		}

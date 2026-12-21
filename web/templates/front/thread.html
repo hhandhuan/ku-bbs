@@ -1,63 +1,64 @@
 {{ define "content" }}
 <div class="container forum-container py-3 py-md-4">
-  <nav class="forum-breadcrumb mb-3" aria-label="面包屑导航">
-    <a href="/">首页</a> <span class="mx-1">/</span>
-    <a href="/boards">全部版块</a> <span class="mx-1">/</span>
-    <a href="/b/{{ .Thread.Board.Slug }}">{{ .Thread.Board.Name }}</a> <span class="mx-1">/</span>
-    <span>主题正文</span>
-  </nav>
+  <div class="forum-thread-top-strip d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <nav class="forum-breadcrumb mb-0" aria-label="面包屑导航">
+      <a href="/">首页</a> <span class="mx-1">/</span>
+      <a href="/boards">全部版块</a> <span class="mx-1">/</span>
+      <a href="/b/{{ .Thread.Board.Slug }}">{{ .Thread.Board.Name }}</a> <span class="mx-1">/</span>
+      <span>主题正文</span>
+    </nav>
+
+    {{ if .CanModerate }}
+    <div class="dropdown">
+      <button type="button" class="forum-mod-pill dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="forum-mod-pill-dot" aria-hidden="true"></span>
+        <span>版务</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+        <li class="dropdown-header py-1">版务治理</li>
+        <li>
+          <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_pin">
+            <i class="bi bi-pin-angle me-2{{ if .Thread.IsPinned }} text-primary{{ end }}" aria-hidden="true"></i>{{ if .Thread.IsPinned }}取消置顶{{ else }}置顶主题{{ end }}
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_digest">
+            <i class="bi bi-award me-2{{ if .Thread.IsDigest }} text-primary{{ end }}" aria-hidden="true"></i>{{ if .Thread.IsDigest }}取消精华{{ else }}设为精华{{ end }}
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_lock">
+            <i class="bi {{ if .Thread.IsLocked }}bi-unlock{{ else }}bi-lock{{ end }} me-2" aria-hidden="true"></i>{{ if .Thread.IsLocked }}解锁回复{{ else }}锁定回复{{ end }}
+          </button>
+        </li>
+        {{ if .AllBoards }}
+        <li><hr class="dropdown-divider my-1"></li>
+        <li class="dropdown-header py-1">移动至其他版块</li>
+        <li>
+          <div style="max-height:240px;overflow-y:auto;">
+            {{ range .AllBoards }}
+            {{ if ne .ID $.Thread.BoardID }}
+            <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ $.Thread.ID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
+              <i class="bi {{ .Icon }} text-muted me-2" aria-hidden="true"></i>{{ .Name }}
+            </button>
+            {{ end }}
+            {{ end }}
+          </div>
+        </li>
+        {{ end }}
+        <li><hr class="dropdown-divider my-1"></li>
+        <li>
+          <button type="button" class="dropdown-item text-danger js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="delete" data-title="{{ .Thread.Title }}">
+            <i class="bi bi-trash3 me-2" aria-hidden="true"></i>下架删帖
+          </button>
+        </li>
+      </ul>
+    </div>
+    {{ end }}
+  </div>
 
   <div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-9">
-      {{ if .CanModerate }}
-      <section class="forum-mod-bar mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div class="d-flex align-items-center gap-2 small fw-semibold">
-          <span class="forum-mod-bar-dot"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i></span>
-          <span>版务治理</span>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-1">
-          <button type="button" class="btn btn-sm {{ if .Thread.IsPinned }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_pin">
-            <i class="bi bi-pin-angle me-1"></i>{{ if .Thread.IsPinned }}取消置顶{{ else }}置顶{{ end }}
-          </button>
-          <button type="button" class="btn btn-sm {{ if .Thread.IsDigest }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} py-0 px-2 js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_digest">
-            <i class="bi bi-award me-1"></i>{{ if .Thread.IsDigest }}取消精华{{ else }}精华{{ end }}
-          </button>
-          <div class="dropdown">
-            <button type="button" class="btn btn-sm forum-btn-ghost py-0 px-2 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-sliders me-1"></i>更多治理
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
-              <li>
-                <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="toggle_lock">
-                  <i class="bi {{ if .Thread.IsLocked }}bi-unlock{{ else }}bi-lock{{ end }} me-2"></i>{{ if .Thread.IsLocked }}解锁回复{{ else }}锁定回复{{ end }}
-                </button>
-              </li>
-              {{ if .AllBoards }}
-              <li><hr class="dropdown-divider my-1"></li>
-              <li class="dropdown-header py-1">移动至其他版块</li>
-              <li>
-                <div style="max-height:240px;overflow-y:auto;">
-                  {{ range .AllBoards }}
-                  {{ if ne .ID $.Thread.BoardID }}
-                  <button type="button" class="dropdown-item js-front-mod-thread" data-id="{{ $.Thread.ID }}" data-action="move_board" data-target-slug="{{ .Slug }}" data-target-name="{{ .Name }}">
-                    <i class="bi {{ .Icon }} text-muted me-2"></i>{{ .Name }}
-                  </button>
-                  {{ end }}
-                  {{ end }}
-                </div>
-              </li>
-              {{ end }}
-              <li><hr class="dropdown-divider my-1"></li>
-              <li>
-                <button type="button" class="dropdown-item text-danger js-front-mod-thread" data-id="{{ .Thread.ID }}" data-action="delete" data-title="{{ .Thread.Title }}">
-                  <i class="bi bi-trash3 me-2"></i>下架删帖
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-      {{ end }}
 
       <!-- 1楼主题详情主卡片 -->
       <article class="forum-card forum-thread-article mb-3" id="floor-1">
@@ -108,9 +109,6 @@
               <div class="forum-bounty-callout-title">悬赏问答进行中 · 已托管 <strong>{{ .Thread.BountyCoins }} 酷币</strong></div>
               <div class="forum-bounty-callout-desc">楼主采纳最佳答案后赏金将自动全额发放给答主{{ if gt .SiteConfig.BountyAcceptRep 0 }}，并额外奖励 +{{ .SiteConfig.BountyAcceptRep }} 社区威望{{ end }}。</div>
             </div>
-            {{ if and (not .Thread.IsLocked) .CanReplyInBoard }}
-            <a href="{{ if .CurrentUser }}#replyBox{{ else }}/auth?redirect=/t/{{ .Thread.ID }}{{ end }}" class="btn btn-sm forum-btn-primary flex-shrink-0">{{ if .CurrentUser }}我来解答{{ else }}登录解答{{ end }}</a>
-            {{ end }}
           </div>
           {{ end }}
 
@@ -127,10 +125,10 @@
           {{ end }}
 
           {{ if .Thread.Author.Signature }}
-          <div class="forum-thread-sig">
-            <i class="bi bi-feather forum-thread-sig-mark" aria-hidden="true"></i>
-            <span>{{ .Thread.Author.Signature }}</span>
-          </div>
+          <aside class="forum-thread-sig" aria-label="楼主个性签名">
+            <span class="forum-thread-sig-mark" aria-hidden="true"><i class="bi bi-feather"></i></span>
+            <span class="forum-thread-sig-text">{{ .Thread.Author.Signature }}</span>
+          </aside>
           {{ end }}
         </div>
 
@@ -187,7 +185,7 @@
               <ul class="dropdown-menu shadow-sm small">
                 <li>
                   <button type="button" id="btnShareThread" class="dropdown-item">
-                    <i class="bi bi-link-45deg me-2" aria-hidden="true"></i>复制帖子链接
+                    <i class="bi bi-link-45deg me-2" aria-hidden="true"></i>复制
                   </button>
                 </li>
                 {{ if .IsAuthor }}
@@ -202,7 +200,7 @@
                 <li><hr class="dropdown-divider my-1"></li>
                 <li>
                   <button type="button" class="dropdown-item text-danger js-open-report" data-type="thread" data-id="{{ .Thread.ID }}" data-label="主题《{{ .Thread.Title }}》">
-                    <i class="bi bi-flag me-2" aria-hidden="true"></i>举报违规内容
+                    <i class="bi bi-flag me-2" aria-hidden="true"></i>举报
                   </button>
                 </li>
                 {{ end }}
@@ -245,6 +243,7 @@
             <a href="/t/{{ .Thread.ID }}?sort=asc#replies" class="forum-replies-filter-btn {{ if eq .ReplySort "asc" }}active{{ end }}">正序</a>
             <a href="/t/{{ .Thread.ID }}?sort=desc#replies" class="forum-replies-filter-btn {{ if eq .ReplySort "desc" }}active{{ end }}">倒序</a>
             <a href="/t/{{ .Thread.ID }}?sort=hot#replies" class="forum-replies-filter-btn {{ if eq .ReplySort "hot" }}active{{ end }}">热门赞同</a>
+            <span class="forum-replies-filter-sep" aria-hidden="true"></span>
             <a href="/t/{{ .Thread.ID }}?sort=author#replies" class="forum-replies-filter-btn {{ if eq .ReplySort "author" }}active{{ end }}">只看楼主</a>
           </div>
         </header>
@@ -273,21 +272,27 @@
 
                 {{ with .QuoteReply }}
                 {{ if .DeletedAt }}
-                <div class="forum-reply-quote is-deleted"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>引用的 #{{ .FloorNum }}楼 回复已删除</div>
-                {{ else }}
-                <div class="forum-reply-quote">
-                  <div class="forum-reply-quote-head">
-                    <a href="/t/{{ $.Thread.ID }}?sort={{ if or (eq $.ReplySort "author") (eq $.ReplySort "hot") }}asc{{ else }}{{ $.ReplySort }}{{ end }}&amp;floor={{ .FloorNum }}#floor-{{ .FloorNum }}" class="forum-reply-quote-link">
-                      <i class="bi bi-reply-fill" style="transform:scaleX(-1);" aria-hidden="true"></i>
-                      <span>{{ .Author.Username }}</span>
-                      <span class="forum-reply-quote-floor">#{{ .FloorNum }}楼</span>
-                    </a>
-                    <a href="/t/{{ $.Thread.ID }}?sort={{ if or (eq $.ReplySort "author") (eq $.ReplySort "hot") }}asc{{ else }}{{ $.ReplySort }}{{ end }}&amp;floor={{ .FloorNum }}#floor-{{ .FloorNum }}" class="text-muted text-decoration-none small" title="定位至原楼层" aria-label="定位至第 {{ .FloorNum }} 楼">
-                      <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
-                    </a>
-                  </div>
-                  <p class="forum-reply-quote-excerpt">{{ plainSummary .ContentMD 120 }}</p>
+                <div class="forum-reply-quote is-deleted">
+                  <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                  <span>引用的 #{{ .FloorNum }}楼 回复已删除</span>
                 </div>
+                {{ else }}
+                <a href="/t/{{ $.Thread.ID }}?sort={{ if or (eq $.ReplySort "author") (eq $.ReplySort "hot") }}asc{{ else }}{{ $.ReplySort }}{{ end }}&amp;floor={{ .FloorNum }}#floor-{{ .FloorNum }}" class="forum-reply-quote" title="跳转至 #{{ .FloorNum }}楼 原回复">
+                  <span class="forum-reply-quote-spine" aria-hidden="true"></span>
+                  <div class="forum-reply-quote-inner">
+                    <div class="forum-reply-quote-head">
+                      <span class="forum-reply-quote-author">
+                        <img src="{{ .Author.AvatarURL }}" alt="" class="forum-reply-quote-avatar forum-avatar-img">
+                        <span class="forum-reply-quote-name">{{ .Author.Username }}</span>
+                        <span class="forum-reply-quote-floor">#{{ .FloorNum }}楼</span>
+                      </span>
+                      <span class="forum-reply-quote-jump" aria-hidden="true">
+                        <i class="bi bi-arrow-up-right"></i>
+                      </span>
+                    </div>
+                    <p class="forum-reply-quote-excerpt">{{ plainSummary .ContentMD 120 }}</p>
+                  </div>
+                </a>
                 {{ end }}
                 {{ end }}
 
@@ -524,16 +529,16 @@
 
           <div class="d-flex gap-2 mt-3">
             {{ if and .CurrentUser (not .IsAuthor) }}
-            <button type="button" class="btn btn-sm {{ if .IsFollowingAuthor }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} flex-grow-1 js-follow-user" data-username="{{ .Thread.Author.Username }}">
+            <button type="button" class="btn btn-sm {{ if .IsFollowingAuthor }}forum-btn-primary{{ else }}forum-btn-ghost{{ end }} flex-grow-1 rounded-pill js-follow-user" data-username="{{ .Thread.Author.Username }}">
               {{ if .IsFollowingAuthor }}<i class="bi bi-check2 me-1"></i>已关注{{ else }}<i class="bi bi-plus me-1"></i>关注{{ end }}
             </button>
-            <a href="/notifications?tab=messages&to={{ .Thread.Author.Username }}" class="btn btn-sm forum-btn-ghost flex-grow-1">发私信</a>
+            <a href="/notifications?tab=messages&to={{ .Thread.Author.Username }}" class="btn btn-sm forum-btn-ghost forum-author-dm-btn" title="给 {{ .Thread.Author.Username }} 发私信" aria-label="发私信">
+              <i class="bi bi-envelope" aria-hidden="true"></i>
+            </a>
             {{ else if .IsAuthor }}
-            <a href="/u/{{ .Thread.Author.Username }}" class="btn btn-sm forum-btn-ghost flex-grow-1">我的主页</a>
-            <a href="/t/{{ .Thread.ID }}/edit" class="btn btn-sm forum-btn-primary flex-grow-1">编辑本帖</a>
+            <a href="/u/{{ .Thread.Author.Username }}" class="btn btn-sm forum-btn-ghost flex-grow-1 rounded-pill">我的主页</a>
             {{ else }}
-            <a href="/u/{{ .Thread.Author.Username }}" class="btn btn-sm forum-btn-ghost flex-grow-1">查看主页</a>
-            <a href="/auth?redirect=/t/{{ .Thread.ID }}" class="btn btn-sm forum-btn-primary flex-grow-1">关注作者</a>
+            <a href="/auth?redirect=/t/{{ .Thread.ID }}" class="btn btn-sm forum-btn-primary flex-grow-1 rounded-pill">关注作者</a>
             {{ end }}
           </div>
         </div>
@@ -541,16 +546,16 @@
 
       <!-- 所属版块速览卡 -->
       <div class="forum-card forum-board-mini-card p-3">
-        <div class="d-flex align-items-center gap-2 mb-2">
+        <a href="/b/{{ .Thread.Board.Slug }}" class="forum-board-mini-link d-flex align-items-center gap-2 mb-2 text-decoration-none">
           <span class="forum-node-icon {{ if .Thread.Board.Tone }}{{ .Thread.Board.Tone }}{{ else }}node-teal{{ end }}" style="width:32px;height:32px;font-size:15px;">
             <i class="bi {{ if .Thread.Board.Icon }}{{ .Thread.Board.Icon }}{{ else }}bi-chat-square-text{{ end }}" aria-hidden="true"></i>
           </span>
           <div class="min-w-0 flex-grow-1">
-            <a href="/b/{{ .Thread.Board.Slug }}" class="fw-semibold small d-block text-truncate">{{ .Thread.Board.Name }}</a>
+            <span class="fw-semibold small d-block text-truncate text-body">{{ .Thread.Board.Name }}</span>
             <div class="text-muted" style="font-size:11.5px;">共 <span class="forum-num">{{ .Thread.Board.TopicsCount }}</span> 篇讨论主题</div>
           </div>
-          <a href="/b/{{ .Thread.Board.Slug }}" class="btn btn-sm forum-btn-ghost py-0 px-2" style="height:26px;line-height:24px;font-size:12px;">进入</a>
-        </div>
+          <i class="bi bi-chevron-right text-muted small flex-shrink-0" aria-hidden="true"></i>
+        </a>
         {{ if .Thread.Board.Description }}
         <div class="text-muted" style="font-size:12px;line-height:1.55;">{{ .Thread.Board.Description }}</div>
         {{ end }}

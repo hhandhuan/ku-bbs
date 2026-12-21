@@ -187,12 +187,14 @@ func (s *ForumService) ListThreads(ctx context.Context, f ThreadListFilter) ([]m
 		f.PageSize = 20
 	}
 
-	q := s.db.WithContext(ctx).Model(&model.Thread{}).Where("threads.deleted_at IS NULL")
+	q := s.db.WithContext(ctx).Model(&model.Thread{}).
+		Joins("JOIN boards ON boards.id = threads.board_id").
+		Where("threads.deleted_at IS NULL AND boards.is_hidden = 0")
 	if f.BoardID > 0 {
 		q = q.Where("threads.board_id = ?", f.BoardID)
 	}
 	if f.Category != "" && f.Category != "all" {
-		q = q.Joins("JOIN boards ON boards.id = threads.board_id").Where("boards.category = ?", f.Category)
+		q = q.Where("boards.category = ?", f.Category)
 	}
 	if f.FollowingUserID > 0 {
 		q = q.Where(
@@ -268,6 +270,9 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 	}
 	if err != nil {
 		return nil, nil, 0, 1, false, false, err
+	}
+	if t.Board.ID == 0 || t.Board.IsHidden {
+		return nil, nil, 0, 1, false, false, ErrNotFound
 	}
 	t.ParseTags()
 
@@ -632,7 +637,10 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 			return fmt.Errorf("%w: 该主题已锁定，禁止回复", ErrForbidden)
 		}
 		var board model.Board
-		if err := tx.Select("id, name, allow_reply").First(&board, t.BoardID).Error; err == nil && !board.AllowReply {
+		if err := tx.Select("id, name, allow_reply, is_hidden").First(&board, t.BoardID).Error; err != nil || board.IsHidden {
+			return ErrNotFound
+		}
+		if !board.AllowReply {
 			if err := s.checkUserCanReplyBoard(ctx, userID, &board); err != nil {
 				return err
 			}
@@ -717,7 +725,7 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 				CreatedAt: now,
 			}).Error
 		}
-		mentionedIDs = notifyMentionsTx(tx, userID, excluded, contentMD, fmt.Sprintf("在《%s》的回复中提到了你", threadTitle), link, now)
+		mentionedIDs = append(mentionedIDs, notifyMentionsTx(tx, userID, excluded, contentMD, fmt.Sprintf("在《%s》的回复中提到了你", threadTitle), link, now)...)
 		return nil
 	})
 	if err != nil {
@@ -765,10 +773,14 @@ func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, con
 	return notified
 }
 
-// lockVisibleReply 同时锁定回复和所属主题，避免下架后继续互动。
+// lockVisibleReply 同时锁定回复和所属主题，避免下架或版块隐藏后继续互动。
 func lockVisibleReply(tx *gorm.DB, id uint64) (model.Reply, error) {
 	var r model.Reply
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Joins("JOIN threads ON threads.id = replies.thread_id AND threads.deleted_at IS NULL").Where("replies.id = ? AND replies.deleted_at IS NULL", id).First(&r).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Joins("JOIN threads ON threads.id = replies.thread_id AND threads.deleted_at IS NULL").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("replies.id = ? AND replies.deleted_at IS NULL", id).
+		First(&r).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return r, ErrNotFound
 	}
@@ -777,7 +789,10 @@ func lockVisibleReply(tx *gorm.DB, id uint64) (model.Reply, error) {
 
 func lockVisibleThread(tx *gorm.DB, id uint64) (model.Thread, error) {
 	var t model.Thread
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND deleted_at IS NULL", id).First(&t).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.id = ? AND threads.deleted_at IS NULL", id).
+		First(&t).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return t, ErrNotFound
 	}
@@ -1058,7 +1073,8 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 // CountUserContent 统计指定用户未删除的主题总数与回复总数。
 func (s *ForumService) CountUserContent(ctx context.Context, userID uint64) (threadsCount, repliesCount int64) {
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
-		Where("user_id = ? AND deleted_at IS NULL", userID).Count(&threadsCount).Error
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.user_id = ? AND threads.deleted_at IS NULL", userID).Count(&threadsCount).Error
 	_ = s.publicUserReplies(ctx, userID).Count(&repliesCount).Error
 	return
 }
@@ -1066,6 +1082,7 @@ func (s *ForumService) CountUserContent(ctx context.Context, userID uint64) (thr
 func (s *ForumService) publicUserReplies(ctx context.Context, userID uint64) *gorm.DB {
 	return s.db.WithContext(ctx).Model(&model.Reply{}).
 		Joins("JOIN threads ON threads.id = replies.thread_id AND threads.deleted_at IS NULL").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
 		Where("replies.user_id = ? AND replies.deleted_at IS NULL", userID)
 }
 
@@ -1078,13 +1095,16 @@ func (s *ForumService) ListUserThreads(ctx context.Context, userID uint64, page,
 		pageSize = 20
 	}
 	var total int64
-	q := s.db.WithContext(ctx).Model(&model.Thread{}).Where("user_id = ? AND deleted_at IS NULL", userID)
+	q := s.db.WithContext(ctx).Model(&model.Thread{}).
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.user_id = ? AND threads.deleted_at IS NULL", userID)
 	_ = q.Count(&total).Error
 	var list []model.Thread
 	_ = s.db.WithContext(ctx).Omit("ContentMD", "ContentHTML").
 		Preload("Board").Preload("Author").Preload("LastReplyUser").
-		Where("user_id = ? AND deleted_at IS NULL", userID).
-		Order("created_at DESC").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
+		Where("threads.user_id = ? AND threads.deleted_at IS NULL", userID).
+		Order("threads.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Find(&list).Error
 	s.attachPollFlags(ctx, list)
@@ -1121,11 +1141,13 @@ func (s *ForumService) ListUserBookmarks(ctx context.Context, userID uint64, pag
 	var total int64
 	_ = s.db.WithContext(ctx).Model(&model.Thread{}).
 		Joins("JOIN bookmarks ON bookmarks.thread_id = threads.id").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
 		Where("bookmarks.user_id = ? AND threads.deleted_at IS NULL", userID).
 		Count(&total).Error
 	var list []model.Thread
 	_ = s.db.WithContext(ctx).Omit("ContentMD", "ContentHTML").Preload("Board").Preload("Author").Preload("LastReplyUser").
 		Joins("JOIN bookmarks ON bookmarks.thread_id = threads.id").
+		Joins("JOIN boards ON boards.id = threads.board_id AND boards.is_hidden = 0").
 		Where("bookmarks.user_id = ? AND threads.deleted_at IS NULL", userID).
 		Order("bookmarks.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).

@@ -144,7 +144,7 @@
           <li class="page-item {{ if eq . $.Page }}active{{ end }}"><a class="page-link" href="/admin/users?status={{ $.UserStatusFilter }}&q={{ $.AdminQuery }}&page={{ . }}">{{ . }}</a></li>
           {{ end }}
         {{ end }}
-        <li class="page-item {{ if ge .TotalPages .Page }}{{ if eq .Page .TotalPages }}disabled{{ end }}{{ end }}"><a class="page-link" href="/admin/users?status={{ .UserStatusFilter }}&q={{ .AdminQuery }}&page={{ add .Page 1 }}">下一页</a></li>
+        <li class="page-item {{ if ge .Page .TotalPages }}disabled{{ end }}"><a class="page-link" href="/admin/users?status={{ .UserStatusFilter }}&q={{ .AdminQuery }}&page={{ add .Page 1 }}">下一页</a></li>
       </ul>
     </nav>
   </div>
