@@ -114,34 +114,6 @@
           "AriaLabel" "首页分页导航"
         ) }}
       </section>
-
-      {{ if .BoardGroups }}
-      <!-- 首页底部版块导航（V2EX 极简目录式） -->
-      <section class="forum-card mt-3" aria-label="版块导航">
-        <div class="forum-card-header d-flex justify-content-between align-items-center">
-          <div class="d-flex align-items-center gap-2">
-            <span class="fw-semibold">版块目录</span>
-            <span class="small text-muted">共 {{ .TotalBoards }} 个版块</span>
-          </div>
-          <a href="/boards" class="small text-muted">浏览全部版块 &raquo;</a>
-        </div>
-        <div class="forum-board-nav">
-          {{ range .BoardGroups }}
-          <div class="forum-board-nav-row">
-            <div class="forum-board-nav-cat">{{ .Name }}</div>
-            <div class="forum-board-nav-links">
-              {{ range .Boards }}
-              <a href="/b/{{ .Slug }}" class="forum-board-nav-link" title="{{ .Description }}">
-                <span>{{ .Name }}</span>
-                {{ if gt .TodayCount 0 }}<span class="forum-board-nav-today">+{{ .TodayCount }}</span>{{ end }}
-              </a>
-              {{ end }}
-            </div>
-          </div>
-          {{ end }}
-        </div>
-      </section>
-      {{ end }}
     </div>
 
     <!-- 右侧栏 -->
@@ -188,6 +160,51 @@
           </div>
         </div>
       </div>
+
+      <!-- 袖珍气象仪：实时天气与日期卡片 -->
+      <section class="forum-card forum-weather-card" id="forumWeatherCard" aria-label="当前天气与日期">
+        <div class="fw-main">
+          <div class="fw-info">
+            <div class="fw-top-row">
+              <button type="button" class="fw-city-btn" id="weatherCityBtn" aria-expanded="false" aria-controls="weatherCityTray" title="切换城市">
+                <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+                <span id="weatherCityName">北京</span>
+                <i class="bi bi-chevron-down fw-caret" aria-hidden="true"></i>
+              </button>
+              <span class="fw-cond-pill" id="weatherCondBadge">加载中</span>
+            </div>
+
+            <div class="fw-temp-row">
+              <span class="fw-temp-num forum-num" id="weatherTempNum">--</span>
+              <span class="fw-temp-unit">°C</span>
+              <span class="fw-meta-inline forum-num" id="weatherMetaInline"></span>
+            </div>
+
+            <div class="fw-date-row">
+              <span class="fw-date-text" id="weatherDateFull">--月--日</span>
+              <span class="fw-dot" aria-hidden="true">·</span>
+              <span class="fw-year-pct forum-num" id="weatherYearPct">今年 --%</span>
+            </div>
+          </div>
+
+          <button type="button" class="fw-porthole" id="weatherSkyWindow" data-sky="sunny" title="点一下气象舷窗试试" aria-label="切换气象短签">
+            <span class="fw-porthole-scene" id="weatherSkyScene" aria-hidden="true"></span>
+            <span class="fw-porthole-glare" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="fw-city-tray" id="weatherCityTray" hidden>
+          <div class="fw-city-list" id="weatherCityList"></div>
+          <button type="button" class="fw-loc-btn" id="weatherGeoBtn">
+            <i class="bi bi-crosshair me-1" aria-hidden="true"></i>使用当前定位
+          </button>
+        </div>
+
+        <button type="button" class="fw-ticker" id="weatherQuipBtn" title="点一下换一句">
+          <span class="fw-ticker-ico" id="weatherQuipIcon" aria-hidden="true">🌤️</span>
+          <span class="fw-ticker-text text-truncate" id="weatherQuipText">正在看看窗外的天气…</span>
+        </button>
+      </section>
 
       {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
 
@@ -241,4 +258,5 @@
     </aside>
   </div>
 </div>
+<script src="/static/js/weather_card.js?v={{ .AssetVersion }}" defer></script>
 {{ end }}

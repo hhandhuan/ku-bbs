@@ -7390,3 +7390,394 @@ body {
     aspect-ratio: 4 / 3;
   }
 }
+
+
+/* ==========================================================================
+   首页右侧栏：袖珍气象仪卡片 (.forum-weather-card)
+   总高约 104px：左置信息读数 + 右置 62px 圆形动态气象舷窗 + 单行微语条
+   ========================================================================== */
+.forum-weather-card {
+  overflow: hidden;
+  position: relative;
+}
+
+.fw-main {
+  padding: 11px 13px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fw-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fw-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fw-city-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--f-border);
+  background: var(--f-surface-subtle);
+  color: var(--f-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+.fw-city-btn:hover {
+  border-color: var(--f-brand-border);
+  color: var(--f-brand);
+  background: var(--f-brand-soft);
+}
+.fw-city-btn .bi-geo-alt-fill {
+  font-size: 10px;
+  color: var(--f-brand);
+}
+.fw-caret {
+  font-size: 8.5px;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+.fw-city-btn[aria-expanded="true"] .fw-caret {
+  transform: rotate(180deg);
+}
+
+.fw-cond-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--f-text-muted);
+}
+
+.fw-temp-row {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-top: 1px;
+}
+.fw-temp-num {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--f-text);
+}
+.fw-temp-unit {
+  font-family: var(--f-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--f-text-muted);
+}
+.fw-meta-inline {
+  font-size: 10.5px;
+  color: var(--f-text-muted);
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.fw-date-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--f-text-secondary);
+  line-height: 1.3;
+}
+.fw-date-text {
+  font-weight: 500;
+}
+.fw-dot {
+  opacity: 0.45;
+}
+.fw-year-pct {
+  color: var(--f-text-muted);
+  font-size: 10.5px;
+}
+
+/* 62×62 圆形微缩气象舷窗（精密表盘质感） */
+.fw-porthole {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  flex-shrink: 0;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 7px rgba(15, 23, 42, 0.28),
+    0 0 0 3px var(--f-surface-subtle),
+    0 0 0 4px var(--f-border);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.6s ease;
+}
+.fw-porthole:hover {
+  transform: scale(1.05);
+}
+.fw-porthole.is-booped {
+  animation: fwDialBoop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes fwDialBoop {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.92) rotate(-6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.fw-porthole[data-sky="sunny"] {
+  background: linear-gradient(155deg, #38bdf8 0%, #7dd3fc 56%, #fef08a 100%);
+}
+.fw-porthole[data-sky="clear-night"] {
+  background: linear-gradient(160deg, #0f172a 0%, #1e293b 58%, #3730a3 100%);
+}
+.fw-porthole[data-sky="cloudy"] {
+  background: linear-gradient(160deg, #64748b 0%, #94a3b8 58%, #cbd5e1 100%);
+}
+.fw-porthole[data-sky="rainy"] {
+  background: linear-gradient(160deg, #27374d 0%, #415a77 58%, #778da9 100%);
+}
+.fw-porthole[data-sky="snowy"] {
+  background: linear-gradient(160deg, #4b6e96 0%, #8aa9ca 58%, #e2ecf7 100%);
+}
+.fw-porthole[data-sky="storm"] {
+  background: linear-gradient(160deg, #161a2b 0%, #2b314a 58%, #474d6b 100%);
+}
+
+.fw-porthole-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* 玻璃弧面高光 */
+.fw-porthole-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 48%);
+  pointer-events: none;
+}
+
+.fw-sun {
+  position: absolute;
+  right: 11px;
+  top: 11px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbeb 0%, #fde047 52%, #f59e0b 100%);
+  box-shadow: 0 0 0 5px rgba(253, 224, 71, 0.24), 0 0 16px rgba(251, 191, 36, 0.65);
+  animation: fwSunPulse 4.2s ease-in-out infinite;
+}
+@keyframes fwSunPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.22), 0 0 14px rgba(251, 191, 36, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(253, 224, 71, 0.28), 0 0 20px rgba(251, 191, 36, 0.72); }
+}
+
+.fw-moon {
+  position: absolute;
+  right: 13px;
+  top: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset -6px -2.5px 0 0 #fef08a;
+  filter: drop-shadow(0 0 7px rgba(254, 240, 138, 0.6));
+  transform: rotate(-16deg);
+  animation: fwMoonFloat 4.8s ease-in-out infinite;
+}
+@keyframes fwMoonFloat {
+  0%, 100% { transform: rotate(-16deg) translateY(0); }
+  50% { transform: rotate(-12deg) translateY(-2px); }
+}
+
+.fw-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fef9c3;
+  animation: fwStarTwinkle 2.4s ease-in-out infinite;
+}
+@keyframes fwStarTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.fw-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  animation: fwCloudDrift linear infinite;
+}
+.fw-cloud::before,
+.fw-cloud::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+.fw-cloud::before { width: 52%; height: 140%; top: -55%; left: 16%; }
+.fw-cloud::after { width: 38%; height: 110%; top: -35%; right: 16%; }
+.fw-cloud-dark { background: rgba(51, 65, 85, 0.9); }
+@keyframes fwCloudDrift {
+  from { transform: translateX(-42px); }
+  to { transform: translateX(74px); }
+}
+
+.fw-rain {
+  position: absolute;
+  top: -12px;
+  width: 1.4px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, rgba(224, 242, 254, 0), rgba(224, 242, 254, 0.88));
+  animation: fwRainFall linear infinite;
+}
+@keyframes fwRainFall {
+  from { transform: translate(0, -10px) rotate(12deg); opacity: 0; }
+  20% { opacity: 1; }
+  90% { opacity: 0.9; }
+  to { transform: translate(-12px, 72px) rotate(12deg); opacity: 0; }
+}
+
+.fw-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(224, 231, 255, 0.6);
+  opacity: 0;
+  animation: fwFlashPulse 5s infinite;
+}
+@keyframes fwFlashPulse {
+  0%, 88%, 92%, 100% { opacity: 0; }
+  89% { opacity: 0.65; }
+  90.5% { opacity: 0.1; }
+  91.3% { opacity: 0.45; }
+}
+
+.fw-snow {
+  position: absolute;
+  top: -8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  animation: fwSnowFall linear infinite;
+}
+@keyframes fwSnowFall {
+  0% { transform: translate(0, -6px); opacity: 0; }
+  15% { opacity: 0.95; }
+  50% { transform: translate(6px, 32px); }
+  100% { transform: translate(-4px, 68px); opacity: 0; }
+}
+
+/* 城市切换抽屉（默认收起，不占高度） */
+.fw-city-tray {
+  padding: 8px 12px 9px;
+  background: var(--f-surface-subtle);
+  border-top: 1px solid var(--f-border-soft);
+}
+.fw-city-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.fw-city-opt {
+  padding: 3px 2px;
+  border-radius: 6px;
+  border: 1px solid var(--f-border);
+  background: var(--f-surface);
+  color: var(--f-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.fw-city-opt:hover {
+  border-color: var(--f-brand-border);
+  color: var(--f-brand);
+}
+.fw-city-opt.is-active {
+  background: var(--f-brand-soft);
+  border-color: var(--f-brand-border);
+  color: var(--f-brand);
+  font-weight: 600;
+}
+.fw-loc-btn {
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--f-border);
+  background: transparent;
+  color: var(--f-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.fw-loc-btn:hover {
+  border-color: var(--f-brand-border);
+  color: var(--f-brand);
+  background: var(--f-brand-soft);
+}
+
+/* 底部单行微语条 */
+.fw-ticker {
+  width: 100%;
+  padding: 6px 13px;
+  border: none;
+  border-top: 1px solid var(--f-border-soft);
+  background: var(--f-surface-subtle);
+  color: var(--f-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.fw-ticker:hover {
+  background: var(--f-surface-hover);
+  color: var(--f-text);
+}
+.fw-ticker-ico {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.fw-ticker-text {
+  flex: 1;
+  min-width: 0;
+}
+.fw-ticker-text.is-flip {
+  animation: fwTickerFlip 0.28s ease;
+}
+@keyframes fwTickerFlip {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-sun,
+  .fw-moon,
+  .fw-star,
+  .fw-cloud,
+  .fw-rain,
+  .fw-flash,
+  .fw-snow {
+    animation: none !important;
+  }
+}
