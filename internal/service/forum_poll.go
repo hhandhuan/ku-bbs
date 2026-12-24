@@ -28,9 +28,9 @@ func (s *ForumService) attachPollFlags(ctx context.Context, threads []model.Thre
 		ids[i] = t.ID
 	}
 	var pollThreadIDs []uint64
-	_ = s.db.WithContext(ctx).Model(&model.Poll{}).
+	logDBErr("poll.attach_flags", s.db.WithContext(ctx).Model(&model.Poll{}).
 		Where("thread_id IN ?", ids).
-		Pluck("thread_id", &pollThreadIDs).Error
+		Pluck("thread_id", &pollThreadIDs).Error)
 	if len(pollThreadIDs) == 0 {
 		return
 	}
@@ -69,7 +69,7 @@ func (s *ForumService) GetThreadPoll(ctx context.Context, threadID, viewerID uin
 	selectedMap := make(map[uint64]bool)
 	if viewerID > 0 {
 		var votes []model.PollVote
-		_ = s.db.WithContext(ctx).Where("poll_id = ? AND user_id = ?", poll.ID, viewerID).Find(&votes).Error
+		logDBErr("poll.get_user_votes", s.db.WithContext(ctx).Where("poll_id = ? AND user_id = ?", poll.ID, viewerID).Find(&votes).Error, "poll_id", poll.ID)
 		if len(votes) > 0 {
 			poll.UserVoted = true
 			for _, v := range votes {

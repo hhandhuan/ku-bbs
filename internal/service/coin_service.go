@@ -205,7 +205,9 @@ func (s *CoinService) UnlockThreadContent(ctx context.Context, buyerID, threadID
 		}
 
 		var buyer model.User
-		_ = tx.Select("username").First(&buyer, buyerID).Error
+		if err := tx.Select("username").First(&buyer, buyerID).Error; err != nil {
+			return err
+		}
 		return tx.Create(&model.Notification{
 			UserID:    authorID,
 			ActorID:   &buyerID,
@@ -257,7 +259,9 @@ func (s *CoinService) TipThread(ctx context.Context, senderID, threadID uint64, 
 		totalTips = t.TipsTotal + uint(amount)
 
 		var actor model.User
-		_ = tx.Select("username").First(&actor, senderID).Error
+		if err := tx.Select("username").First(&actor, senderID).Error; err != nil {
+			return err
+		}
 		return tx.Create(&model.Notification{
 			UserID:    t.UserID,
 			ActorID:   &senderID,
@@ -308,7 +312,9 @@ func (s *CoinService) TipReply(ctx context.Context, senderID, replyID uint64, am
 		totalTips = r.TipsTotal + uint(amount)
 
 		var actor model.User
-		_ = tx.Select("username").First(&actor, senderID).Error
+		if err := tx.Select("username").First(&actor, senderID).Error; err != nil {
+			return err
+		}
 		return tx.Create(&model.Notification{
 			UserID:    r.UserID,
 			ActorID:   &senderID,

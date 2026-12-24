@@ -189,11 +189,11 @@ func (s *SocialService) MarkAnnouncementReadAndGetLink(ctx context.Context, user
 	if err := s.db.WithContext(ctx).Where("id = ? AND is_active = 1", annID).First(&a).Error; err != nil {
 		return "/notifications"
 	}
-	_ = s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AnnouncementRead{
+	logDBErr("social.mark_ann_read", s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AnnouncementRead{
 		UserID:         userID,
 		AnnouncementID: annID,
 		ReadAt:         time.Now(),
-	}).Error
+	}).Error, "user_id", userID, "ann_id", annID)
 	s.InvalidateUserUnread(ctx, userID)
 	if hasMeaningfulLink(a.Link) {
 		return a.Link
@@ -206,11 +206,11 @@ func (s *SocialService) MarkOneRead(ctx context.Context, userID, id uint64, isBr
 	if isBroadcast {
 		var a model.SystemAnnouncement
 		if err := s.db.WithContext(ctx).Where("id = ? AND is_active = 1", id).First(&a).Error; err == nil {
-			_ = s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AnnouncementRead{
+			logDBErr("social.mark_one_read_ann", s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AnnouncementRead{
 				UserID:         userID,
 				AnnouncementID: id,
 				ReadAt:         time.Now(),
-			}).Error
+			}).Error, "user_id", userID, "ann_id", id)
 			s.InvalidateUserUnread(ctx, userID)
 		}
 	} else {

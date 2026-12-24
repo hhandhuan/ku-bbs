@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -79,7 +81,9 @@ func (h *Handler) UploadCustomAvatar(c *gin.Context) {
 
 	spent, balance, err := h.siteSvc.SubmitCustomAvatar(c.Request.Context(), user.ID, uploaded.URL)
 	if err != nil {
-		_ = os.Remove(uploaded.FullPath)
+		if rmErr := os.Remove(uploaded.FullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			slog.Warn("cleanup uploaded file failed", "path", uploaded.FullPath, "error", rmErr)
+		}
 		handler.JSONErr(c, err)
 		return
 	}
@@ -139,7 +143,9 @@ func (h *Handler) UploadCustomCover(c *gin.Context) {
 
 	spent, balance, err := h.siteSvc.SubmitCustomCover(c.Request.Context(), user.ID, uploaded.URL, posY)
 	if err != nil {
-		_ = os.Remove(uploaded.FullPath)
+		if rmErr := os.Remove(uploaded.FullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			slog.Warn("cleanup uploaded file failed", "path", uploaded.FullPath, "error", rmErr)
+		}
 		handler.JSONErr(c, err)
 		return
 	}

@@ -46,10 +46,12 @@ func touchOnlineMember(c *gin.Context, rdb *redis.Client, member string) {
 	}
 	onlinePingCache.Store(member, now)
 	sweepExpiredOnlinePings(now)
-	_ = rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
+	if err := rdb.ZAdd(c.Request.Context(), "kubbs:online:users", redis.Z{
 		Score:  float64(now),
 		Member: member,
-	}).Err()
+	}).Err(); err != nil {
+		slog.Warn("online_ping_failed", "member", member, "error", err)
+	}
 }
 
 // sweepExpiredOnlinePings 定期清理超过 60 秒节流窗口的在线缓存条目，避免长期运行导致内存无限增长。

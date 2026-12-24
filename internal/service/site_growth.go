@@ -188,7 +188,9 @@ func (s *SiteService) SaveAchievement(ctx context.Context, operator *model.User,
 			code = fmt.Sprintf("ach_%d", now.Unix()%100000)
 		}
 		var dup int64
-		_ = s.db.WithContext(ctx).Model(&model.Achievement{}).Where("code = ?", code).Count(&dup).Error
+		if err := s.db.WithContext(ctx).Model(&model.Achievement{}).Where("code = ?", code).Count(&dup).Error; err != nil {
+			return err
+		}
 		if dup > 0 {
 			return fmt.Errorf("%w: 成就编码 %s 已存在", ErrConflict, code)
 		}
@@ -252,7 +254,7 @@ func (s *SiteService) DeleteAchievement(ctx context.Context, operator *model.Use
 // SyncBadgeStyles 从 site_settings 读取等级与成就徽章全局样式配置并刷新内存缓存。
 func (s *SiteService) SyncBadgeStyles(ctx context.Context) {
 	var rows []model.SiteSetting
-	_ = s.db.WithContext(ctx).Where("key_name IN ?", []string{"level_badge_style", "achievement_badge_style"}).Find(&rows).Error
+	logDBErr("site_growth.badge_styles", s.db.WithContext(ctx).Where("key_name IN ?", []string{"level_badge_style", "achievement_badge_style"}).Find(&rows).Error)
 	kv := make(map[string]string, len(rows))
 	for _, r := range rows {
 		kv[r.KeyName] = r.Val

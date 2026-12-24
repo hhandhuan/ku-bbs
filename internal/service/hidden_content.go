@@ -244,18 +244,18 @@ func (s *ForumService) ResolveThreadContentHTML(ctx context.Context, t *model.Th
 		Privileged: viewer != nil && (viewer.ID == t.UserID || viewer.IsAdmin || canModerate),
 	}
 	if strings.Contains(t.ContentMD, ":::coin") {
-		_ = s.db.WithContext(ctx).Model(&model.ThreadUnlock{}).Where("thread_id = ?", t.ID).Count(&st.UnlockCount).Error
+		logDBErr("hidden.count_unlocks", s.db.WithContext(ctx).Model(&model.ThreadUnlock{}).Where("thread_id = ?", t.ID).Count(&st.UnlockCount).Error, "thread_id", t.ID)
 		if viewer != nil && !st.Privileged {
 			var c int64
-			_ = s.db.WithContext(ctx).Model(&model.ThreadUnlock{}).Where("user_id = ? AND thread_id = ?", viewer.ID, t.ID).Count(&c).Error
+			logDBErr("hidden.check_unlocked", s.db.WithContext(ctx).Model(&model.ThreadUnlock{}).Where("user_id = ? AND thread_id = ?", viewer.ID, t.ID).Count(&c).Error, "thread_id", t.ID)
 			st.HasUnlocked = c > 0
 		}
 	}
 	if strings.Contains(t.ContentMD, ":::reply") && viewer != nil && !st.Privileged {
 		var c int64
-		_ = s.db.WithContext(ctx).Model(&model.Reply{}).
+		logDBErr("hidden.check_replied", s.db.WithContext(ctx).Model(&model.Reply{}).
 			Where("thread_id = ? AND user_id = ? AND deleted_at IS NULL", t.ID, viewer.ID).
-			Count(&c).Error
+			Count(&c).Error, "thread_id", t.ID)
 		st.HasReplied = c > 0
 	}
 	t.ContentHTML = RenderThreadContentForViewer(s.md, t.ID, t.ContentMD, st)

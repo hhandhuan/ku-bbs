@@ -74,7 +74,9 @@ func softDeleteReplyTx(tx *gorm.DB, r *model.Reply, now time.Time) error {
 // purgeThreadTx 在事务中彻底物理清除已软删除的主题及其全部关联回复、点赞、收藏、投票与主页置顶引用。
 func purgeThreadTx(tx *gorm.DB, threadID uint64) error {
 	var replyIDs []uint64
-	_ = tx.Model(&model.Reply{}).Where("thread_id = ?", threadID).Pluck("id", &replyIDs).Error
+	if err := tx.Model(&model.Reply{}).Where("thread_id = ?", threadID).Pluck("id", &replyIDs).Error; err != nil {
+		return err
+	}
 	if len(replyIDs) > 0 {
 		if err := tx.Where("reply_id IN ?", replyIDs).Delete(&model.ReplyLike{}).Error; err != nil {
 			return err
@@ -85,7 +87,9 @@ func purgeThreadTx(tx *gorm.DB, threadID uint64) error {
 	}
 
 	var pollIDs []uint64
-	_ = tx.Model(&model.Poll{}).Where("thread_id = ?", threadID).Pluck("id", &pollIDs).Error
+	if err := tx.Model(&model.Poll{}).Where("thread_id = ?", threadID).Pluck("id", &pollIDs).Error; err != nil {
+		return err
+	}
 	if len(pollIDs) > 0 {
 		if err := tx.Where("poll_id IN ?", pollIDs).Delete(&model.PollVote{}).Error; err != nil {
 			return err
@@ -107,7 +111,9 @@ func purgeThreadTx(tx *gorm.DB, threadID uint64) error {
 	if err := tx.Where("thread_id = ?", threadID).Delete(&model.ThreadUnlock{}).Error; err != nil {
 		return err
 	}
-	_ = tx.Model(&model.User{}).Where("pinned_thread_id = ?", threadID).Update("pinned_thread_id", nil).Error
+	if err := tx.Model(&model.User{}).Where("pinned_thread_id = ?", threadID).Update("pinned_thread_id", nil).Error; err != nil {
+		return err
+	}
 
 	return tx.Where("id = ?", threadID).Delete(&model.Thread{}).Error
 }

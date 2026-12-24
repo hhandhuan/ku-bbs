@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -85,7 +87,10 @@ func (h *Handler) TipReply(c *gin.Context) {
 	var req struct {
 		Amount int `json:"amount"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
 	if req.Amount == 0 {
 		req.Amount = model.DefaultReplyTipCoins
 	}

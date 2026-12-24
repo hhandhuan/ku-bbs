@@ -167,7 +167,9 @@ func migrateIncrementalSchema(db *gorm.DB) error {
 		}
 	}
 	if !hadPostPerm {
-		_ = db.Model(&model.Board{}).Where("slug = ?", "official-news").Update("post_perm", model.BoardPostPermStaffOnly).Error
+		if err := db.Model(&model.Board{}).Where("slug = ?", "official-news").Update("post_perm", model.BoardPostPermStaffOnly).Error; err != nil {
+			slog.Warn("init official-news board post_perm failed", "error", err)
+		}
 	}
 	return nil
 }
@@ -178,9 +180,17 @@ func (a *App) shutdown() {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Duration(a.cfg.Server.ShutdownTimeoutSec)*time.Second)
 	defer cancel()
-	_ = a.server.Shutdown(shutdownCtx)
-	_ = a.rdb.Close()
+	if err := a.server.Shutdown(shutdownCtx); err != nil {
+		slog.Warn("http server shutdown failed", "error", err)
+	}
+	if err := a.rdb.Close(); err != nil {
+		slog.Warn("redis close failed", "error", err)
+	}
 	if sqlDB, err := a.db.DB(); err == nil {
-		_ = sqlDB.Close()
+		if closeErr := sqlDB.Close(); closeErr != nil {
+			slog.Warn("mysql close failed", "error", closeErr)
+		}
+	} else {
+		slog.Warn("resolve sql db on shutdown failed", "error", err)
 	}
 }

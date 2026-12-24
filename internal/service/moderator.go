@@ -243,7 +243,7 @@ func executeThreadModeration(
 				return ErrNotFound
 			}
 			if t.UserID != operator.ID {
-				_ = tx.Create(&model.Notification{
+				if err := tx.Create(&model.Notification{
 					UserID:    t.UserID,
 					ActorID:   &operator.ID,
 					Type:      "system",
@@ -251,7 +251,9 @@ func executeThreadModeration(
 					Link:      fmt.Sprintf("/t/%d", t.ID),
 					IsRead:    false,
 					CreatedAt: now,
-				}).Error
+				}).Error; err != nil {
+					return err
+				}
 			}
 			return nil
 		}); err != nil {
@@ -275,7 +277,7 @@ func executeThreadModeration(
 			return "", err
 		}
 		if t.UserID != operator.ID {
-			_ = db.WithContext(ctx).Create(&model.Notification{
+			logDBErr("thread.delete.notify", db.WithContext(ctx).Create(&model.Notification{
 				UserID:    t.UserID,
 				ActorID:   &operator.ID,
 				Type:      "system",
@@ -283,7 +285,7 @@ func executeThreadModeration(
 				Link:      "/b/" + oldBoard.Slug,
 				IsRead:    false,
 				CreatedAt: now,
-			}).Error
+			}).Error, "thread_id", t.ID)
 			invalidateUnreadCache(ctx, rdb, t.UserID)
 		}
 		invalidateForumMetaCaches(ctx, rdb)
@@ -305,13 +307,16 @@ func executeThreadModeration(
 		}
 		link := fmt.Sprintf("/t/%d", t.ID)
 		var already int64
-		_ = db.WithContext(ctx).Model(&model.Notification{}).
+		if err := db.WithContext(ctx).Model(&model.Notification{}).
 			Where("user_id = ? AND type = ? AND link = ? AND title LIKE ?", t.UserID, "system", link, "%设为精华%").
-			Count(&already).Error
-		if already == 0 && t.UserID > 0 {
-			_ = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			Count(&already).Error; err != nil {
+			logDBErr("thread.digest.check_notified", err, "thread_id", t.ID)
+		} else if already == 0 && t.UserID > 0 {
+			if err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 				if digestRep > 0 {
-					_, _ = grantReputationTx(ctx, tx, rdb, t.UserID, digestRep, 0, now)
+					if _, err := grantReputationTx(ctx, tx, rdb, t.UserID, digestRep, 0, now); err != nil {
+						return err
+					}
 				}
 				return tx.Create(&model.Notification{
 					UserID:    t.UserID,
@@ -323,8 +328,11 @@ func executeThreadModeration(
 					IsRead:    false,
 					CreatedAt: now,
 				}).Error
-			})
-			invalidateUnreadCache(ctx, rdb, t.UserID)
+			}); err != nil {
+				logDBErr("thread.digest.reward", err, "thread_id", t.ID)
+			} else {
+				invalidateUnreadCache(ctx, rdb, t.UserID)
+			}
 		}
 	}
 	invalidateForumMetaCaches(ctx, rdb)
@@ -385,7 +393,7 @@ func (s *ForumService) ModerateReplyFront(ctx context.Context, rbac *RBACService
 		return err
 	}
 	if r.UserID != operator.ID {
-		_ = s.db.WithContext(ctx).Create(&model.Notification{
+		logDBErr("reply.delete.notify", s.db.WithContext(ctx).Create(&model.Notification{
 			UserID:    r.UserID,
 			ActorID:   &operator.ID,
 			Type:      "system",
@@ -393,7 +401,7 @@ func (s *ForumService) ModerateReplyFront(ctx context.Context, rbac *RBACService
 			Link:      fmt.Sprintf("/t/%d", t.ID),
 			IsRead:    false,
 			CreatedAt: now,
-		}).Error
+		}).Error, "reply_id", r.ID)
 		invalidateUnreadCache(ctx, s.rdb, r.UserID)
 	}
 	invalidateForumMetaCaches(ctx, s.rdb)

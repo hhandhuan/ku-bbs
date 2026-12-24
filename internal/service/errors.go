@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"time"
@@ -23,6 +24,24 @@ var (
 	ErrInsufficientCoins = errors.New("酷币余额不足")
 	ErrInvalidInput      = errors.New("输入参数不合法")
 )
+
+// logDBErr 记录非预期数据库错误（跳过 gorm.ErrRecordNotFound）。
+func logDBErr(op string, err error, attrs ...any) {
+	if err == nil || errors.Is(err, gorm.ErrRecordNotFound) {
+		return
+	}
+	args := append([]any{"op", op, "error", err}, attrs...)
+	slog.Warn("db_operation_failed", args...)
+}
+
+// logCacheErr 记录非预期 Redis 缓存错误（跳过 redis.Nil）。
+func logCacheErr(op string, err error, attrs ...any) {
+	if err == nil || errors.Is(err, redis.Nil) {
+		return
+	}
+	args := append([]any{"op", op, "error", err}, attrs...)
+	slog.Warn("cache_operation_failed", args...)
+}
 
 // IsSafeLocalPath 判断路径是否为安全的站内相对路径（拒绝协议相对路径 //、反斜杠 /\ 与控制字符）。
 func IsSafeLocalPath(raw string) bool {
@@ -57,7 +76,8 @@ func revokeUserSessions(ctx context.Context, rdb *redis.Client, userID uint64) {
 		return
 	}
 	uKey := userSessionsKey(userID)
-	sids, _ := rdb.SMembers(ctx, uKey).Result()
+	sids, err := rdb.SMembers(ctx, uKey).Result()
+	logCacheErr("revoke_user_sessions.smembers", err, "user_id", userID)
 	keys := make([]string, 0, len(sids)+1)
 	keys = append(keys, uKey)
 	for _, sid := range sids {
@@ -65,7 +85,7 @@ func revokeUserSessions(ctx context.Context, rdb *redis.Client, userID uint64) {
 			keys = append(keys, "kubbs:sess:"+sid)
 		}
 	}
-	_ = rdb.Del(ctx, keys...).Err()
+	logCacheErr("revoke_user_sessions.del", rdb.Del(ctx, keys...).Err(), "user_id", userID)
 }
 
 // ensureUserCanSpeak 校验发言用户账号存在且未处于禁言或封禁状态。
@@ -102,8 +122,9 @@ func invalidateUnreadCache(ctx context.Context, rdb *redis.Client, userID uint64
 	if rdb == nil || userID == 0 {
 		return
 	}
-	ver, _ := rdb.Get(ctx, "kubbs:ann:ver").Int64()
-	_ = rdb.Del(ctx, fmt.Sprintf("kubbs:unread:%d:v%d", userID, ver), fmt.Sprintf("kubbs:unread:%d", userID)).Err()
+	ver, err := rdb.Get(ctx, "kubbs:ann:ver").Int64()
+	logCacheErr("invalidate_unread.get_ver", err, "user_id", userID)
+	logCacheErr("invalidate_unread.del", rdb.Del(ctx, fmt.Sprintf("kubbs:unread:%d:v%d", userID, ver), fmt.Sprintf("kubbs:unread:%d", userID)).Err(), "user_id", userID)
 }
 
 // adjustCoinsTx 在已有数据库事务中原子增减用户酷币余额并写入不可变的酷币流水记录。

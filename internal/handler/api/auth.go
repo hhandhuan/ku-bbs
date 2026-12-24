@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -118,7 +119,9 @@ func (h *Handler) Login(c *gin.Context) {
 // Logout 处理用户退出登录的 JSON API 请求，销毁会话并清除 Cookie。
 func (h *Handler) Logout(c *gin.Context) {
 	if sid, err := c.Cookie(h.sessCfg.CookieName); err == nil {
-		_ = h.authSvc.Logout(c.Request.Context(), sid)
+		if err := h.authSvc.Logout(c.Request.Context(), sid); err != nil {
+			slog.Warn("logout session failed", "error", err)
+		}
 	}
 	c.SetCookie(h.sessCfg.CookieName, "", -1, "/", "", h.sessCfg.SecureCookie, true)
 	handler.JSONOk(c, gin.H{"ok": true})

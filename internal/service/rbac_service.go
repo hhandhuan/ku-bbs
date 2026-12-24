@@ -323,7 +323,7 @@ func (s *RBACService) RecordAuditLog(ctx context.Context, operator *model.User, 
 	if operator == nil {
 		return
 	}
-	_ = s.db.WithContext(ctx).Create(&model.AuditLog{
+	logDBErr("rbac.record_audit_log", s.db.WithContext(ctx).Create(&model.AuditLog{
 		OperatorID:     operator.ID,
 		OperatorName:   operator.Username,
 		PermissionCode: permCode,
@@ -333,7 +333,7 @@ func (s *RBACService) RecordAuditLog(ctx context.Context, operator *model.User, 
 		Detail:         detail,
 		IP:             ip,
 		CreatedAt:      time.Now(),
-	}).Error
+	}).Error, "action", action, "operator_id", operator.ID)
 }
 
 // ListAuditLogs 按关键词筛选并倒序查询最近的操作审计日志。

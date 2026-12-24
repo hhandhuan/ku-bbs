@@ -110,7 +110,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password st
 	if err != nil {
 		return nil, "", err
 	}
-	_ = s.rdb.Del(ctx, "kubbs:cache:stats").Err()
+	logCacheErr("auth.register.del_stats", s.rdb.Del(ctx, "kubbs:cache:stats").Err())
 	return &user, sid, nil
 }
 
@@ -135,16 +135,16 @@ func (s *AuthService) Login(ctx context.Context, account, password string) (*mod
 	}
 
 	now := time.Now()
-	_ = s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", user.ID).Updates(map[string]any{
+	logDBErr("auth.login.update_last_login", s.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", user.ID).Updates(map[string]any{
 		"last_login_at": now,
 		"updated_at":    now,
-	}).Error
+	}).Error, "user_id", user.ID)
 
 	sid, err := s.createSession(ctx, user.ID)
 	if err != nil {
 		return nil, "", err
 	}
-	_ = s.rdb.Del(ctx, "kubbs:cache:stats").Err()
+	logCacheErr("auth.register.del_stats", s.rdb.Del(ctx, "kubbs:cache:stats").Err())
 	return &user, sid, nil
 }
 
@@ -156,7 +156,7 @@ func (s *AuthService) Logout(ctx context.Context, sid string) error {
 	if raw, err := s.rdb.Get(ctx, "kubbs:sess:"+sid).Bytes(); err == nil {
 		var payload sessionPayload
 		if json.Unmarshal(raw, &payload) == nil && payload.UserID > 0 {
-			_ = s.rdb.SRem(ctx, userSessionsKey(payload.UserID), sid).Err()
+			logCacheErr("auth.logout.srem", s.rdb.SRem(ctx, userSessionsKey(payload.UserID), sid).Err(), "user_id", payload.UserID)
 		}
 	}
 	return s.rdb.Del(ctx, "kubbs:sess:"+sid).Err()
@@ -180,7 +180,9 @@ func (s *AuthService) GetUserBySession(ctx context.Context, sid string) (*model.
 		return nil, err
 	}
 	if user.IsBanned() {
-		_ = s.Logout(ctx, sid)
+		if err := s.Logout(ctx, sid); err != nil {
+			logCacheErr("auth.session.auto_logout", err, "user_id", user.ID)
+		}
 		return nil, fmt.Errorf("%w: 账号已被封禁", ErrForbidden)
 	}
 	return &user, nil

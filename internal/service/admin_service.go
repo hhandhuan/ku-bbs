@@ -562,7 +562,9 @@ func (s *AdminService) SaveBoardCategory(ctx context.Context, operator *model.Us
 		}
 		// 同步更新版块表的 group_name 字段，保持与分类名称一致
 		if existing.Name != name {
-			_ = tx.Model(&model.Board{}).Where("category = ?", existing.Code).Update("group_name", name).Error
+			if err := tx.Model(&model.Board{}).Where("category = ?", existing.Code).Update("group_name", name).Error; err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {

@@ -511,7 +511,11 @@ func (s *ForumService) CreateThread(ctx context.Context, userID uint64, boardSlu
 			mentionedIDs = append(mentionedIDs, userID)
 		}
 
-		mentionedIDs = append(mentionedIDs, notifyMentionsTx(tx, userID, nil, StripHiddenBlocks(contentMD), fmt.Sprintf("在主题《%s》中提到了你", t.Title), fmt.Sprintf("/t/%d", t.ID), now)...)
+		ids, err := notifyMentionsTx(tx, userID, nil, StripHiddenBlocks(contentMD), fmt.Sprintf("在主题《%s》中提到了你", t.Title), fmt.Sprintf("/t/%d", t.ID), now)
+		if err != nil {
+			return err
+		}
+		mentionedIDs = append(mentionedIDs, ids...)
 		return nil
 	})
 	if err != nil {
@@ -658,8 +662,10 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 		}
 
 		var maxFloor uint
-		_ = tx.Model(&model.Reply{}).Where("thread_id = ?", threadID).
-			Select("COALESCE(MAX(floor_num), 1)").Scan(&maxFloor).Error
+		if err := tx.Model(&model.Reply{}).Where("thread_id = ?", threadID).
+			Select("COALESCE(MAX(floor_num), 1)").Scan(&maxFloor).Error; err != nil {
+			return err
+		}
 
 		reply = model.Reply{
 			ThreadID:     threadID,
@@ -697,13 +703,15 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 		}
 
 		var actor model.User
-		_ = tx.Select("username").First(&actor, userID).Error
+		if err := tx.Select("username").First(&actor, userID).Error; err != nil {
+			return err
+		}
 		link := fmt.Sprintf("/t/%d?floor=%d#floor-%d", threadID, reply.FloorNum, reply.FloorNum)
 
 		excluded := map[uint64]bool{userID: true}
 		if threadAuthorID != userID {
 			excluded[threadAuthorID] = true
-			_ = tx.Create(&model.Notification{
+			if err := tx.Create(&model.Notification{
 				UserID:    threadAuthorID,
 				ActorID:   &userID,
 				Type:      "reply",
@@ -711,11 +719,13 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 				Link:      link,
 				IsRead:    false,
 				CreatedAt: now,
-			}).Error
+			}).Error; err != nil {
+				return err
+			}
 		}
 		if quotedUserID > 0 && quotedUserID != userID && quotedUserID != threadAuthorID {
 			excluded[quotedUserID] = true
-			_ = tx.Create(&model.Notification{
+			if err := tx.Create(&model.Notification{
 				UserID:    quotedUserID,
 				ActorID:   &userID,
 				Type:      "quote",
@@ -723,9 +733,15 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 				Link:      link,
 				IsRead:    false,
 				CreatedAt: now,
-			}).Error
+			}).Error; err != nil {
+				return err
+			}
 		}
-		mentionedIDs = append(mentionedIDs, notifyMentionsTx(tx, userID, excluded, contentMD, fmt.Sprintf("在《%s》的回复中提到了你", threadTitle), link, now)...)
+		ids, err := notifyMentionsTx(tx, userID, excluded, contentMD, fmt.Sprintf("在《%s》的回复中提到了你", threadTitle), link, now)
+		if err != nil {
+			return err
+		}
+		mentionedIDs = append(mentionedIDs, ids...)
 		return nil
 	})
 	if err != nil {
@@ -744,22 +760,26 @@ func (s *ForumService) CreateReply(ctx context.Context, userID uint64, threadID 
 }
 
 // notifyMentionsTx 在事务内提取 Markdown 中的 @ 提及用户并写入提及通知，跳过发送者与排除名单。
-func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, contentMD, suffix, link string, now time.Time) []uint64 {
+func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, contentMD, suffix, link string, now time.Time) ([]uint64, error) {
 	names := ExtractMentions(contentMD)
 	if len(names) == 0 {
-		return nil
+		return nil, nil
 	}
 	var actor model.User
-	_ = tx.Select("username").First(&actor, actorID).Error
+	if err := tx.Select("username").First(&actor, actorID).Error; err != nil {
+		return nil, err
+	}
 
 	var targets []model.User
-	_ = tx.Select("id, username").Where("username IN ?", names).Find(&targets).Error
+	if err := tx.Select("id, username").Where("username IN ?", names).Find(&targets).Error; err != nil {
+		return nil, err
+	}
 	notified := make([]uint64, 0, len(targets))
 	for _, u := range targets {
 		if u.ID == actorID || (excluded != nil && excluded[u.ID]) {
 			continue
 		}
-		_ = tx.Create(&model.Notification{
+		if err := tx.Create(&model.Notification{
 			UserID:    u.ID,
 			ActorID:   &actorID,
 			Type:      "mention",
@@ -767,10 +787,12 @@ func notifyMentionsTx(tx *gorm.DB, actorID uint64, excluded map[uint64]bool, con
 			Link:      link,
 			IsRead:    false,
 			CreatedAt: now,
-		}).Error
+		}).Error; err != nil {
+			return nil, err
+		}
 		notified = append(notified, u.ID)
 	}
-	return notified
+	return notified, nil
 }
 
 // lockVisibleReply 同时锁定回复和所属主题，避免下架或版块隐藏后继续互动。

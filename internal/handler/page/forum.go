@@ -2,6 +2,7 @@ package page
 
 import (
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
@@ -59,16 +60,25 @@ func (h *Handler) Home(c *gin.Context) {
 
 	homeCategories := h.forumSvc.ListHomeCategories(ctx)
 	activeCats := h.forumSvc.ListActiveCategories(ctx)
-	boards, _ := h.forumSvc.ListBoards(ctx, uid)
+	boards, err := h.forumSvc.ListBoards(ctx, uid)
+	if err != nil {
+		slog.Warn("home list boards failed", "error", err)
+	}
 
-	threads, total, _ := h.forumSvc.ListThreads(ctx, req)
+	threads, total, err := h.forumSvc.ListThreads(ctx, req)
+	if err != nil {
+		slog.Warn("home list threads failed", "error", err)
+	}
 	totalPages := int(math.Ceil(float64(total) / float64(req.PageSize)))
 	if totalPages < 1 {
 		totalPages = 1
 	}
 
 	checkedIn, checkinCount, checkinStreak := h.coinSvc.CheckinStatus(ctx, uid)
-	activeUsers, _ := h.authSvc.GetActiveUsers(ctx, model.HomeActiveUsersLimit)
+	activeUsers, err := h.authSvc.GetActiveUsers(ctx, model.HomeActiveUsersLimit)
+	if err != nil {
+		slog.Warn("home get active users failed", "error", err)
+	}
 
 	activeNav := "home"
 	if filter == "digest" {

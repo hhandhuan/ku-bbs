@@ -1,6 +1,7 @@
 package router
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -37,7 +38,9 @@ func New(deps Deps) *gin.Engine {
 		cfg = &config.Config{}
 		cfg.ApplyDefaults()
 	}
-	_ = r.SetTrustedProxies(cfg.Server.TrustedProxies)
+	if err := r.SetTrustedProxies(cfg.Server.TrustedProxies); err != nil {
+		slog.Warn("set trusted proxies failed", "proxies", cfg.Server.TrustedProxies, "error", err)
+	}
 
 	r.HTMLRender = deps.Renderer
 	staticGroup := r.Group("/static", middleware.StaticSecurityHeaders(cfg.Upload.Dir))

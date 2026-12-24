@@ -133,9 +133,13 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 				UnlockedAt: now,
 			}
 			res := s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&rec)
-			if res.Error == nil && res.RowsAffected > 0 {
+			if res.Error != nil {
+				logDBErr("achievement.unlock", res.Error, "user_id", user.ID, "code", def.Code)
+				continue
+			}
+			if res.RowsAffected > 0 {
 				owned[def.Code] = now
-				_ = s.db.WithContext(ctx).Create(&model.Notification{
+				logDBErr("achievement.notify", s.db.WithContext(ctx).Create(&model.Notification{
 					UserID:    user.ID,
 					Type:      "system",
 					Title:     fmt.Sprintf("恭喜解锁社区成就「%s」！", def.Name),
@@ -143,7 +147,7 @@ func (s *EngagementService) SyncAndListAchievements(ctx context.Context, user *m
 					Link:      "/profile",
 					IsRead:    false,
 					CreatedAt: now,
-				}).Error
+				}).Error, "user_id", user.ID, "code", def.Code)
 				invalidateUnreadCache(ctx, s.rdb, user.ID)
 			}
 		}
