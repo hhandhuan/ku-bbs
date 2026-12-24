@@ -824,7 +824,7 @@ func (s *ForumService) toggleLike(ctx context.Context, userID, id uint64, isRepl
 			target, author, count = &r, r.UserID, r.LikesCount
 			like = &model.ReplyLike{UserID: userID, ReplyID: id, CreatedAt: now}
 		} else {
-			t, err := lockVisibleThread(tx.Select("id,user_id,likes_count"), id)
+			t, err := lockVisibleThread(tx.Select("threads.id,threads.user_id,threads.likes_count"), id)
 			if err != nil {
 				return err
 			}
@@ -863,7 +863,7 @@ func (s *ForumService) toggleLike(ctx context.Context, userID, id uint64, isRepl
 func (s *ForumService) ToggleBookmark(ctx context.Context, userID, threadID uint64) (bool, error) {
 	var added bool
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if _, err := lockVisibleThread(tx.Select("id"), threadID); err != nil {
+		if _, err := lockVisibleThread(tx.Select("threads.id"), threadID); err != nil {
 			return err
 		}
 		b := model.Bookmark{UserID: userID, ThreadID: threadID, CreatedAt: time.Now()}

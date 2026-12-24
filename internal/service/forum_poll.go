@@ -115,7 +115,7 @@ func (s *ForumService) VotePoll(ctx context.Context, userID, pollID uint64, opti
 			return ErrNotFound
 		}
 		threadID = poll.ThreadID
-		if _, err := lockVisibleThread(tx.Select("id"), threadID); err != nil {
+		if _, err := lockVisibleThread(tx.Select("threads.id"), threadID); err != nil {
 			return err
 		}
 

@@ -30,7 +30,7 @@ func (s *SiteService) CreateReport(ctx context.Context, reporterID uint64, targe
 
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if targetType == "thread" {
-			if _, err := lockVisibleThread(tx.Select("id"), targetID); err != nil {
+			if _, err := lockVisibleThread(tx.Select("threads.id"), targetID); err != nil {
 				return err
 			}
 		} else if _, err := lockVisibleReply(tx.Select("replies.id"), targetID); err != nil {
