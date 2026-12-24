@@ -63,15 +63,18 @@
       <!-- 1楼主题详情主卡片 -->
       <article class="forum-card forum-thread-article mb-3" id="floor-1">
         <header class="forum-thread-hero">
-          {{ if or .Thread.IsLocked (gt .Thread.BountyCoins 0) }}
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <div class="forum-thread-eyebrow">
+            <a href="/b/{{ .Thread.Board.Slug }}" class="forum-node-pill">
+              <span class="forum-node-dot {{ .Thread.Board.Tone }}" aria-hidden="true"></span>{{ .Thread.Board.Name }}
+            </a>
+            {{- if .Thread.IsPinned }}<span class="f-badge f-badge-top">置顶</span>{{ end -}}
+            {{- if .Thread.IsDigest }}<span class="f-badge f-badge-digest"><i class="bi bi-star-fill me-1" aria-hidden="true"></i>精华</span>{{ end -}}
             {{- if .Thread.IsLocked }}<span class="forum-thread-lock-chip"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>已锁定</span>{{ end -}}
             {{- if gt .Thread.BountyCoins 0 -}}
               {{- if .Thread.BountyPaid }}<span class="f-badge f-badge-accepted"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>已结悬赏 {{ .Thread.BountyCoins }} 酷币</span>
               {{- else }}<span class="f-badge f-badge-bounty"><i class="bi bi-coin me-1" aria-hidden="true"></i>悬赏 {{ .Thread.BountyCoins }} 酷币</span>{{ end -}}
             {{- end -}}
           </div>
-          {{ end }}
           <div class="forum-thread-title-row">
             <h1 class="forum-thread-headline">{{ .Thread.Title }}</h1>
             <span class="forum-thread-op-pill">#1楼 · 楼主</span>
@@ -250,7 +253,7 @@
 
         <div>
           {{ range .Replies }}
-          <article class="forum-reply-floor" id="floor-{{ .FloorNum }}">
+          <article class="forum-reply-floor{{ if $.Thread.IsAcceptedReply .ID }} is-accepted-floor{{ end }}{{ if eq .UserID $.Thread.UserID }} is-op-floor{{ end }}" id="floor-{{ .FloorNum }}">
             <div class="forum-reply-grid">
               <a href="/u/{{ .Author.Username }}" class="forum-reply-avatar-link js-user-card-trigger" data-username="{{ .Author.Username }}" aria-haspopup="dialog" aria-label="查看 {{ .Author.Username }} 的个人信息卡片">
                 <img src="{{ .Author.AvatarURL }}" alt="" class="forum-reply-avatar forum-avatar-img">
@@ -473,7 +476,7 @@
           <div class="d-flex justify-content-between align-items-center mt-2 pt-1">
             <span class="text-muted" style="font-size:12px;">{{ if gt .SiteConfig.ReplyCoins 0 }}<i class="bi bi-coin text-warning me-1" aria-hidden="true"></i>回复奖励 +{{ .SiteConfig.ReplyCoins }} 酷币{{ end }}</span>
             <div class="d-flex align-items-center gap-2">
-              <span class="text-muted d-none d-sm-inline" style="font-size:12px;">Ctrl + Enter</span>
+              <kbd class="forum-composer-kbd d-none d-sm-inline-flex">Ctrl + Enter</kbd>
               <button type="submit" class="btn btn-sm forum-btn-primary px-3">发表回复</button>
             </div>
           </div>
@@ -562,10 +565,10 @@
       </div>
 
       <!-- 同版块其他主题 -->
-      <div class="forum-card">
-        <div class="forum-card-header d-flex justify-content-between align-items-center">
-          <span class="fw-semibold">同版块其他主题</span>
-          <a href="/b/{{ .Thread.Board.Slug }}" class="text-muted text-decoration-none" style="font-size:12px;">更多 <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      <section class="forum-card fc-side-card" aria-label="同版块其他主题">
+        <div class="fc-card-head">
+          <span class="fc-card-title"><i class="bi bi-collection" aria-hidden="true"></i>同版块其他主题</span>
+          <a href="/b/{{ .Thread.Board.Slug }}" class="fc-card-more">更多 <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
         </div>
         <ul class="forum-related-list list-unstyled mb-0">
           {{ $shown := 0 }}
@@ -584,7 +587,7 @@
           <li class="p-3 text-center text-muted small">暂无同版块其他主题</li>
           {{ end }}
         </ul>
-      </div>
+      </section>
 
       {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
     </aside>

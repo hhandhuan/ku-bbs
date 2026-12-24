@@ -16,7 +16,9 @@
       <a href="/t/{{ .ID }}" class="forum-thread-title">{{ .Title }}</a>
     </div>
     <div class="forum-thread-meta">
-      <a href="/b/{{ .Board.Slug }}" class="forum-node-pill">{{ .Board.Name }}</a>
+      <a href="/b/{{ .Board.Slug }}" class="forum-node-pill">
+        <span class="forum-node-dot {{ .Board.Tone }}" aria-hidden="true"></span>{{ .Board.Name }}
+      </a>
       <a href="/u/{{ .Author.Username }}" class="fw-medium text-secondary">{{ .Author.Username }}</a>
       <span class="forum-dot">·</span>
       <span>{{ formatTime .CreatedAt }}</span>
@@ -34,8 +36,11 @@
       {{ if gt .ImageCount 1 }}<span class="forum-thread-thumb-badge"><i class="bi bi-images me-1" aria-hidden="true"></i>{{ .ImageCount }}</span>{{ end }}
     </a>
     {{ end }}
-    <a href="/t/{{ .ID }}#replies" class="forum-reply-pill {{ if eq .RepliesCount 0 }}is-zero{{ end }}" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
-      <span class="forum-num">{{ .RepliesCount }}</span>
+    <a href="/t/{{ .ID }}#replies" class="forum-thread-stats" title="{{ .RepliesCount }} 回复 · {{ .ViewsCount }} 浏览" aria-label="{{ .RepliesCount }} 条回复，{{ .ViewsCount }} 次浏览">
+      <span class="forum-reply-pill {{ if eq .RepliesCount 0 }}is-zero{{ end }}">
+        <span class="forum-num">{{ .RepliesCount }}</span>
+      </span>
+      <span class="forum-thread-views forum-num d-none d-sm-block">{{ .ViewsCount }} 阅</span>
     </a>
   </div>
 </article>

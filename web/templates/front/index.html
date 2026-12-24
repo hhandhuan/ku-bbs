@@ -3,9 +3,12 @@
   <div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-9">
       {{ if .SiteConfig.SiteAnnouncement }}
-      <section class="forum-card forum-announcement-bar mb-3">
-        <span class="forum-announcement-ico" aria-hidden="true"><i class="bi bi-megaphone"></i></span>
-        <div class="small forum-preline-text flex-grow-1">{{ .SiteConfig.SiteAnnouncement }}</div>
+      <section class="forum-card forum-announcement-bar mb-3" id="forumAnnouncementBar" data-announce-text="{{ .SiteConfig.SiteAnnouncement }}">
+        <span class="forum-announcement-badge"><i class="bi bi-megaphone-fill" aria-hidden="true"></i>公告</span>
+        <div class="small forum-preline-text flex-grow-1 forum-announcement-text">{{ .SiteConfig.SiteAnnouncement }}</div>
+        <button type="button" class="forum-announcement-close" id="btnDismissAnnouncement" aria-label="关闭公告" title="暂时关闭此公告">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
       </section>
       {{ end }}
 
@@ -18,19 +21,21 @@
         {{ if and .SortBy (ne .SortBy "default") }}{{ $tabSuffix = printf "%s&sort=%s" $tabSuffix (urlEncode .SortBy) }}{{ end }}
         {{ if .Query }}{{ $tabSuffix = printf "%s&q=%s" $tabSuffix (urlEncode .Query) }}{{ end }}
         {{ if .ActiveTag }}{{ $tabSuffix = printf "%s&tag=%s" $tabSuffix (urlEncode .ActiveTag) }}{{ end }}
-        <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <ul class="nav forum-tabs">
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all{{ $tabSuffix }}">全部主题</a></li>
-            {{ range .HomeCategories }}
-            <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ urlEncode .Code }}{{ $tabSuffix }}">{{ .Name }}</a></li>
-            {{ end }}
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest{{ $tabSuffix }}">精华</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot{{ $tabSuffix }}">热议</a></li>
-            {{ if .CurrentUser }}
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following{{ $tabSuffix }}">我的关注</a></li>
-            {{ end }}
-          </ul>
-          <div class="forum-sort-wrap">
+        <div class="forum-tabs-bar d-flex align-items-center justify-content-between gap-2">
+          <div class="forum-tabs-scroll">
+            <ul class="nav forum-tabs flex-nowrap">
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all{{ $tabSuffix }}">全部主题</a></li>
+              {{ range .HomeCategories }}
+              <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ urlEncode .Code }}{{ $tabSuffix }}">{{ .Name }}</a></li>
+              {{ end }}
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest{{ $tabSuffix }}">精华</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot{{ $tabSuffix }}">热议</a></li>
+              {{ if .CurrentUser }}
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following{{ $tabSuffix }}">我的关注</a></li>
+              {{ end }}
+            </ul>
+          </div>
+          <div class="forum-sort-wrap flex-shrink-0">
             <form action="/" method="get" class="d-inline">
               <input type="hidden" name="filter" value="{{ .Filter }}">
               <input type="hidden" name="q" value="{{ .Query }}">
@@ -118,48 +123,57 @@
 
     <!-- 右侧栏 -->
     <aside class="col-lg-3 d-flex flex-column gap-3">
-      <div class="forum-card forum-checkin-card p-3">
-        <div class="d-flex justify-content-between align-items-baseline mb-1">
-          <span class="fw-bold forum-checkin-site">{{ .SiteName }}</span>
-          {{ if .SiteConfig.SiteSince }}<span class="forum-est-tag">{{ .SiteConfig.SiteSince }}</span>{{ end }}
-        </div>
-        {{ if .SiteConfig.SiteDescription }}<p class="text-muted small mb-3 lh-base">{{ .SiteConfig.SiteDescription }}</p>{{ end }}
-        <button type="button" id="btnCheckin" class="btn btn-sm forum-btn-checkin w-100" {{ if .CheckedIn }}disabled{{ end }}>
-          {{ if .CheckedIn }}
-            <i class="bi bi-check2-circle text-success me-1"></i> 今日已签到
-          {{ else }}
-            <i class="bi bi-calendar2-check me-1"></i> 今日签到{{ if gt .SiteConfig.CheckinCoins 0 }} · 基础奖励 {{ .SiteConfig.CheckinCoins }} 酷币{{ end }}
-          {{ end }}
-        </button>
-
-        {{ $streakMod := streakCycle .CheckinStreak }}
-        <div class="forum-streak-bar" id="checkinStreakBar">
-          <span class="forum-checkin-hint text-muted" id="checkinHint">
-            今日 <strong class="forum-num">{{ .CheckinCount }}</strong> 人已签{{ if gt .CheckinStreak 0 }} · 连签 <strong class="forum-num">{{ .CheckinStreak }}</strong> 天{{ end }}
-          </span>
-          <div class="forum-streak-dots" id="checkinStreakDots" title="{{ if gt .SiteConfig.Streak7Bonus 0 }}每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 酷币{{ else }}7 天连签进度{{ end }}" aria-hidden="true">
-            {{ range seq 7 }}
-            <span class="forum-streak-dot {{ if le . $streakMod }}is-on{{ end }}"></span>
+      <section class="forum-card forum-checkin-card" aria-label="每日签到与社区概况">
+        <div class="fc-stage">
+          <div class="fc-head">
+            <span class="fc-eyebrow">
+              <i class="bi bi-stars" aria-hidden="true"></i>每日打卡
+            </span>
+            {{ if gt .SiteConfig.Streak7Bonus 0 }}
+            <span class="fc-milestone-pill forum-num" title="每连续签到 7 天额外奖励 {{ .SiteConfig.Streak7Bonus }} 酷币">7日 +{{ .SiteConfig.Streak7Bonus }}</span>
             {{ end }}
+          </div>
+
+          <button type="button" id="btnCheckin" class="btn btn-sm forum-btn-checkin w-100" {{ if .CheckedIn }}disabled{{ end }}>
+            {{ if .CheckedIn }}
+              <i class="bi bi-check2-circle me-1"></i> 今日已签到
+            {{ else }}
+              <span class="fc-btn-main"><i class="bi bi-calendar2-check me-1"></i>立即签到</span>
+              {{ if gt .SiteConfig.CheckinCoins 0 }}<span class="fc-btn-reward forum-num">+{{ .SiteConfig.CheckinCoins }} 酷币</span>{{ end }}
+            {{ end }}
+          </button>
+
+          {{ $streakMod := streakCycle .CheckinStreak }}
+          <div class="forum-streak-bar" id="checkinStreakBar">
+            <div class="fc-streak-meta">
+              <span class="forum-checkin-hint" id="checkinHint">
+                今日 <strong class="forum-num">{{ .CheckinCount }}</strong> 人已签{{ if gt .CheckinStreak 0 }} · 连签 <strong class="forum-num">{{ .CheckinStreak }}</strong> 天{{ end }}
+              </span>
+            </div>
+            <div class="forum-streak-dots" id="checkinStreakDots" title="{{ if gt .SiteConfig.Streak7Bonus 0 }}每连签 7 天额外 +{{ .SiteConfig.Streak7Bonus }} 酷币{{ else }}7 天连签进度{{ end }}" aria-hidden="true">
+              {{ range seq 7 }}
+              <span class="forum-streak-dot {{ if le . $streakMod }}is-on{{ end }}"></span>
+              {{ end }}
+            </div>
           </div>
         </div>
 
-        <!-- 克制的社区微指标条（替代独立的 2×2 大号 KPI 卡片） -->
+        <!-- 克制的社区微指标条 -->
         <div class="forum-micro-stats" aria-label="社区概况">
-          <div>
+          <div class="fc-stat-cell">
             <div class="forum-micro-stat-val forum-num">{{ .Stats.TotalPosts }}</div>
             <div class="forum-micro-stat-lbl">累计主题</div>
           </div>
-          <div>
+          <div class="fc-stat-cell">
             <div class="forum-micro-stat-val forum-num">{{ .Stats.TotalUsers }}</div>
             <div class="forum-micro-stat-lbl">注册成员</div>
           </div>
-          <div>
-            <div class="forum-micro-stat-val forum-num">{{ .Stats.OnlineUsers }}</div>
+          <div class="fc-stat-cell">
+            <div class="forum-micro-stat-val forum-num"><span class="fc-live-dot" aria-hidden="true"></span>{{ .Stats.OnlineUsers }}</div>
             <div class="forum-micro-stat-lbl">当前在线</div>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- 袖珍气象仪：实时天气与日期卡片 -->
       <section class="forum-card forum-weather-card" id="forumWeatherCard" aria-label="当前天气与日期">
@@ -208,53 +222,63 @@
 
       {{ with index .Ads "sidebar-card" }}{{ template "ad_card" . }}{{ end }}
 
-      <div class="forum-card">
-        <div class="forum-card-header d-flex justify-content-between align-items-center">
-          <span class="fw-semibold">全站热议</span>
-          <a href="/?filter=hot" class="small text-muted">更多</a>
+      <section class="forum-card fc-side-card" aria-label="全站热议">
+        <div class="fc-card-head">
+          <span class="fc-card-title"><i class="bi bi-fire" aria-hidden="true"></i>全站热议</span>
+          <a href="/?filter=hot" class="fc-card-more">更多 <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
         </div>
         <ul class="forum-hot-list list-unstyled mb-0">
           {{ range $i, $t := .HotThreads }}
           <li>
             <span class="forum-hot-idx forum-num {{ if lt $i 3 }}top{{ end }}">{{ printf "%02d" (add $i 1) }}</span>
-            <a href="/t/{{ $t.ID }}">{{ $t.Title }}</a>
+            <a href="/t/{{ $t.ID }}" class="fc-hot-link">{{ $t.Title }}</a>
           </li>
           {{ else }}
-          <li class="text-muted small">暂无热议主题</li>
+          <li class="text-muted small py-3">暂无热议主题</li>
           {{ end }}
         </ul>
-      </div>
+      </section>
 
-      <div class="forum-card p-3">
-        <div class="forum-side-title mb-2">热门标签</div>
-        <div class="d-flex flex-wrap gap-1">
-          {{ range .Tags }}
-          <a href="{{ if eq .Name $.ActiveTag }}/{{ else }}/?tag={{ urlEncode .Name }}{{ end }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}border-primary text-primary{{ end }}" title="{{ if eq .Name $.ActiveTag }}点击取消标签筛选{{ else }}共 {{ .Count }} 篇主题{{ end }}"># {{ .Name }}</a>
-          {{ else }}
-          <span class="small text-muted">暂无热门标签</span>
-          {{ end }}
+      <section class="forum-card fc-side-card" aria-label="热门标签">
+        <div class="fc-card-head">
+          <span class="fc-card-title"><i class="bi bi-hash" aria-hidden="true"></i>热门标签</span>
+          {{ if .ActiveTag }}<a href="/" class="fc-card-more text-primary">清除</a>{{ end }}
         </div>
-      </div>
+        <div class="fc-side-body">
+          <div class="fc-tag-cloud">
+            {{ range .Tags }}
+            <a href="{{ if eq .Name $.ActiveTag }}/{{ else }}/?tag={{ urlEncode .Name }}{{ end }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}is-active{{ end }}" title="{{ if eq .Name $.ActiveTag }}点击取消标签筛选{{ else }}共 {{ .Count }} 篇主题{{ end }}">
+              <span># {{ .Name }}</span>
+              {{ if gt .Count 0 }}<span class="fc-tag-count forum-num">{{ .Count }}</span>{{ end }}
+            </a>
+            {{ else }}
+            <span class="small text-muted">暂无热门标签</span>
+            {{ end }}
+          </div>
+        </div>
+      </section>
 
-      <div class="forum-card p-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="forum-side-title mb-0">活跃坛友</div>
-          <a href="/leaderboard" class="small text-decoration-none">完整榜单 &raquo;</a>
+      <section class="forum-card fc-side-card" aria-label="活跃坛友">
+        <div class="fc-card-head">
+          <span class="fc-card-title"><i class="bi bi-award" aria-hidden="true"></i>活跃坛友</span>
+          <a href="/leaderboard" class="fc-card-more">完整榜单 <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
         </div>
-        <div class="d-flex flex-column gap-1">
-          {{ range .ActiveUsers }}
-          <a href="/u/{{ .Username }}" class="forum-active-user-row">
-            <img src="{{ .AvatarURL }}" alt="{{ .Username }}" class="forum-mini-avatar forum-avatar-img">
+        <div class="fc-side-body fc-contrib-list">
+          {{ range $i, $u := .ActiveUsers }}
+          <a href="/u/{{ $u.Username }}" class="forum-active-user-row">
+            <span class="fc-rank-dot forum-num {{ if lt $i 3 }}is-top is-rank-{{ add $i 1 }}{{ end }}">{{ add $i 1 }}</span>
+            <img src="{{ $u.AvatarURL }}" alt="{{ $u.Username }}" class="forum-mini-avatar forum-avatar-img">
             <div class="min-w-0 flex-grow-1 small fw-medium text-truncate">
-              {{ .Username }}
+              {{ $u.Username }}
             </div>
-            <span class="forum-active-user-rep forum-num">{{ .Reputation }}</span>
+            <span class="fc-contrib-lv forum-num">LV{{ $u.Level }}</span>
+            <span class="forum-active-user-rep forum-num" title="社区威望 {{ $u.Reputation }}">{{ $u.Reputation }}</span>
           </a>
           {{ else }}
           <div class="small text-muted">暂无成员</div>
           {{ end }}
         </div>
-      </div>
+      </section>
     </aside>
   </div>
 </div>

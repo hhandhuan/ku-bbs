@@ -3324,4 +3324,24 @@
       }
     });
   })();
+
+  // 首页站点公告条：按公告内容记住关闭状态，新公告发布后自动恢复展示
+  (() => {
+    const bar = document.getElementById("forumAnnouncementBar");
+    if (!bar) return;
+    const STORAGE_KEY = "kubbs_dismissed_announce_v1";
+    const text = (bar.dataset.announceText || "").trim();
+    try {
+      if (text && localStorage.getItem(STORAGE_KEY) === text) {
+        bar.hidden = true;
+        return;
+      }
+    } catch (_) {}
+    document.getElementById("btnDismissAnnouncement")?.addEventListener("click", () => {
+      bar.hidden = true;
+      try {
+        if (text) localStorage.setItem(STORAGE_KEY, text);
+      } catch (_) {}
+    });
+  })();
 })();
