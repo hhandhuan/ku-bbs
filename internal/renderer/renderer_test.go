@@ -1,8 +1,11 @@
 package renderer
 
 import (
+	"html"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -148,4 +151,128 @@ func TestExecuteEditorAndCleanPages(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHomeAndBoardPaginationLinks(t *testing.T) {
+	dir := filepath.Join("..", "..", "web", "templates")
+	r, err := New(dir, false)
+	if err != nil {
+		t.Fatalf("failed to preload templates: %v", err)
+	}
+
+	user := &model.User{ID: 1, Username: "alice", Email: "alice@example.com", RoleTitle: "注册会员"}
+	board := model.Board{ID: 1, Slug: "tech", Name: "技术讨论", GroupName: "技术", CanViewerPost: true, AllowReply: true}
+	thread := model.Thread{ID: 42, BoardID: 1, UserID: 1, Title: "测试标题", Board: board, Author: *user}
+
+	base := func() map[string]any {
+		return map[string]any{
+			"Title":        "KuBBS",
+			"SiteName":     "KuBBS",
+			"SiteConfig":   service.DefaultSiteConfig("KuBBS"),
+			"UploadConfig": config.UploadConfig{},
+			"Theme":        "light",
+			"ActiveNav":    "home",
+			"UnreadCount":  0,
+			"Ads":          map[string]*model.AdSlot{},
+			"CurrentUser":  user,
+			"Stats":        service.CommunityStats{},
+		}
+	}
+
+	hrefPattern := regexp.MustCompile(`<a[^>]+class="page-link[^"]*"[^>]+href="([^"]+)"[^>]*>([^<]+)</a>`)
+
+	t.Run("home_pagination_and_tabs", func(t *testing.T) {
+		data := base()
+		data["Threads"] = []model.Thread{thread}
+		data["TotalThreads"] = int64(50)
+		data["Page"] = 2
+		data["TotalPages"] = 5
+		data["Filter"] = "all"
+		data["SortBy"] = "replies"
+		data["Query"] = "测试"
+		data["ActiveTag"] = "Go语言"
+		data["CheckinCount"] = int64(3)
+		data["CheckinStreak"] = 2
+
+		rec := httptest.NewRecorder()
+		if err := r.Instance("front/index.html", data).Render(rec); err != nil {
+			t.Fatalf("render front/index.html failed: %v", err)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "%3d") || strings.Contains(body, "%26") || strings.Contains(body, "%25") {
+			t.Fatalf("rendered html contains broken url-encoded query delimiters or double-encoding")
+		}
+
+		gotPages := map[string]url.Values{}
+		for _, m := range hrefPattern.FindAllStringSubmatch(body, -1) {
+			rawHref := html.UnescapeString(m[1])
+			label := strings.TrimSpace(m[2])
+			u, err := url.Parse(rawHref)
+			if err != nil {
+				t.Fatalf("invalid pagination href %q: %v", rawHref, err)
+			}
+			if u.Path != "/" {
+				t.Errorf("label %q path = %q, want /", label, u.Path)
+			}
+			gotPages[label] = u.Query()
+		}
+
+		checks := map[string]string{"上一页": "1", "1": "1", "3": "3", "下一页": "3"}
+		for label, wantPage := range checks {
+			q, ok := gotPages[label]
+			if !ok {
+				t.Fatalf("missing pagination link %q", label)
+			}
+			if q.Get("page") != wantPage {
+				t.Errorf("link %q page = %q, want %q", label, q.Get("page"), wantPage)
+			}
+			if q.Get("filter") != "all" || q.Get("sort") != "replies" || q.Get("q") != "测试" || q.Get("tag") != "Go语言" {
+				t.Errorf("link %q unexpected query params: %v", label, q)
+			}
+		}
+	})
+
+	t.Run("board_pagination_and_tabs", func(t *testing.T) {
+		data := base()
+		data["Board"] = &board
+		data["Threads"] = []model.Thread{thread}
+		data["TotalThreads"] = int64(40)
+		data["Page"] = 1
+		data["TotalPages"] = 3
+		data["Filter"] = "digest"
+		data["BoardQuery"] = "并发"
+
+		rec := httptest.NewRecorder()
+		if err := r.Instance("front/board.html", data).Render(rec); err != nil {
+			t.Fatalf("render front/board.html failed: %v", err)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "%3d") || strings.Contains(body, "%26") || strings.Contains(body, "%25") {
+			t.Fatalf("rendered html contains broken url-encoded query delimiters or double-encoding")
+		}
+
+		gotPages := map[string]url.Values{}
+		for _, m := range hrefPattern.FindAllStringSubmatch(body, -1) {
+			rawHref := html.UnescapeString(m[1])
+			label := strings.TrimSpace(m[2])
+			u, err := url.Parse(rawHref)
+			if err != nil {
+				t.Fatalf("invalid board pagination href %q: %v", rawHref, err)
+			}
+			if u.Path != "/b/tech" {
+				t.Errorf("label %q path = %q, want /b/tech", label, u.Path)
+			}
+			gotPages[label] = u.Query()
+		}
+
+		for _, label := range []string{"2", "下一页"} {
+			q, ok := gotPages[label]
+			if !ok {
+				t.Fatalf("missing board pagination link %q", label)
+			}
+			if q.Get("page") != "2" || q.Get("filter") != "digest" || q.Get("q") != "并发" {
+				t.Errorf("board link %q unexpected query params: %v", label, q)
+			}
+		}
+	})
 }

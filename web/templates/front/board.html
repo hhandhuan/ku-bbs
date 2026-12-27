@@ -59,13 +59,12 @@
   <div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-9">
       <section class="forum-card">
-        {{ $bqSuffix := "" }}
-        {{ if .BoardQuery }}{{ $bqSuffix = printf "&q=%s" (urlEncode .BoardQuery) }}{{ end }}
+        {{ $boardBase := printf "/b/%s" .Board.Slug }}
         <div class="forum-tabs-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
           <ul class="nav forum-tabs">
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/b/{{ .Board.Slug }}{{ if .BoardQuery }}?q={{ urlEncode .BoardQuery }}{{ end }}">全部</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=digest{{ $bqSuffix }}">精华</a></li>
-            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/b/{{ .Board.Slug }}?filter=hot{{ $bqSuffix }}">热议</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="{{ buildURL $boardBase "q" .BoardQuery }}">全部</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="{{ buildURL $boardBase "filter" "digest" "q" .BoardQuery }}">精华</a></li>
+            <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="{{ buildURL $boardBase "filter" "hot" "q" .BoardQuery }}">热议</a></li>
           </ul>
           <form action="/b/{{ .Board.Slug }}" method="get" class="pe-2 pb-1">
             {{ if and .Filter (ne .Filter "all") }}<input type="hidden" name="filter" value="{{ .Filter }}">{{ end }}
@@ -90,10 +89,8 @@
           </div>
           {{ end }}
         </div>
-        {{ $bqp := printf "filter=%s&q=%s&" (urlEncode .Filter) (urlEncode .BoardQuery) }}
         {{ template "pagination.html" (dict
-          "BaseURL" (printf "/b/%s" .Board.Slug)
-          "QueryPrefix" $bqp
+          "BaseURL" $boardBase
           "Page" .Page
           "TotalPages" .TotalPages
           "TotalThreads" .TotalThreads

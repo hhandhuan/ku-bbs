@@ -17,21 +17,19 @@
 
       <!-- 主题列表 -->
       <section class="forum-card" id="threadsSection">
-        {{ $tabSuffix := "" }}
-        {{ if and .SortBy (ne .SortBy "default") }}{{ $tabSuffix = printf "%s&sort=%s" $tabSuffix (urlEncode .SortBy) }}{{ end }}
-        {{ if .Query }}{{ $tabSuffix = printf "%s&q=%s" $tabSuffix (urlEncode .Query) }}{{ end }}
-        {{ if .ActiveTag }}{{ $tabSuffix = printf "%s&tag=%s" $tabSuffix (urlEncode .ActiveTag) }}{{ end }}
+        {{ $tabSort := "" }}
+        {{ if and .SortBy (ne .SortBy "default") }}{{ $tabSort = .SortBy }}{{ end }}
         <div class="forum-tabs-bar d-flex align-items-center justify-content-between gap-2">
           <div class="forum-tabs-scroll">
             <ul class="nav forum-tabs flex-nowrap">
-              <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="/?filter=all{{ $tabSuffix }}">全部主题</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "all" }}active{{ end }}" href="{{ buildURL "/" "filter" "all" "sort" $tabSort "q" .Query "tag" .ActiveTag }}">全部主题</a></li>
               {{ range .HomeCategories }}
-              <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="/?filter={{ urlEncode .Code }}{{ $tabSuffix }}">{{ .Name }}</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq $.Filter .Code }}active{{ end }}" href="{{ buildURL "/" "filter" .Code "sort" $tabSort "q" $.Query "tag" $.ActiveTag }}">{{ .Name }}</a></li>
               {{ end }}
-              <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="/?filter=digest{{ $tabSuffix }}">精华</a></li>
-              <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="/?filter=hot{{ $tabSuffix }}">热议</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "digest" }}active{{ end }}" href="{{ buildURL "/" "filter" "digest" "sort" $tabSort "q" .Query "tag" .ActiveTag }}">精华</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "hot" }}active{{ end }}" href="{{ buildURL "/" "filter" "hot" "sort" $tabSort "q" .Query "tag" .ActiveTag }}">热议</a></li>
               {{ if .CurrentUser }}
-              <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="/?filter=following{{ $tabSuffix }}">我的关注</a></li>
+              <li class="nav-item"><a class="nav-link {{ if eq .Filter "following" }}active{{ end }}" href="{{ buildURL "/" "filter" "following" "sort" $tabSort "q" .Query "tag" .ActiveTag }}">我的关注</a></li>
               {{ end }}
             </ul>
           </div>
@@ -105,10 +103,8 @@
         </div>
         {{ end }}
 
-        {{ $qp := printf "filter=%s&sort=%s&q=%s&tag=%s&" (urlEncode .Filter) (urlEncode .SortBy) (urlEncode .Query) (urlEncode .ActiveTag) }}
         {{ template "pagination.html" (dict
           "BaseURL" "/"
-          "QueryPrefix" $qp
           "Page" .Page
           "TotalPages" .TotalPages
           "TotalThreads" .TotalThreads
@@ -247,7 +243,7 @@
         <div class="fc-side-body">
           <div class="fc-tag-cloud">
             {{ range .Tags }}
-            <a href="{{ if eq .Name $.ActiveTag }}/{{ else }}/?tag={{ urlEncode .Name }}{{ end }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}is-active{{ end }}" title="{{ if eq .Name $.ActiveTag }}点击取消标签筛选{{ else }}共 {{ .Count }} 篇主题{{ end }}">
+            <a href="{{ if eq .Name $.ActiveTag }}/{{ else }}{{ buildURL "/" "tag" .Name }}{{ end }}" class="forum-tag-btn {{ if eq .Name $.ActiveTag }}is-active{{ end }}" title="{{ if eq .Name $.ActiveTag }}点击取消标签筛选{{ else }}共 {{ .Count }} 篇主题{{ end }}">
               <span># {{ .Name }}</span>
               {{ if gt .Count 0 }}<span class="fc-tag-count forum-num">{{ .Count }}</span>{{ end }}
             </a>

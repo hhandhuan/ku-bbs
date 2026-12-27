@@ -8,7 +8,7 @@
         {{ if le .Page 1 }}
         <li class="page-item disabled"><span class="page-link" aria-disabled="true">上一页</span></li>
         {{ else }}
-        <li class="page-item"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ sub .Page 1 }}">上一页</a></li>
+        <li class="page-item"><a class="page-link" href="{{ buildURL .BaseURL "filter" .Filter "sort" .SortBy "q" .Query "tag" .ActiveTag "page" (sub .Page 1) }}">上一页</a></li>
         {{ end }}
         {{ range pageNumbers .Page .TotalPages }}
           {{ if eq . 0 }}
@@ -16,13 +16,13 @@
           {{ else if eq . $.Page }}
           <li class="page-item active" aria-current="page"><span class="page-link forum-num">{{ . }}</span></li>
           {{ else }}
-          <li class="page-item"><a class="page-link forum-num" href="{{ $.BaseURL }}?{{ $.QueryPrefix }}page={{ . }}">{{ . }}</a></li>
+          <li class="page-item"><a class="page-link forum-num" href="{{ buildURL $.BaseURL "filter" $.Filter "sort" $.SortBy "q" $.Query "tag" $.ActiveTag "page" . }}">{{ . }}</a></li>
           {{ end }}
         {{ end }}
         {{ if ge .Page .TotalPages }}
         <li class="page-item disabled"><span class="page-link" aria-disabled="true">下一页</span></li>
         {{ else }}
-        <li class="page-item"><a class="page-link" href="{{ .BaseURL }}?{{ .QueryPrefix }}page={{ add .Page 1 }}">下一页</a></li>
+        <li class="page-item"><a class="page-link" href="{{ buildURL .BaseURL "filter" .Filter "sort" .SortBy "q" .Query "tag" .ActiveTag "page" (add .Page 1) }}">下一页</a></li>
         {{ end }}
       </ul>
     </nav>

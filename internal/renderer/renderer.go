@@ -132,6 +132,28 @@ func New(baseDir string, debug bool) (*TemplateRenderer, error) {
 				return string(runes[:maxLen]) + "..."
 			},
 			"urlEncode": url.QueryEscape,
+			// buildURL 使用 net/url 构造带查询参数的路径，避免在 html/template 中拼接 "&"/"=" 被上下文转义破坏。
+			"buildURL": func(base string, kv ...any) string {
+				params := url.Values{}
+				for i := 0; i+1 < len(kv); i += 2 {
+					k, ok := kv[i].(string)
+					if !ok || k == "" || kv[i+1] == nil {
+						continue
+					}
+					v := fmt.Sprint(kv[i+1])
+					if v == "" {
+						continue
+					}
+					params.Set(k, v)
+				}
+				if encoded := params.Encode(); encoded != "" {
+					if strings.Contains(base, "?") {
+						return base + "&" + encoded
+					}
+					return base + "?" + encoded
+				}
+				return base
+			},
 			"streakCycle": func(streak int) int {
 				if streak <= 0 {
 					return 0
