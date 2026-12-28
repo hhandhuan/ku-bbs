@@ -2526,6 +2526,47 @@ a:hover {
   margin-bottom: 0;
 }
 
+/* 已删除回复占位（方案 A：保留头像与作者栏，正文轻量留白） */
+.forum-reply-floor.is-deleted {
+  padding: 14px 20px;
+  background: color-mix(in srgb, var(--f-surface-subtle) 55%, transparent);
+}
+
+.forum-reply-floor.is-deleted .forum-reply-avatar {
+  opacity: 0.6;
+  filter: grayscale(40%);
+  transition: opacity 0.18s ease, filter 0.18s ease, transform 0.16s ease, border-color 0.16s ease;
+}
+
+.forum-reply-floor.is-deleted:hover .forum-reply-avatar {
+  opacity: 0.88;
+  filter: grayscale(12%);
+}
+
+.forum-reply-floor.is-deleted .forum-reply-author {
+  color: var(--f-text-secondary);
+  font-weight: 600;
+}
+
+.forum-reply-floor.is-deleted .forum-reply-head {
+  margin-bottom: 4px;
+}
+
+.forum-reply-deleted-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--f-text-muted);
+}
+
+.forum-reply-deleted-body .bi {
+  font-size: 13.5px;
+  opacity: 0.72;
+}
+
 /* 底部轻量操作栏 */
 .forum-reply-foot {
   display: flex;
@@ -5862,19 +5903,25 @@ body.has-md-fullscreen {
 /* ---------- 帖子详情页：自适应智能画廊 ---------- */
 .forum-post-content .forum-img-grid {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0.75rem 0;
-  max-width: 680px;
+  width: 100%;
+  max-width: 100%;
+}
+.forum-post-content .forum-img-grid:first-child {
+  margin-top: 0;
+}
+.forum-post-content .forum-img-grid:last-child {
+  margin-bottom: 0;
 }
 .forum-post-content .forum-img-grid.cols-2 {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .forum-post-content .forum-img-grid.cols-3 {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .forum-post-content .forum-img-grid.cols-4 {
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 520px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .forum-post-content .forum-img-grid .forum-img-cell {
   position: relative;
@@ -5883,9 +5930,17 @@ body.has-md-fullscreen {
   border: 1px solid var(--f-border);
   background: var(--f-surface-subtle);
   aspect-ratio: 4 / 3;
+  cursor: zoom-in;
+  transition: border-color 0.18s ease;
+}
+.forum-post-content .forum-img-grid .forum-img-cell:hover {
+  border-color: var(--f-brand-border);
 }
 .forum-post-content .forum-img-grid.cols-3 .forum-img-cell {
   aspect-ratio: 1 / 1;
+}
+.forum-post-content .forum-img-grid.cols-4 .forum-img-cell {
+  aspect-ratio: 16 / 10;
 }
 .forum-post-content .forum-img-grid .forum-img-cell img {
   width: 100%;
@@ -5895,10 +5950,31 @@ body.has-md-fullscreen {
   border-radius: 0;
   object-fit: cover;
   display: block;
-  transition: transform 0.2s ease;
+  transition: transform 0.22s ease;
 }
 .forum-post-content .forum-img-grid .forum-img-cell:hover img {
   transform: scale(1.03);
+}
+
+/* 回复楼层内的宫格图片保持克制尺寸，避免单楼过高 */
+.forum-reply-body .forum-img-grid {
+  max-width: 560px;
+  gap: 8px;
+}
+.forum-reply-body .forum-img-grid.cols-4 {
+  max-width: 460px;
+}
+.forum-reply-body .forum-img-grid.cols-4 .forum-img-cell {
+  aspect-ratio: 4 / 3;
+}
+
+@media (max-width: 575.98px) {
+  .forum-post-content .forum-img-grid {
+    gap: 6px;
+  }
+  .forum-post-content .forum-img-grid .forum-img-cell {
+    border-radius: 8px;
+  }
 }
 
 /* 灯箱左右切换按钮 */

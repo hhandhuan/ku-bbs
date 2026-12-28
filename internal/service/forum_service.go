@@ -276,8 +276,10 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 	}
 	t.ParseTags()
 
-	rqBase := s.db.WithContext(ctx).Model(&model.Reply{}).Where("thread_id = ? AND deleted_at IS NULL", threadID)
-	if sort == "author" {
+	rqBase := s.db.WithContext(ctx).Model(&model.Reply{}).Where("thread_id = ?", threadID)
+	if sort == "hot" {
+		rqBase = rqBase.Where("deleted_at IS NULL")
+	} else if sort == "author" {
 		rqBase = rqBase.Where("user_id = ?", t.UserID)
 	}
 	var totalReplies int64
@@ -294,13 +296,13 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 		Preload("Author").
 		Preload("QuoteReply").
 		Preload("QuoteReply.Author").
-		Where("thread_id = ? AND deleted_at IS NULL", threadID)
+		Where("thread_id = ?", threadID)
 
 	switch sort {
 	case "desc":
 		rq = rq.Order("floor_num DESC")
 	case "hot":
-		rq = rq.Order("likes_count DESC, tips_total DESC, floor_num ASC")
+		rq = rq.Where("deleted_at IS NULL").Order("likes_count DESC, tips_total DESC, floor_num ASC")
 	case "author":
 		rq = rq.Where("user_id = ?", t.UserID).Order("floor_num ASC")
 	default:
@@ -312,6 +314,21 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 		return nil, nil, 0, 1, false, false, err
 	}
 
+	// 已删除回复仅保留楼层与作者占位，彻底清空正文与引用内容，避免原文泄露。
+	for i := range replies {
+		if replies[i].DeletedAt != nil {
+			replies[i].ContentMD = ""
+			replies[i].ContentHTML = ""
+			replies[i].QuoteReplyID = nil
+			replies[i].QuoteReply = nil
+			continue
+		}
+		if replies[i].QuoteReply != nil && replies[i].QuoteReply.DeletedAt != nil {
+			replies[i].QuoteReply.ContentMD = ""
+			replies[i].QuoteReply.ContentHTML = ""
+		}
+	}
+
 	var liked, bookmarked bool
 	if viewerID > 0 {
 		var c int64
@@ -320,11 +337,13 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 		_ = s.db.WithContext(ctx).Model(&model.Bookmark{}).Where("user_id = ? AND thread_id = ?", viewerID, threadID).Count(&c).Error
 		bookmarked = c > 0
 
-		if len(replies) > 0 {
-			replyIDs := make([]uint64, len(replies))
-			for i, r := range replies {
-				replyIDs[i] = r.ID
+		replyIDs := make([]uint64, 0, len(replies))
+		for _, r := range replies {
+			if r.DeletedAt == nil {
+				replyIDs = append(replyIDs, r.ID)
 			}
+		}
+		if len(replyIDs) > 0 {
 			var rLikes []model.ReplyLike
 			_ = s.db.WithContext(ctx).Where("user_id = ? AND reply_id IN ?", viewerID, replyIDs).Find(&rLikes).Error
 			rLikeMap := make(map[uint64]bool, len(rLikes))
@@ -332,7 +351,9 @@ func (s *ForumService) GetThreadDetail(ctx context.Context, threadID uint64, vie
 				rLikeMap[rl.ReplyID] = true
 			}
 			for i := range replies {
-				replies[i].Liked = rLikeMap[replies[i].ID]
+				if replies[i].DeletedAt == nil {
+					replies[i].Liked = rLikeMap[replies[i].ID]
+				}
 			}
 		}
 	}
@@ -344,7 +365,7 @@ func (s *ForumService) FindReplyPage(ctx context.Context, threadID uint64, floor
 	if floorNum == 0 || pageSize <= 0 {
 		return 1
 	}
-	q := s.db.WithContext(ctx).Model(&model.Reply{}).Where("thread_id = ? AND deleted_at IS NULL", threadID)
+	q := s.db.WithContext(ctx).Model(&model.Reply{}).Where("thread_id = ?", threadID)
 	if sort == "desc" {
 		q = q.Where("floor_num > ?", floorNum)
 	} else {

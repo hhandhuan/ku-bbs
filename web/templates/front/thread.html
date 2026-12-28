@@ -253,7 +253,7 @@
 
         <div>
           {{ range .Replies }}
-          <article class="forum-reply-floor{{ if $.Thread.IsAcceptedReply .ID }} is-accepted-floor{{ end }}{{ if eq .UserID $.Thread.UserID }} is-op-floor{{ end }}" id="floor-{{ .FloorNum }}">
+          <article class="forum-reply-floor{{ if .DeletedAt }} is-deleted{{ end }}{{ if and (not .DeletedAt) ($.Thread.IsAcceptedReply .ID) }} is-accepted-floor{{ end }}{{ if eq .UserID $.Thread.UserID }} is-op-floor{{ end }}" id="floor-{{ .FloorNum }}">
             <div class="forum-reply-grid">
               <a href="/u/{{ .Author.Username }}" class="forum-reply-avatar-link js-user-card-trigger" data-username="{{ .Author.Username }}" aria-haspopup="dialog" aria-label="查看 {{ .Author.Username }} 的个人信息卡片">
                 <img src="{{ .Author.AvatarURL }}" alt="" class="forum-reply-avatar forum-avatar-img">
@@ -265,14 +265,20 @@
                     <a href="/u/{{ .Author.Username }}" class="forum-reply-author js-user-card-trigger" data-username="{{ .Author.Username }}" aria-haspopup="dialog">{{ .Author.Username }}</a>
                     {{ if .Author.IsAdmin }}<span class="f-staff-admin"><i class="bi bi-shield-check" aria-hidden="true"></i>管理员</span>{{ else if and $.BoardModIDs (index $.BoardModIDs .UserID) }}<span class="f-staff-mod"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>本版版主</span>{{ end }}
                     {{ if eq .UserID $.Thread.UserID }}<span class="forum-reply-op-badge">楼主</span>{{ end }}
-                    {{ if $.Thread.IsAcceptedReply .ID }}<span class="forum-reply-accepted-badge"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>最佳答案</span>{{ end }}
+                    {{ if and (not .DeletedAt) ($.Thread.IsAcceptedReply .ID) }}<span class="forum-reply-accepted-badge"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>最佳答案</span>{{ end }}
                   </div>
                   <div class="forum-reply-meta-right">
                     <time class="forum-reply-time" datetime="{{ .CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ formatTime .CreatedAt }}</time>
-                    <a class="forum-reply-floor-pill {{ if ge .LikesCount 20 }}is-hot{{ end }}" href="#floor-{{ .FloorNum }}" title="本楼固定链接">#{{ .FloorNum }}楼</a>
+                    <a class="forum-reply-floor-pill {{ if and (not .DeletedAt) (ge .LikesCount 20) }}is-hot{{ end }}" href="#floor-{{ .FloorNum }}" title="本楼固定链接">#{{ .FloorNum }}楼</a>
                   </div>
                 </header>
 
+                {{ if .DeletedAt }}
+                <div class="forum-reply-deleted-body" role="note">
+                  <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                  <span>这条回复已被作者删除</span>
+                </div>
+                {{ else }}
                 {{ with .QuoteReply }}
                 {{ if .DeletedAt }}
                 <div class="forum-reply-quote is-deleted">
@@ -381,6 +387,7 @@
                     </div>
                   </div>
                 </footer>
+                {{ end }}
               </div>
             </div>
           </article>
