@@ -692,4 +692,15 @@ INSERT IGNORE INTO `post_templates` (`code`, `name`, `icon`, `title_hint`, `cont
 ('showcase', '作品展示', 'bi-rocket-takeoff',  '例如：做了一个轻量开源小工具，欢迎试用反馈',                '## 项目简介\n简要介绍你的项目或作品。\n\n## 主要功能\n- 功能 1：\n- 功能 2：\n\n## 相关链接\n- 在线地址：\n- 源码仓库：\n', 40, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00'),
 ('market',   '闲置交流', 'bi-bag-check',       '例如：[出] 95 新闲置机械键盘，顺丰包邮',                    '## 物品信息\n- **类型**：出售 / 求购\n- **成色**：95 新，无暗病\n- **价格**：¥ XXX（是否包邮）\n- **所在地**：城市\n\n## 物品说明\n简述购买时间、配件清单与使用情况。\n\n## 交易方式\n支持站内私信联系，走正规担保平台交易。\n', 50, 1, '2026-11-27 00:00:00', '2026-11-27 00:00:00');
 
+CREATE TABLE IF NOT EXISTS `thread_me_toos` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '同问记录ID',
+  `thread_id`   BIGINT UNSIGNED NOT NULL COMMENT '关联主题ID',
+  `user_id`     BIGINT UNSIGNED NOT NULL COMMENT '同问用户ID',
+  `added_coins` INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '该用户累计追加的悬赏酷币数',
+  `created_at`  DATETIME        NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_thread_me_too` (`thread_id`, `user_id`),
+  KEY `idx_me_too_thread` (`thread_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='主题同问与追加悬赏记录表';
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -271,6 +271,7 @@ func (h *Handler) Thread(c *gin.Context) {
 
 	canModerate := h.forumSvc.CanModerateBoard(ctx, h.rbacSvc, viewerUser, thread.BoardID)
 	h.forumSvc.ResolveThreadContentHTML(ctx, thread, viewerUser, canModerate)
+	h.forumSvc.AttachThreadPageInteractions(ctx, thread, replies, viewerID)
 	canReplyInBoard, boardReplyBlockReason := thread.Board.EvaluateReplyAccess(viewerUser, canModerate)
 
 	data := h.BaseData(c, thread.Title, "home")

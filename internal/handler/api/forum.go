@@ -295,3 +295,41 @@ func (h *Handler) ModerateReply(c *gin.Context) {
 	}
 	handler.JSONOk(c, gin.H{"ok": true})
 }
+
+// ToggleThreadMeToo 处理“同问”切换与顺手追加悬赏酷币的请求。
+func (h *Handler) ToggleThreadMeToo(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+	threadID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	var req struct {
+		AddCoins uint `json:"add_coins"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	res, err := h.forumSvc.ToggleThreadMeToo(c.Request.Context(), user.ID, threadID, req.AddCoins)
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, res)
+}
+
+// GetReplyDialogue 返回指定回复所在的完整引用对话链供抽屉展示。
+func (h *Handler) GetReplyDialogue(c *gin.Context) {
+	replyID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		handler.JSONErr(c, service.ErrInvalidInput)
+		return
+	}
+	threadID, messages, err := h.forumSvc.GetReplyDialogueChain(c.Request.Context(), replyID)
+	if err != nil {
+		handler.JSONErr(c, err)
+		return
+	}
+	handler.JSONOk(c, gin.H{"thread_id": threadID, "messages": messages})
+}

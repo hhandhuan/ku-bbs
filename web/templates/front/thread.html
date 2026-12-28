@@ -143,6 +143,52 @@
               <span class="forum-num forum-thread-act-count" id="threadLikeCount">{{ .Thread.LikesCount }}</span>
             </button>
 
+            {{ if and (not .Thread.IsLocked) (not .Thread.AcceptedReplyID) (not .Thread.BountyPaid) }}
+              {{ if and .CurrentUser (not .IsAuthor) }}
+              <div class="dropdown d-inline-flex forum-metoo-wrap">
+                <button type="button" id="btnMeTooThread" data-thread-id="{{ .Thread.ID }}" data-added-coins="{{ .Thread.MeTooCoins }}" aria-pressed="{{ .Thread.MeTooed }}" class="forum-thread-act-btn {{ if .Thread.MeTooed }}is-active{{ end }}" title="标记同问，有最佳答案时自动通知你">
+                  <i class="bi {{ if .Thread.MeTooed }}bi-hand-index-thumb-fill{{ else }}bi-hand-index-thumb{{ end }}" aria-hidden="true"></i>
+                  <span data-metoo-label>{{ if .Thread.MeTooed }}已同问{{ else }}同问{{ end }}</span>
+                  <span class="forum-num forum-thread-act-count" id="threadMeTooCount">{{ .Thread.MeTooCount }}</span>
+                </button>
+                <button type="button" class="forum-thread-act-btn forum-metoo-boost-toggle px-2" data-bs-toggle="dropdown" aria-expanded="false" title="顺手追加悬赏酷币，吸引更快解答" aria-label="追加悬赏酷币">
+                  <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu forum-reply-tip-popover shadow-sm">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="small fw-semibold">同问并追加悬赏</span>
+                    <i class="bi bi-coin text-warning" aria-hidden="true"></i>
+                  </div>
+                  <div class="text-muted mt-1" style="font-size:11.5px;">酷币将加入本帖悬赏池，有最佳答案时自动通知你。</div>
+                  <div class="forum-reply-tip-grid forum-metoo-boost-grid">
+                    <button class="forum-reply-tip-choice js-boost-bounty" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="5">+5<span>酷币</span></button>
+                    <button class="forum-reply-tip-choice js-boost-bounty" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="10">+10<span>酷币</span></button>
+                    <button class="forum-reply-tip-choice js-boost-bounty" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="20">+20<span>酷币</span></button>
+                    <button class="forum-reply-tip-choice js-boost-bounty" type="button" data-thread-id="{{ .Thread.ID }}" data-amount="50">+50<span>酷币</span></button>
+                  </div>
+                </div>
+              </div>
+              {{ else if not .CurrentUser }}
+              <a href="/auth?redirect=/t/{{ .Thread.ID }}" class="forum-thread-act-btn" title="登录后可标记同问或追加悬赏">
+                <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+                <span>同问</span>
+                <span class="forum-num forum-thread-act-count">{{ .Thread.MeTooCount }}</span>
+              </a>
+              {{ else if gt .Thread.MeTooCount 0 }}
+              <span class="forum-thread-act-btn" style="cursor:default;" title="有 {{ .Thread.MeTooCount }} 位坛友同问此问题，采纳最佳答案后将自动通知">
+                <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+                <span>同问</span>
+                <span class="forum-num forum-thread-act-count">{{ .Thread.MeTooCount }}</span>
+              </span>
+              {{ end }}
+            {{ else if gt .Thread.MeTooCount 0 }}
+            <span class="forum-thread-act-btn" style="cursor:default;" title="共有 {{ .Thread.MeTooCount }} 位坛友同问过此主题">
+              <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+              <span>同问</span>
+              <span class="forum-num forum-thread-act-count">{{ .Thread.MeTooCount }}</span>
+            </span>
+            {{ end }}
+
             {{ if and .CurrentUser (not .IsAuthor) }}
             <div class="dropdown d-inline-flex">
               <button type="button" id="btnTipThreadToggle" class="forum-thread-act-btn {{ if gt .Thread.TipsTotal 0 }}is-tipped{{ end }}" data-bs-toggle="dropdown" aria-expanded="false" title="打赏酷币支持作者">
@@ -346,6 +392,13 @@
                     <button type="button" class="forum-reply-btn js-quote-reply" data-reply-id="{{ .ID }}" data-author="{{ .Author.Username }}" data-floor="{{ .FloorNum }}" data-excerpt="{{ plainSummary .ContentMD 46 }}" aria-label="回复第 {{ .FloorNum }} 楼" title="回复此楼">
                       <i class="bi bi-reply" aria-hidden="true"></i>
                       <span>回复</span>
+                    </button>
+                    {{ end }}
+
+                    {{ if .HasDialogue }}
+                    <button type="button" class="forum-reply-btn js-open-dialogue" data-reply-id="{{ .ID }}" data-floor="{{ .FloorNum }}" title="查看完整引用对话链">
+                      <i class="bi bi-diagram-2" aria-hidden="true"></i>
+                      <span>查看对话</span>
                     </button>
                     {{ end }}
                   </div>
@@ -667,6 +720,25 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- 引用对话链抽屉 Modal -->
+<div class="modal fade" id="replyDialogueModal" tabindex="-1" aria-labelledby="replyDialogueTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content forum-modal">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold d-flex align-items-center gap-2" id="replyDialogueTitle">
+          <i class="bi bi-diagram-2 text-primary" aria-hidden="true"></i>
+          <span>引用对话链</span>
+          <span class="badge rounded-pill text-bg-light border fw-normal forum-num" id="replyDialogueCount"></span>
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body p-3" id="replyDialogueBody">
+        <div class="text-center text-muted small py-4">正在加载对话上下文...</div>
+      </div>
     </div>
   </div>
 </div>

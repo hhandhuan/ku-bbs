@@ -1013,10 +1013,11 @@ func (s *ForumService) DeleteOwnReply(ctx context.Context, userID, replyID uint6
 	})
 }
 
-// AcceptBestAnswer 由楼主在事务内采纳或取消最佳答案，自动结算悬赏或首次采纳奖励并通知答主。
+// AcceptBestAnswer 由楼主在事务内采纳或取消最佳答案，自动结算悬赏或首次采纳奖励并通知答主与同问用户。
 func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, replyID uint64) (bool, error) {
 	now := time.Now()
 	var rewardedUserID uint64
+	var meTooNotifyIDs []uint64
 	var rewarded bool
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -1093,7 +1094,7 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 		}
 
 		rewardedUserID = r.UserID
-		return tx.Create(&model.Notification{
+		if err := tx.Create(&model.Notification{
 			UserID:    r.UserID,
 			ActorID:   &userID,
 			Type:      "system",
@@ -1102,13 +1103,42 @@ func (s *ForumService) AcceptBestAnswer(ctx context.Context, userID, threadID, r
 			Link:      fmt.Sprintf("/t/%d?floor=%d#floor-%d", t.ID, r.FloorNum, r.FloorNum),
 			IsRead:    false,
 			CreatedAt: now,
-		}).Error
+		}).Error; err != nil {
+			return err
+		}
+
+		// 通知所有点过“同问”的坛友（排除楼主和答主）
+		var meTooUserIDs []uint64
+		if err := tx.Model(&model.ThreadMeToo{}).
+			Where("thread_id = ? AND user_id NOT IN ?", t.ID, []uint64{userID, r.UserID}).
+			Pluck("user_id", &meTooUserIDs).Error; err != nil {
+			return err
+		}
+		for _, uid := range meTooUserIDs {
+			if err := tx.Create(&model.Notification{
+				UserID:    uid,
+				ActorID:   &userID,
+				Type:      "system",
+				Title:     fmt.Sprintf("你同问的《%s》已有最佳答案", t.Title),
+				Content:   fmt.Sprintf("楼主已采纳 #%d 楼作为最佳答案，点击即可直达查看解决方案。", r.FloorNum),
+				Link:      fmt.Sprintf("/t/%d?floor=%d#floor-%d", t.ID, r.FloorNum, r.FloorNum),
+				IsRead:    false,
+				CreatedAt: now,
+			}).Error; err != nil {
+				return err
+			}
+			meTooNotifyIDs = append(meTooNotifyIDs, uid)
+		}
+		return nil
 	})
 	if err != nil {
 		return false, err
 	}
 	if rewardedUserID > 0 {
 		invalidateUnreadCache(ctx, s.rdb, rewardedUserID)
+	}
+	for _, uid := range meTooNotifyIDs {
+		invalidateUnreadCache(ctx, s.rdb, uid)
 	}
 	return rewarded, nil
 }

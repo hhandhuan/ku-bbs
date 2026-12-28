@@ -8396,3 +8396,83 @@ body {
     padding: 10px 15px;
   }
 }
+
+
+/* ==========================================================================
+   问答同问加赏与引用对话链抽屉
+   ========================================================================== */
+
+/* 同问 + 追加悬赏组合按钮 */
+.forum-metoo-wrap {
+  gap: 2px;
+}
+
+.forum-metoo-boost-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+/* 引用对话链抽屉 */
+.forum-dialogue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.forum-dialogue-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
+}
+
+.forum-dialogue-item + .forum-dialogue-item {
+  border-top: 1px solid var(--f-border-soft);
+}
+
+.forum-dialogue-item.is-current {
+  background: var(--f-brand-soft);
+}
+
+.forum-dialogue-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--f-border-soft);
+}
+
+.forum-dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.forum-dialogue-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--f-text);
+  text-decoration: none;
+}
+
+.forum-dialogue-author:hover {
+  color: var(--f-brand);
+}
+
+.forum-dialogue-reply-to {
+  font-size: 11.5px;
+  color: var(--f-text-muted);
+}
+
+.forum-dialogue-body {
+  font-size: 13.5px;
+  line-height: 1.68;
+}
+
+.forum-dialogue-body p:last-child {
+  margin-bottom: 0;
+}

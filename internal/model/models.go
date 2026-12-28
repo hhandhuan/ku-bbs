@@ -322,8 +322,11 @@ type Thread struct {
 	LastReplyUser *User    `gorm:"foreignKey:LastReplyUserID" json:"last_reply_user,omitempty"`
 	Tags          []string `gorm:"-" json:"tags"`
 	HasPoll       bool     `gorm:"-" json:"has_poll"`
-	CoverThumb    string   `gorm:"size:500;not null;default:''" json:"cover_thumb,omitempty"`
-	ImageCount    int      `gorm:"not null;default:0" json:"image_count,omitempty"`
+	CoverThumb    string `gorm:"size:500;not null;default:''" json:"cover_thumb,omitempty"`
+	ImageCount    int    `gorm:"not null;default:0" json:"image_count,omitempty"`
+	MeTooCount    int64  `gorm:"-" json:"me_too_count"`
+	MeTooed       bool   `gorm:"-" json:"me_tooed"`
+	MeTooCoins    uint   `gorm:"-" json:"me_too_coins"`
 }
 
 // IsAcceptedReply 判断指定回复 ID 是否为当前主题已采纳的最佳答案。
@@ -360,10 +363,11 @@ type Reply struct {
 	CreatedAt    time.Time  `gorm:"autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt    time.Time  `gorm:"autoUpdateTime:false;not null" json:"updated_at"`
 
-	Author     User   `gorm:"foreignKey:UserID" json:"author"`
-	QuoteReply *Reply `gorm:"foreignKey:QuoteReplyID" json:"quote_reply,omitempty"`
-	Thread     Thread `gorm:"foreignKey:ThreadID" json:"-"`
-	Liked      bool   `gorm:"-" json:"liked"`
+	Author      User   `gorm:"foreignKey:UserID" json:"author"`
+	QuoteReply  *Reply `gorm:"foreignKey:QuoteReplyID" json:"quote_reply,omitempty"`
+	Thread      Thread `gorm:"foreignKey:ThreadID" json:"-"`
+	Liked       bool   `gorm:"-" json:"liked"`
+	HasDialogue bool   `gorm:"-" json:"has_dialogue"`
 }
 
 type ThreadLike struct {
@@ -601,3 +605,14 @@ type BoardCategory struct {
 
 	BoardsCount int64 `gorm:"-" json:"boards_count"`
 }
+
+// ThreadMeToo 存储用户对主题的“同问”标记及追加悬赏金额，采纳最佳答案时将自动通知。
+type ThreadMeToo struct {
+	ID         uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
+	ThreadID   uint64    `gorm:"not null;uniqueIndex:uk_thread_me_too,priority:1;index:idx_me_too_thread" json:"thread_id"`
+	UserID     uint64    `gorm:"not null;uniqueIndex:uk_thread_me_too,priority:2" json:"user_id"`
+	AddedCoins uint      `gorm:"not null;default:0" json:"added_coins"`
+	CreatedAt  time.Time `gorm:"autoCreateTime:false;not null" json:"created_at"`
+}
+
+func (ThreadMeToo) TableName() string { return "thread_me_toos" }

@@ -3344,4 +3344,122 @@
       } catch (_) {}
     });
   })();
+
+  // 问答同问、追加悬赏与引用对话链抽屉交互
+  document.addEventListener("click", async (e) => {
+    // 问答同问：一键标记/取消同问
+    const meTooBtn = e.target.closest("#btnMeTooThread");
+    if (meTooBtn) {
+      const threadID = meTooBtn.dataset.threadId;
+      withPending(meTooBtn, async () => {
+        try {
+          const data = await apiFetch(`/api/v1/threads/${threadID}/me-too`, "POST", { add_coins: 0 });
+          meTooBtn.classList.toggle("is-active", Boolean(data.me_tooed));
+          meTooBtn.setAttribute("aria-pressed", String(Boolean(data.me_tooed)));
+          const icon = meTooBtn.querySelector(".bi");
+          if (icon) {
+            icon.classList.toggle("bi-hand-index-thumb-fill", Boolean(data.me_tooed));
+            icon.classList.toggle("bi-hand-index-thumb", !data.me_tooed);
+          }
+          const lbl = meTooBtn.querySelector("[data-metoo-label]");
+          if (lbl) lbl.textContent = data.me_tooed ? "已同问" : "同问";
+          const cntEl = document.getElementById("threadMeTooCount");
+          if (cntEl) cntEl.textContent = String(data.me_too_count ?? 0);
+          showToast(data.me_tooed ? "已标记同问，采纳最佳答案时会自动通知你" : "已取消同问", "success");
+        } catch {}
+      });
+      return;
+    }
+
+    // 问答同问并顺手追加悬赏酷币
+    const boostBtn = e.target.closest(".js-boost-bounty");
+    if (boostBtn && !boostBtn.disabled) {
+      const threadID = boostBtn.dataset.threadId;
+      const amount = Number(boostBtn.dataset.amount || 0);
+      const toggleBtn = boostBtn.closest(".dropdown")?.querySelector('[data-bs-toggle="dropdown"]');
+      if (toggleBtn) bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+      const ok = await showConfirmModal({
+        title: "同问并追加悬赏",
+        message: `确认追加 ${amount} 酷币到本帖悬赏池吗？楼主采纳最佳答案后赏金将发放给答主，并自动通知你查看答案。`,
+        confirmText: `确认追加 ${amount} 酷币`,
+        danger: false,
+      });
+      if (!ok) return;
+      boostBtn.disabled = true;
+      try {
+        const data = await apiFetch(`/api/v1/threads/${threadID}/me-too`, "POST", { add_coins: amount });
+        flashTip(`已同问并追加 +${amount} 酷币悬赏（当前悬赏池 ${data.bounty_coins} 酷币）`, "success");
+        window.location.reload();
+      } catch {
+        boostBtn.disabled = false;
+      }
+      return;
+    }
+
+    // 查看引用对话链抽屉
+    const dlgBtn = e.target.closest(".js-open-dialogue");
+    if (dlgBtn) {
+      const replyID = dlgBtn.dataset.replyId;
+      const modalEl = document.getElementById("replyDialogueModal");
+      const bodyEl = document.getElementById("replyDialogueBody");
+      const countEl = document.getElementById("replyDialogueCount");
+      if (!modalEl || !bodyEl || !replyID) return;
+      bodyEl.innerHTML = `<div class="text-center text-muted small py-4">正在加载对话上下文...</div>`;
+      if (countEl) countEl.textContent = "";
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      try {
+        const data = await apiFetch(`/api/v1/replies/${replyID}/dialogue`, "GET");
+        const msgs = data.messages || [];
+        const threadID = data.thread_id;
+        if (countEl) countEl.textContent = `${msgs.length} 条`;
+        if (!msgs.length) {
+          bodyEl.innerHTML = `<div class="text-center text-muted small py-4">暂无关联对话</div>`;
+          return;
+        }
+        bodyEl.innerHTML = `<div class="forum-dialogue-list">${msgs.map((m) => `
+          <div class="forum-dialogue-item ${m.is_current ? "is-current" : ""}">
+            <img src="${escHTML(m.author_avatar_url)}" alt="" class="forum-dialogue-avatar forum-avatar-img">
+            <div class="min-w-0">
+              <div class="forum-dialogue-head">
+                <div class="d-flex align-items-center flex-wrap gap-1">
+                  <a href="/u/${encodeURIComponent(m.author_username)}" class="forum-dialogue-author">${escHTML(m.author_username)}</a>
+                  ${m.is_op ? `<span class="forum-reply-op-badge">楼主</span>` : ""}
+                  ${m.quote_floor_num ? `<span class="forum-dialogue-reply-to">回复 #${m.quote_floor_num}楼</span>` : ""}
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                  <span class="small text-muted">${escHTML(m.created_at_text)}</span>
+                  <a href="/t/${threadID}?floor=${m.floor_num}#floor-${m.floor_num}" class="forum-reply-floor-pill js-dialogue-jump" data-floor="${m.floor_num}">#${m.floor_num}楼</a>
+                </div>
+              </div>
+              ${m.deleted
+                ? `<div class="forum-reply-deleted-body" role="note"><i class="bi bi-slash-circle" aria-hidden="true"></i><span>这条回复已被作者删除</span></div>`
+                : `<div class="forum-post-content forum-dialogue-body">${m.content_html || ""}</div>`
+              }
+            </div>
+          </div>
+        `).join("")}</div>`;
+      } catch {
+        bodyEl.innerHTML = `<div class="text-center text-muted small py-4">加载对话失败，请稍后重试</div>`;
+      }
+      return;
+    }
+
+    // 对话抽屉内点击楼层号：同页平滑跳转，跨页则正常导航
+    const dlgJump = e.target.closest(".js-dialogue-jump");
+    if (dlgJump) {
+      const floorNum = dlgJump.dataset.floor;
+      const targetEl = document.getElementById(`floor-${floorNum}`);
+      if (targetEl) {
+        e.preventDefault();
+        const modalEl = document.getElementById("replyDialogueModal");
+        if (modalEl) bootstrap.Modal.getInstance(modalEl)?.hide();
+        history.replaceState?.(null, "", `#floor-${floorNum}`);
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetEl.classList.remove("is-highlighted");
+        void targetEl.offsetWidth;
+        targetEl.classList.add("is-highlighted");
+        setTimeout(() => targetEl.classList.remove("is-highlighted"), 1800);
+      }
+    }
+  });
 })();

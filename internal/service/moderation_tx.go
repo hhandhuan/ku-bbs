@@ -35,8 +35,28 @@ func softDeleteThreadTx(tx *gorm.DB, thread *model.Thread, refundReason string, 
 		if refundReason == "" {
 			refundReason = fmt.Sprintf("下架未结悬赏主题《%s》退还酷币", t.Title)
 		}
-		if _, err := adjustCoinsTx(tx, t.UserID, int(t.BountyCoins), "bounty_refund", &t.ID, refundReason, now); err != nil {
+		// 先按追加记录退还同问出资人，再将剩余悬赏退还楼主
+		var boosters []model.ThreadMeToo
+		if err := tx.Where("thread_id = ? AND added_coins > 0", t.ID).Find(&boosters).Error; err != nil {
 			return err
+		}
+		var boostedTotal uint
+		for _, b := range boosters {
+			boostedTotal += b.AddedCoins
+			if _, err := adjustCoinsTx(tx, b.UserID, int(b.AddedCoins), "bounty_refund", &t.ID, fmt.Sprintf("下架未结悬赏主题《%s》退还追加酷币", t.Title), now); err != nil {
+				return err
+			}
+		}
+		if len(boosters) > 0 {
+			if err := tx.Model(&model.ThreadMeToo{}).Where("thread_id = ? AND added_coins > 0", t.ID).Update("added_coins", 0).Error; err != nil {
+				return err
+			}
+		}
+		if t.BountyCoins > boostedTotal {
+			authorRefund := t.BountyCoins - boostedTotal
+			if _, err := adjustCoinsTx(tx, t.UserID, int(authorRefund), "bounty_refund", &t.ID, refundReason, now); err != nil {
+				return err
+			}
 		}
 		updates["bounty_coins"] = 0
 		updates["bounty_paid"] = false
@@ -109,6 +129,9 @@ func purgeThreadTx(tx *gorm.DB, threadID uint64) error {
 		return err
 	}
 	if err := tx.Where("thread_id = ?", threadID).Delete(&model.ThreadUnlock{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("thread_id = ?", threadID).Delete(&model.ThreadMeToo{}).Error; err != nil {
 		return err
 	}
 	if err := tx.Model(&model.User{}).Where("pinned_thread_id = ?", threadID).Update("pinned_thread_id", nil).Error; err != nil {

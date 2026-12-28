@@ -154,8 +154,8 @@ func (a *App) startBackgroundWorkers(ctx context.Context) {
 
 // migrateIncrementalSchema 按需增量补齐新版本引入的数据表与版块准入列，不影响存量唯一索引命名。
 func migrateIncrementalSchema(db *gorm.DB) error {
-	if err := db.AutoMigrate(&model.ThreadUnlock{}); err != nil {
-		return fmt.Errorf("migrate thread_unlocks: %w", err)
+	if err := db.AutoMigrate(&model.ThreadUnlock{}, &model.ThreadMeToo{}); err != nil {
+		return fmt.Errorf("migrate incremental tables: %w", err)
 	}
 	migrator := db.Migrator()
 	hadPostPerm := migrator.HasColumn(&model.Board{}, "PostPerm")

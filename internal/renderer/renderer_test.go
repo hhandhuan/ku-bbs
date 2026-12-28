@@ -332,3 +332,63 @@ func TestThreadDeletedReplyPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadLightInteractionsRender(t *testing.T) {
+	dir := filepath.Join("..", "..", "web", "templates")
+	r, err := New(dir, false)
+	if err != nil {
+		t.Fatalf("failed to preload templates: %v", err)
+	}
+
+	viewer := &model.User{ID: 2, Username: "bob", RoleTitle: "注册会员"}
+	board := model.Board{ID: 1, Slug: "qa", Name: "问答求助", CanViewerPost: true, AllowReply: true}
+	thread := &model.Thread{
+		ID: 55, BoardID: 1, UserID: 1, Title: "如何优化分页查询？", ContentHTML: "<p>请问如何优化</p>",
+		Board: board, Author: model.User{ID: 1, Username: "alice"},
+		MeTooCount: 4, MeTooed: true,
+	}
+	replies := []model.Reply{
+		{
+			ID: 101, ThreadID: 55, UserID: 3, FloorNum: 1, ContentHTML: "<p>建联合索引</p>",
+			Author: model.User{ID: 3, Username: "carol"}, HasDialogue: true,
+		},
+	}
+
+	data := map[string]any{
+		"Title":           thread.Title,
+		"SiteName":        "KuBBS",
+		"SiteConfig":      service.DefaultSiteConfig("KuBBS"),
+		"UploadConfig":    config.UploadConfig{},
+		"Theme":           "light",
+		"ActiveNav":       "home",
+		"UnreadCount":     0,
+		"Ads":             map[string]*model.AdSlot{},
+		"CurrentUser":     viewer,
+		"IsAuthor":        false,
+		"Thread":          thread,
+		"Replies":         replies,
+		"TotalReplies":    int64(1),
+		"CanReplyInBoard": true,
+		"ReplyPage":       1,
+		"TotalReplyPages": 1,
+		"ReplySort":       "asc",
+	}
+
+	rec := httptest.NewRecorder()
+	if err := r.Instance("front/thread.html", data).Render(rec); err != nil {
+		t.Fatalf("render front/thread.html failed: %v", err)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`id="btnMeTooThread"`,
+		`已同问`,
+		`js-boost-bounty`,
+		`js-open-dialogue`,
+		`查看对话`,
+		`id="replyDialogueModal"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("thread interactions output missing %q", want)
+		}
+	}
+}

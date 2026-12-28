@@ -18,6 +18,7 @@ func registerAPIRoutes(api *gin.RouterGroup, rdb *redis.Client, rl config.RateLi
 	api.POST("/theme", apiH.SetTheme)
 	api.GET("/captcha", rlMiddleware("captcha", rl.Captcha), apiH.GetCaptcha)
 	api.GET("/users/:username/card", apiH.GetUserCard)
+	api.GET("/replies/:id/dialogue", apiH.GetReplyDialogue)
 	api.POST("/auth/register", rlMiddleware("register", rl.Register), apiH.Register)
 	api.POST("/auth/login", rlMiddleware("login", rl.Login), apiH.Login)
 	api.POST("/auth/logout", apiH.Logout)
@@ -42,6 +43,7 @@ func registerAPIRoutes(api *gin.RouterGroup, rdb *redis.Client, rl config.RateLi
 		authed.POST("/polls/:id/vote", apiH.VotePoll)
 		authed.POST("/replies/:id/like", apiH.ToggleLikeReply)
 		authed.POST("/replies/:id/tip", apiH.TipReply)
+		authed.POST("/threads/:id/me-too", apiH.ToggleThreadMeToo)
 
 		// 签到
 		authed.POST("/checkin", apiH.CheckIn)
